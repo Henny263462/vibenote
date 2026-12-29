@@ -17,7 +17,7 @@ For Windows 10 and 11, 64-bit:
 - [VibeNote-Setup.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote-Setup.exe) installs it for your account, without administrator rights. You get a start menu entry and can remove it in the Windows settings. Your notebooks stay when you do.
 - [VibeNote.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe) is the portable version: one file that runs from anywhere.
 
-Version 0.1.0 is older than this text. Files, charts, calculating, presenting, the tool tabs, the spelling check and the one-file pages are only in the [dev builds](https://github.com/Henny263462/vibenote/releases) until the next release.
+Version 0.1.0 is older than this text. Most of what is described below is only in the [dev builds](https://github.com/Henny263462/vibenote/releases) until the next release.
 
 The files are not signed, so Windows may warn you on the first start. Choose "More info" and then "Run anyway" if you trust them, or [build it yourself](#build).
 

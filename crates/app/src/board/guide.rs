@@ -99,19 +99,21 @@ impl Board {
         for side in [0, 1] {
             guide.at[side] += (new[0][side] + new[1][side] - old[0][side] - old[1][side]) / 2.;
         }
-        guide.spin(between(angle(old[0], old[1]), angle(new[0], new[1])));
+        let middle = [0, 1].map(|side| (new[0][side] + new[1][side]) / 2.);
+        guide.spin_at(between(angle(old[0], old[1]), angle(new[0], new[1])), middle);
         cx.notify();
     }
 
     pub(super) fn wheel_guide(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) -> bool {
-        let over = self.guide.is_some_and(|guide| guide.holds(self.spot(event.position)));
+        let spot = self.spot(event.position);
+        let over = self.guide.is_some_and(|guide| guide.holds(spot));
         if !over || event.modifiers.control {
             return false;
         }
         let by = event.delta.pixel_delta(px(NOTCH));
         let by = if by.y == px(0.) { by.x } else { by.y };
         if let Some(guide) = &mut self.guide {
-            guide.spin(by.as_f32() / NOTCH * if event.modifiers.shift { 15. } else { 1. });
+            guide.spin_at(by.as_f32() / NOTCH * if event.modifiers.shift { 15. } else { 1. }, spot);
         }
         cx.notify();
         true

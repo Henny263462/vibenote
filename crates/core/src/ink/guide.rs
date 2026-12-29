@@ -87,6 +87,14 @@ impl Guide {
         self.turn = if (self.raw - nice).abs() < 1. { nice } else { self.raw.round() };
     }
 
+    pub fn spin_at(&mut self, by: f32, pivot: Spot) {
+        let old = self.turn;
+        self.spin(by);
+        let (sin, cos) = (self.turn - old).to_radians().sin_cos();
+        let arm = [self.at[0] - pivot[0], self.at[1] - pivot[1]];
+        self.at = [pivot[0] + arm[0] * cos - arm[1] * sin, pivot[1] + arm[0] * sin + arm[1] * cos];
+    }
+
     pub fn degrees(&self) -> i32 {
         (-self.turn).round().rem_euclid(180.) as i32
     }
@@ -106,6 +114,19 @@ mod tests {
 
     fn close(one: Spot, two: Spot) -> bool {
         far(one, two) < 0.01
+    }
+
+    #[test]
+    fn stays_under_the_pointer() {
+        let mut guide = Guide::new(Kind::Ruler, [100., 100.]);
+        let pointer = [100. + LONG * 0.4, 130.];
+        for _ in 0..200 {
+            guide.spin_at(1., pointer);
+            assert!(guide.holds(pointer));
+        }
+        assert_eq!(guide.turn, 200.);
+        let end = guide.place([LONG * 0.4, 30.]);
+        assert!(far(end, pointer) < 0.1);
     }
 
     #[test]

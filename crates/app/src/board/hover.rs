@@ -47,7 +47,7 @@ impl Board {
                 return Over::Corner(corner);
             }
             if frame.grow(6. / z).holds(spot) {
-                return Over::Picked;
+                return self.live_part(at, spot, control).unwrap_or(Over::Picked);
             }
         }
         if self.is_title(spot) {
@@ -77,6 +77,13 @@ impl Board {
         }
         let thing = items.iter().find(|item| item.kind != Kind::Text && self.frame_of(item).holds(spot));
         thing.map_or(Over::Nothing, |item| Over::Thing(item.id.clone()))
+    }
+
+    fn live_part(&self, at: Point<Pixels>, spot: Spot, control: bool) -> Option<Over> {
+        let mut items = self.page.layout.items.iter().filter(|item| item.kind == Kind::Text && self.picked.items.contains(&item.id));
+        let item = items.find(|item| self.frame_of(item).holds(spot))?;
+        let over = self.over_text(&item.id, [item.x, item.y], at, control);
+        matches!(over, Over::Check(..) | Over::Hot(_, Act::Sound(_))).then_some(over)
     }
 
     pub(super) fn is_title(&self, spot: Spot) -> bool {
