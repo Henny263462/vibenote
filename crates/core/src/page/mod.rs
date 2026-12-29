@@ -1,8 +1,16 @@
 mod adopt;
-mod history;
+pub mod doc;
+mod front;
+pub mod history;
 mod keep;
+mod leaf;
+mod tag;
+mod take;
 
+pub use front::take;
 pub use history::Version;
+pub use leaf::thing;
+pub use take::{LOOSE, rehome};
 
 use crate::files;
 use crate::model::{INK, Ink, Item, Kind, LAYOUT, Layout, Stroke};
@@ -12,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 pub const DOC_WIDTH: f32 = 720.;
+pub const MAIN: &str = "doc";
 pub const TEXT_WIDTH: f32 = 480.;
 
 #[derive(Clone, Debug)]
@@ -32,13 +41,15 @@ pub(crate) struct Disk {
     pub ink: Ink,
     pub layout: Option<Layout>,
     pub assets: BTreeSet<String>,
+    pub raw: Arc<str>,
+    pub others: Vec<String>,
 }
 
 impl Page {
     pub fn load(vault: &Vault, path: &str) -> Result<Self> {
         let place = vault.at(path);
         if place.is_file() {
-            return Self::doc(path, files::read_text(&place)?);
+            return leaf::load(vault, path);
         }
         let mut layout: Layout = files::read_json(&place.join(LAYOUT))?;
         let saved = layout.clone();
@@ -69,16 +80,8 @@ impl Page {
             }
         }
         let strokes = Arc::new(strokes);
-        let disk = Disk { texts: texts.clone(), strokes: strokes.clone(), inks, ink, layout: Some(saved), assets };
+        let disk = Disk { texts: texts.clone(), strokes: strokes.clone(), inks, ink, layout: Some(saved), assets, ..Disk::default() };
         Ok(Self { path: path.into(), form: Form::Board, layout, texts, strokes, disk })
-    }
-
-    fn doc(path: &str, text: String) -> Result<Self> {
-        let item = Item { id: "doc".into(), kind: Kind::Text, src: String::new(), w: Some(DOC_WIDTH), ..Item::default() };
-        let layout = Layout { id: String::new(), title: title(path).into(), items: vec![item], ..Layout::default() };
-        let texts = BTreeMap::from([(String::new(), Arc::from(text))]);
-        let disk = Disk { texts: texts.clone(), ..Disk::default() };
-        Ok(Self { path: path.into(), form: Form::Doc, layout, texts, strokes: Arc::default(), disk })
     }
 
     pub fn text(&self, item: &Item) -> Option<&Arc<str>> {
@@ -96,6 +99,10 @@ impl Page {
     pub fn add_text(&mut self, text: &str, x: f32, y: f32) -> String {
         let name = crate::ids::fresh().to_lowercase();
         let mut item = Item::new(Kind::Text, format!("neu-{}.md", &name[name.len() - 6..]), x, y);
+        if self.form == Form::Doc {
+            item.id = self.fresh();
+            item.src = item.id.clone();
+        }
         item.w = Some(TEXT_WIDTH);
         item.z = self.top() + 1;
         self.texts.insert(item.src.clone(), text.into());
@@ -109,14 +116,13 @@ impl Page {
     }
 
     pub fn remove(&mut self, id: &str) {
-        self.layout.items.retain(|item| item.id != id || item.locked);
+        self.layout.items.retain(|item| item.id != id || item.locked || self.form == Form::Doc && id == MAIN);
     }
 
     pub fn is_changed(&self) -> bool {
         self.live_texts() != self.disk.texts
             || !Arc::ptr_eq(&self.strokes, &self.disk.strokes) && self.strokes != self.disk.strokes
-            || self.form == Form::Board
-                && self.disk.layout.as_ref().is_none_or(|old| old.items != self.layout.items || old.background != self.layout.background)
+            || self.disk.layout.as_ref().is_none_or(|old| old.items != self.layout.items || old.background != self.layout.background)
     }
 
     fn live_texts(&self) -> BTreeMap<String, Arc<str>> {
@@ -139,12 +145,14 @@ pub(crate) fn kind_of(name: &str) -> Option<Kind> {
     let ending = lower.rsplit_once('.')?.1;
     match ending {
         "md" => Some(Kind::Text),
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" => Some(Kind::Image),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" => Some(Kind::Image),
         "pdf" => Some(Kind::Pdf),
         "json" => None,
         _ => Some(Kind::File),
     }
 }
 
+#[cfg(test)]
+mod leaves;
 #[cfg(test)]
 mod tests;

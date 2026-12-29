@@ -1,14 +1,13 @@
+use crate::board::Board;
 use anyhow::Result;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
 use vibenote_core::ink::{Frame, shape};
-use vibenote_core::model::{ASSETS, INK, Ink, Item, Kind, LAYOUT, Layout, Nib, Shape, Stroke};
-use vibenote_core::names::{free, slug};
+use vibenote_core::model::{Kind, Nib, Shape, Stroke};
 use vibenote_core::vault::split;
-use vibenote_core::{files, ids};
 
-const PICTURES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp"];
+pub const PICTURES: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"];
 const COLORS: [&str; 6] = ["#e5484d", "#f0883e", "#e0b000", "#30a46c", "#12a5b8", "#8e5bd6"];
 const LABEL: f32 = 180.;
 
@@ -49,20 +48,17 @@ struct Edge {
     color: String,
 }
 
-struct Board<'a> {
+struct Draft<'a> {
     root: &'a Path,
-    place: std::path::PathBuf,
     names: &'a HashMap<String, String>,
-    items: Vec<Item>,
-    strokes: Vec<Stroke>,
+    board: Board,
 }
 
 pub fn write(canvas: &Canvas, root: &Path, path: &str, names: &HashMap<String, String>) -> Result<()> {
     let least = |side: fn(&Node) -> f32| canvas.nodes.iter().map(side).reduce(f32::min).unwrap_or(0.);
     let (left, top) = (least(|node| node.x), least(|node| node.y));
     let frame = |node: &Node| Frame::new(node.x - left, node.y - top, node.width, node.height);
-    let mut board = Board { root, place: root.join(path), names, items: Vec::new(), strokes: Vec::new() };
-    std::fs::create_dir_all(&board.place)?;
+    let mut board = Draft { root, names, board: Board::new(root, path)? };
     let (groups, others): (Vec<&Node>, Vec<&Node>) = canvas.nodes.iter().partition(|node| node.r#type == "group");
     for node in groups.into_iter().chain(others) {
         board.node(node, frame(node))?;
@@ -73,20 +69,20 @@ pub fn write(canvas: &Canvas, root: &Path, path: &str, names: &HashMap<String, S
             board.edge(edge, from, to)?;
         }
     }
-    board.finish(split(path).1)
+    board.board.finish(split(path).1)
 }
 
-impl Board<'_> {
+impl Draft<'_> {
     fn node(&mut self, node: &Node, frame: Frame) -> Result<()> {
         let spot = [frame.left, frame.top];
         match node.r#type.as_str() {
             "group" => {
                 self.stroke(Shape::Rect, spot, [frame.right, frame.bottom], &node.color);
-                self.text(&node.label, [spot[0] + 12., spot[1] + 8.], (node.width - 24.).max(LABEL))
+                self.board.text(&node.label, [spot[0] + 12., spot[1] + 8.], (node.width - 24.).max(LABEL))
             }
             "file" => self.file(node, spot),
-            "link" => self.text(&node.url, spot, node.width),
-            _ => self.text(&node.text, spot, node.width),
+            "link" => self.board.text(&node.url, spot, node.width),
+            _ => self.board.text(&node.text, spot, node.width),
         }
     }
 
@@ -100,40 +96,19 @@ impl Board<'_> {
             _ => {
                 let target = self.names.get(&node.file.to_lowercase()).map_or(node.file.as_str(), String::as_str);
                 let target = target.strip_suffix(".md").unwrap_or(target);
-                return self.text(&format!("![[{target}{}]]", node.subpath), spot, node.width);
+                return self.board.text(&format!("![[{target}{}]]", node.subpath), spot, node.width);
             }
         };
         if !from.is_file() {
-            return self.text(&format!("![[{}]]", node.file), spot, node.width);
+            return self.board.text(&format!("![[{}]]", node.file), spot, node.width);
         }
-        let folder = self.place.join(ASSETS);
-        std::fs::create_dir_all(&folder)?;
-        let name = free(&folder, name.rsplit_once('.').map_or(name, |(stem, _)| stem), &format!(".{ending}"));
-        std::fs::copy(&from, folder.join(&name))?;
-        let mut item = Item::new(kind, format!("{ASSETS}/{name}"), spot[0], spot[1]);
-        (item.w, item.h) = (Some(node.width), Some(node.height));
-        item.page = (kind == Kind::Pdf).then_some(1);
-        self.put(item);
+        self.board.refer(&node.file, kind, spot, [node.width, node.height]);
         Ok(())
-    }
-
-    fn text(&mut self, text: &str, spot: [f32; 2], wide: f32) -> Result<()> {
-        if text.trim().is_empty() {
-            return Ok(());
-        }
-        let name = free(&self.place, &slug(text.lines().next().unwrap_or_default()), ".md");
-        files::write(&self.place.join(&name), text.as_bytes())?;
-        self.put(Item { w: Some(wide.max(60.)), ..Item::new(Kind::Text, name, spot[0], spot[1]) });
-        Ok(())
-    }
-
-    fn put(&mut self, item: Item) {
-        self.items.push(Item { z: self.items.len() as i64 + 1, ..item });
     }
 
     fn stroke(&mut self, kind: Shape, from: [f32; 2], to: [f32; 2], tint: &str) {
         let points = shape(kind, from, to, false);
-        self.strokes.push(Stroke { id: ids::fresh(), tool: Nib::Pen, color: color(tint), width: 2., shape: Some(kind), points, ..Stroke::default() });
+        self.board.stroke(Stroke { tool: Nib::Pen, color: color(tint), width: 2., shape: Some(kind), points, ..Stroke::default() });
     }
 
     fn edge(&mut self, edge: &Edge, from: Frame, to: Frame) -> Result<()> {
@@ -146,17 +121,7 @@ impl Board<'_> {
             (false, false) => self.stroke(Shape::Line, start, end, &edge.color),
         }
         let middle = [(start[0] + end[0]) / 2. + 8., (start[1] + end[1]) / 2. + 4.];
-        self.text(&edge.label, middle, LABEL)
-    }
-
-    fn finish(self, title: &str) -> Result<()> {
-        let Self { place, mut items, strokes, .. } = self;
-        if !strokes.is_empty() {
-            let name = format!("zeichnung{INK}");
-            files::write_json(&place.join(&name), &Ink { format: "vibenote/ink@1".into(), strokes, ..Ink::default() })?;
-            items.push(Item { z: items.len() as i64 + 1, ..Item::new(Kind::Ink, name, 0., 0.) });
-        }
-        files::write_json(&place.join(LAYOUT), &Layout { title: title.into(), items, ..Layout::default() })
+        self.board.text(&edge.label, middle, LABEL)
     }
 }
 

@@ -180,6 +180,7 @@ impl Board {
                 if let Some(new) = crate::book::went(&self.page.path, moved) {
                     self.page.path = new;
                     self.page.layout.title = vibenote_core::vault::title(&self.page.path).into();
+                    self.refresh(cx);
                     cx.notify();
                 }
             }
@@ -194,11 +195,11 @@ impl Board {
     }
 
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        let (vault, path) = (self.vault.clone(), self.page.path.clone());
+        let (vault, path, known) = (self.vault.clone(), self.page.path.clone(), self.page.mark());
         let work = cx.background_executor().spawn(async move { Page::load(&vault, &path) });
         cx.spawn(async move |this, cx| {
             let Ok(new) = work.await else { return };
-            let _ = this.update(cx, |board, cx| board.adopt(new, cx));
+            let _ = this.update(cx, |board, cx| if board.page.mark() == known { board.adopt(new, cx) } else { board.refresh(cx) });
         })
         .detach();
     }
@@ -206,7 +207,11 @@ impl Board {
     fn adopt(&mut self, new: Page, cx: &mut Context<Self>) {
         let page = &self.page;
         let same = new.texts == page.texts && new.layout.items == page.layout.items && new.layout.background == page.layout.background;
-        if new.path != page.path || page.is_changed() || self.drag.is_some() || same && new.strokes == page.strokes {
+        if new.path != page.path || page.is_changed() || self.drag.is_some() {
+            return;
+        }
+        if same && new.strokes == page.strokes {
+            self.page = new;
             return;
         }
         self.keep_past(false);

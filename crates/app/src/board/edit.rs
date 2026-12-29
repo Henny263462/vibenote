@@ -3,6 +3,7 @@ use gpui::{Bounds, Context, Pixels, point, px, size};
 use std::ops::Range;
 use vibenote_core::ink::Spot;
 use vibenote_core::model::Kind;
+use vibenote_core::page::MAIN;
 use vibenote_core::text::Buffer;
 
 pub const TITLE: f32 = -92.;
@@ -52,7 +53,7 @@ impl Board {
         self.suggest = None;
         let Some(edit) = self.edit.take() else { return };
         if let Place::Item(id) = edit.place
-            && !self.is_doc()
+            && !self.page.is_main(&id)
             && edit.buffer.text.trim().is_empty()
         {
             self.page.remove(&id);
@@ -118,10 +119,14 @@ impl Board {
     }
 
     pub fn begin_text(&mut self, cx: &mut Context<Self>) {
+        if self.is_doc() {
+            let end = self.page.texts.get("").map_or(0, |text| text.len());
+            return self.start(Place::Item(MAIN.into()), end, cx);
+        }
         let mut texts: Vec<_> = self.page.layout.items.iter().filter(|item| item.kind == Kind::Text).collect();
         texts.sort_by(|a, b| a.y.total_cmp(&b.y));
         match texts.first() {
-            Some(first) if self.is_doc() || first.y < 200. => {
+            Some(first) if first.y < 200. => {
                 let end = self.page.text(first).map_or(0, |text| text.len());
                 self.start(Place::Item(first.id.clone()), end, cx);
             }

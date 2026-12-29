@@ -94,7 +94,7 @@ impl Main {
 
     fn tab(&self, index: usize, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
         let (label, symbol): (SharedString, &str) = match &self.tabs[index] {
-            Tab::Page(board, _) => (board.read(cx).title(), if board.read(cx).is_doc() { "doc" } else { "page" }),
+            Tab::Page(board, _) => (board.read(cx).title(), "page"),
             Tab::Net(..) => (t("Graph").into(), "graph"),
         };
         let on = self.active == Some(index);

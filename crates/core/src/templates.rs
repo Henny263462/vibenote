@@ -46,12 +46,11 @@ pub fn apply(vault: &Vault, template: &str, page: &str, when: &Zoned) -> Result<
         return Ok(());
     }
     let source = Page::load(vault, template)?;
-    let text = if from == Form::Doc { source.texts.get("").map(|text| text.to_string()).unwrap_or_default() } else { source.plain() };
-    let text = fill(&text, name, when);
     let mut new = Page::load(vault, page)?;
-    match to {
-        Form::Doc => drop(new.texts.insert(String::new(), text.into())),
-        _ => drop(new.add_text(&text, 0., 0.)),
+    if to == Form::Doc {
+        new.take(vault, &source, |text| fill(text, name, when))?;
+    } else {
+        new.add_text(&fill(&source.plain(), name, when), 0., 0.);
     }
     new.save(vault)?;
     Ok(())

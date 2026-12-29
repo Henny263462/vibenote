@@ -1,6 +1,7 @@
 use crate::files;
 use crate::markdown::{Block, Target, lines, pieces, plain};
 use crate::model::{Kind, LAYOUT, Layout};
+use crate::page::{doc::read, take, thing};
 use crate::vault::{Form, Node, Vault};
 use std::path::Path;
 use std::time::SystemTime;
@@ -72,7 +73,7 @@ impl Note {
         let place = vault.at(&page.path);
         let mut changed = seen(&place).1;
         let parts = if page.form == Form::Doc {
-            vec![Part { src: String::new(), text: files::read_text(&place).unwrap_or_default() }]
+            leaves(&files::read_text(&place).unwrap_or_default())
         } else {
             changed = seen(&place.join(LAYOUT)).1;
             texts(&place)
@@ -143,6 +144,14 @@ fn front<'a>(line: &'a str, list: &'a str, tags: &mut Vec<String>, aliases: &mut
     let words = bare.split(',').map(|word| word.trim().trim_matches(['"', '\'', '#'])).filter(|word| !word.is_empty());
     into.extend(words.map(String::from));
     key
+}
+
+fn leaves(text: &str) -> Vec<Part> {
+    let (_, body) = take(text);
+    let doc = read(&body);
+    let mut parts = vec![Part { src: String::new(), text: doc.main }];
+    parts.extend(doc.boxes.into_iter().filter(|(_, text)| thing(text).is_none()).map(|(tag, text)| Part { src: tag.id, text }));
+    parts
 }
 
 fn texts(place: &Path) -> Vec<Part> {

@@ -1,6 +1,6 @@
 use super::*;
 use std::fs;
-use vibenote_core::model::{INK, Kind};
+use vibenote_core::model::Kind;
 use vibenote_core::page::Page;
 
 fn put(root: &Path, path: &str, text: &str) {
@@ -21,11 +21,16 @@ fn sample() -> (tempfile::TempDir, Vault, PathBuf) {
     let folder = tempfile::tempdir().unwrap();
     let vault = Vault::create(&folder.path().join("Notizen"), "Notizen").unwrap();
     let source = folder.path().join("Mein Vault");
-    put(&source, "Start.md", "[[Ableitung]] ![[foto.png]] [[Karte.canvas|die Karte]] ![[Karte.canvas]]");
+    put(
+        &source,
+        "Start.md",
+        "[[Ableitung]] ![[foto.png]] [[Karte.canvas|die Karte]] ![[Karte.canvas]] ![[Skizze.excalidraw|400]] [[Skizze.excalidraw.md]]",
+    );
     put(&source, "Mathe/Ableitung.md", "---\ntags: [a]\n---\nText");
     put(&source, "Bilder/foto.png", "kein echtes Bild");
     put(&source, "Mathe/Karte.canvas", BOARD);
     put(&source, "Kaputt.canvas", "{");
+    put(&source, "Skizze.excalidraw.md", "Notiz\n# Excalidraw Data\n```json\n{\"elements\":[{\"type\":\"text\",\"text\":\"Hallo\"}]}\n```");
     put(&source, ".obsidian/app.json", "{}");
     put(&source, ".trash/weg.md", "weg");
     let marks = r#"{"items":[{"type":"group","items":[{"type":"file","path":"Mathe/Ableitung.md"}]},{"type":"file","path":"Mathe/Karte.canvas"},
@@ -38,11 +43,11 @@ fn sample() -> (tempfile::TempDir, Vault, PathBuf) {
 fn copies_notes_and_leaves_the_source_alone() {
     let (_folder, vault, source) = sample();
     let report = obsidian(&vault, &source, &Count::default()).unwrap();
-    assert_eq!((report.home.as_str(), report.pages, report.files), ("Mein Vault", 3, 1));
-    assert_eq!(report.starred, ["Mein Vault/Mathe/Ableitung.md", "Mein Vault/Mathe/Karte"]);
+    assert_eq!((report.home.as_str(), report.pages, report.files), ("Mein Vault", 4, 1));
+    assert_eq!(report.starred, ["Mein Vault/Mathe/Ableitung.md", "Mein Vault/Mathe/Karte.md"]);
     assert_eq!(report.problems.len(), 1);
     let start = fs::read_to_string(vault.at("Mein Vault/Start.md")).unwrap();
-    assert_eq!(start, "[[Ableitung]] ![[foto.png]] [[Karte|die Karte]] ![[Karte]]");
+    assert_eq!(start, "[[Ableitung]] ![[foto.png]] [[Karte|die Karte]] ![[Karte]] ![[Skizze|400]] [[Skizze]]");
     assert!(!vault.at("Mein Vault/.obsidian").exists() && !vault.at("Mein Vault/.trash").exists());
     assert!(fs::read_to_string(source.join("Start.md")).unwrap().contains("Karte.canvas"));
     assert_eq!(fs::read_dir(vault.root.join(".vibenote")).unwrap().count(), 0);
@@ -53,14 +58,15 @@ fn copies_notes_and_leaves_the_source_alone() {
 fn turns_a_canvas_into_a_free_page() {
     let (_folder, vault, source) = sample();
     obsidian(&vault, &source, &Count::default()).unwrap();
-    let page = Page::load(&vault, "Mein Vault/Mathe/Karte").unwrap();
+    let page = Page::load(&vault, "Mein Vault/Mathe/Karte.md").unwrap();
     let texts: Vec<&str> = page.layout.items.iter().filter_map(|item| page.text(item)).map(|text| &**text).collect();
-    assert_eq!(texts, ["Plan", "# Start\nlos", "![[Mathe/Ableitung]]", "https://example.org", "dann"]);
+    assert_eq!(texts, ["", "Plan", "# Start\nlos", "![[Mathe/Ableitung]]", "https://example.org", "dann"]);
     let image = page.layout.items.iter().find(|item| item.kind == Kind::Image).unwrap();
     assert_eq!((image.x, image.w), (440., Some(300.)));
-    assert!(vault.at(&format!("{}/{}", page.path, image.src)).is_file());
+    assert!(image.src == "Bilder/foto.png");
+    assert!(!vault.at("Mein Vault/Mathe/Karte").exists());
     assert_eq!(page.strokes.len(), 2);
-    assert!(page.layout.items.iter().any(|item| item.src.ends_with(INK)));
+    assert!(page.layout.items.iter().any(|item| item.kind == Kind::Ink));
     assert!(page.strokes.iter().any(|stroke| stroke.color == "#ff0000"));
 }
 

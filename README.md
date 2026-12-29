@@ -35,8 +35,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 ## What it does
 
 **Pages**
-- Free pages: click anywhere and write, place pictures, PDFs and files, draw on top of everything
-- Plain Markdown pages: any `.md` file, shown as one calm column
+- Every page is one Markdown file you can also write, draw and place things on: click anywhere, add pictures, PDFs and files, draw on top of everything
 - Sections, nested folders, subpages, colours and symbols, drag and drop
 - Tabs, back and forward, bookmarks, templates, trash, page history
 
@@ -65,9 +64,9 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 ## Import
 
 Open the command palette with `Ctrl P` and choose "Import from Obsidian or OneNote". The start screen has the same link.
-Everything is copied into a new folder of the open notebook. The original is never changed.
+Everything is copied into a new folder of the open notebook and becomes normal pages. The original is never changed.
 
-**Obsidian:** choose the folder of your vault. Notes, folders and attachments come along as they are, bookmarks too. A canvas becomes a free page.
+**Obsidian:** choose the folder of your vault. Notes, folders, attachments and bookmarks come along. Canvases and Excalidraw drawings become pages with text boxes, pictures and ink you can edit.
 
 **OneNote:** in OneNote for Windows choose File, Export, Notebook, OneNote Package. VibeNote reads that `.onepkg` file, single `.one` sections and whole notebook folders. If OneNote keeps backups on your computer, the dialog offers them as well.
 
@@ -83,8 +82,10 @@ Font sizes, text colours and recordings linked to a line of text are not carried
 
 ## Your files
 
-A notebook is a folder. Text is Markdown, everything else is readable JSON. An Obsidian vault also opens as it is, without importing.
-See [docs/FORMAT.md](docs/FORMAT.md).
+A notebook is a folder with one Markdown file for each page. Text boxes are small blocks in that file, drawings are SVG. So other editors, version control and AI agents can work with it, and an Obsidian vault opens as it is.
+See [docs/FORMAT.md](docs/FORMAT.md). Every notebook gets an `AGENTS.md` that explains the format to agents.
+
+Pages from version 0.1 are folders. They still open, and "Turn into a Markdown file" in the page menu converts them.
 
 ## Build
 

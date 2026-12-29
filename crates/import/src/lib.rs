@@ -1,4 +1,8 @@
+mod board;
 mod canvas;
+mod excalidraw;
+mod hatch;
+mod lz;
 mod obsidian;
 mod onenote;
 mod stage;

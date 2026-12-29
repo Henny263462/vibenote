@@ -2,10 +2,10 @@ use super::window::{Main, Tab};
 use crate::board::Place;
 use crate::book::book;
 use gpui::{Context, Window};
-use vibenote_core::page::{DOC_WIDTH, Page};
+use vibenote_core::page::Page;
 use vibenote_core::templates;
 use vibenote_core::vault::{Form, split};
-use vibenote_lang::{t, tf};
+use vibenote_lang::{many, t, tf};
 
 impl Main {
     pub(super) fn new_page(&mut self, folder: &str, after: Option<&str>, deeper: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -26,7 +26,7 @@ impl Main {
         let paper = book(cx).read(cx).saved.paper;
         let made = book(cx).update(cx, |book, cx| {
             book.change(cx, |vault| {
-                let path = vault.new_page(folder, name, Form::Board, after, deeper)?;
+                let path = vault.new_page(folder, name, Form::Doc, after, deeper)?;
                 let mut page = Page::load(vault, &path)?;
                 page.layout.background = paper;
                 page.save(vault)?;
@@ -116,29 +116,18 @@ impl Main {
         self.say(tf("“{}” is in the trash now", &[&vibenote_core::vault::title(&path)]), false, cx);
     }
 
-    pub(super) fn free(&mut self, here: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(board) = self.board().filter(|board| board.read(cx).is_doc()) else { return self.say(t("This already is a free page."), false, cx) };
-        board.update(cx, |board, cx| {
-            board.finish(cx);
-            board.save(cx);
-        });
-        let (text, folder, name) = (board.read(cx).page.plain(), split(here).0.to_string(), vibenote_core::vault::title(here).to_string());
-        let made = book(cx).update(cx, |book, cx| {
-            book.change(cx, |vault| {
-                let path = vault.new_page(&folder, &name, Form::Board, None, false)?;
-                let mut page = Page::load(vault, &path)?;
-                let id = page.add_text(&text, 0., 0.);
-                if let Some(item) = page.item_mut(&id) {
-                    item.w = Some(DOC_WIDTH);
-                }
-                page.save(vault)?;
-                Ok(path)
-            })
-        });
-        if let Some(path) = made {
-            self.delete(here, cx);
-            self.open(&path, true, window, cx);
+    pub(super) fn convert(&mut self, paths: &[String], cx: &mut Context<Self>) {
+        self.save_boards(cx);
+        let done = book(cx).update(cx, |book, cx| paths.iter().filter(|path| book.shift(path, cx, |vault| vault.convert(path)).is_some()).count());
+        if done > 0 {
+            let text = many(done, "1 page is a Markdown file now", "{} pages are Markdown files now");
+            self.say(text, false, cx);
         }
+    }
+
+    pub(super) fn old_pages(&self, cx: &Context<Self>) -> Vec<String> {
+        let tree = book(cx).read(cx).tree.clone();
+        tree.pages().into_iter().filter(|page| page.form == Form::Board).map(|page| page.path.clone()).collect()
     }
 
     pub(super) fn new_inside(&mut self, folder: &str, window: &mut Window, cx: &mut Context<Self>) {

@@ -19,6 +19,7 @@ mod strips;
 mod theme;
 mod tones;
 mod ui;
+mod vector;
 
 use book::{Book, book};
 use gpui::{App, AppContext, Bounds, KeyBinding, NoAction, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};

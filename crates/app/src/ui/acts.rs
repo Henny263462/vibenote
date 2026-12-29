@@ -73,6 +73,13 @@ impl Main {
                     self.new_page(split(&here).0, Some(&here), true, window, cx);
                 }
             }
+            "book.convert" => {
+                let old = self.old_pages(cx);
+                if old.is_empty() {
+                    self.say(t("All pages already are Markdown files"), false, cx);
+                }
+                self.convert(&old, cx);
+            }
             "page.folder" => self.new_folder("", window, cx),
             "page.template" => self.palette(Palette::templates, window, cx),
             "page.random" => {
@@ -143,7 +150,7 @@ impl Main {
             }
             "page.reveal" => cx.reveal_path(&board.read(cx).vault.at(here)),
             "page.html" => self.export(cx),
-            "page.free" => self.free(here, window, cx),
+            "page.free" => self.convert(&[here.to_string()], cx),
             _ => {}
         }
     }

@@ -7,6 +7,7 @@ edition = "2024"
 [dependencies]
 vibenote-lang = { path = "../lang" }
 anyhow = "1"
+base64 = "0.22"
 jiff = "0.2"
 onenote_parser = { version = "2.1.1", features = ["onepkg"] }
 serde = { version = "1", features = ["derive"] }

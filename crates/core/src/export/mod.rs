@@ -3,14 +3,14 @@ mod html;
 use crate::ink::{bounds, frame, outlines};
 use crate::model::{Item, Kind, Nib};
 use crate::page::{Page, TEXT_WIDTH};
-use crate::vault::{Form, Vault};
+use crate::vault::Vault;
 use base64::{Engine, engine::general_purpose::STANDARD};
 
 const STYLE: &str = include_str!("../../assets/export.css");
 
 pub fn to_html(vault: &Vault, page: &Page) -> String {
     let title = escape(&page.layout.title);
-    let body = if page.form == Form::Doc { format!("<main>{}</main>", html::render(&page.plain())) } else { board(vault, page) };
+    let body = if page.is_simple() { format!("<main>{}</main>", html::render(&page.plain())) } else { board(vault, page) };
     format!(
         "<!doctype html>\n<html lang=\"de\"><meta charset=\"utf-8\"><title>{title}</title><style>{STYLE}</style>\n<h1 class=\"titel\">{title}</h1>\n{body}\n</html>\n"
     )
@@ -32,7 +32,7 @@ fn board(vault: &Vault, page: &Page) -> String {
             }
             Kind::Image => {
                 let Ok(data) = std::fs::read(page.asset(vault, &item.src)) else { continue };
-                let kind = item.src.rsplit('.').next().unwrap_or("png").to_lowercase().replace("jpg", "jpeg");
+                let kind = item.src.rsplit('.').next().unwrap_or("png").to_lowercase().replace("jpg", "jpeg").replace("svg", "svg+xml");
                 out.push_str(&format!("<img style=\"{place}\" src=\"data:image/{kind};base64,{}\">\n", STANDARD.encode(data)));
             }
             Kind::Pdf | Kind::File => {

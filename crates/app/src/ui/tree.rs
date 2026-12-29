@@ -176,8 +176,7 @@ impl Side {
         let known = row.icon.as_deref().filter(|name| crate::assets::ICONS.iter().any(|(path, _)| *path == format!("icons/{name}.svg")));
         let symbol = known.unwrap_or(match row.form {
             Form::Folder => "folder",
-            Form::Board => "page",
-            Form::Doc => "doc",
+            Form::Board | Form::Doc => "page",
         });
         let shade = if folder {
             tint.unwrap_or(c.mid)

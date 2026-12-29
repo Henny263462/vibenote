@@ -7,6 +7,7 @@ pub mod markdown;
 pub mod model;
 pub mod names;
 pub mod page;
+pub mod refs;
 pub mod templates;
 pub mod text;
 pub mod vault;

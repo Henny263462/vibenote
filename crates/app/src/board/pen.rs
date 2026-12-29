@@ -6,7 +6,6 @@ use std::sync::Arc;
 use std::time::Duration;
 use vibenote_core::ink::{Spot, far, guess, rub, shape, touches};
 use vibenote_core::model::{Nib, Shape, Stroke};
-use vibenote_lang::t;
 
 pub struct Draw {
     pub stroke: Stroke,
@@ -158,10 +157,6 @@ impl Board {
     }
 
     pub fn choose(&mut self, tool: Tool, cx: &mut Context<Self>) {
-        if self.is_doc() && !matches!(tool, Tool::Point | Tool::Hand) {
-            cx.emit(super::Said::Note(t("Drawing works on free pages. Create a new page for it.").into()));
-            return;
-        }
         self.tool = tool;
         self.pop = None;
         if !matches!(tool, Tool::Point | Tool::Hand) {

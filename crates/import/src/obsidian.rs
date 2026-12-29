@@ -1,4 +1,5 @@
 use crate::canvas::{self, Canvas};
+use crate::excalidraw;
 use crate::stage::Stage;
 use crate::{Count, Report, roomy};
 use anyhow::{Result, bail};
@@ -11,7 +12,12 @@ use vibenote_core::names::{free, hidden};
 use vibenote_core::vault::{Vault, join, split};
 use vibenote_lang::{t, tf};
 
-const OWN: &str = ".canvas";
+const OWN: [&str; 3] = [".canvas", ".excalidraw.md", ".excalidraw"];
+
+fn own(name: &str) -> Option<&'static str> {
+    let name = name.to_lowercase();
+    OWN.into_iter().find(|ending| name.ends_with(ending))
+}
 
 pub fn obsidian(vault: &Vault, from: &Path, count: &Count) -> Result<Report> {
     roomy(|| bring(vault, from, count))
@@ -23,16 +29,32 @@ fn bring(vault: &Vault, from: &Path, count: &Count) -> Result<Report> {
         bail!(t("This folder already belongs to your notebook"));
     }
     let stage = Stage::new(vault)?;
-    let mut copy = Copy { stage: &stage.place, count, report: Report::default(), boards: Vec::new(), notes: Vec::new() };
+    let mut copy = Copy { stage: &stage.place, count, report: Report::default(), boards: Vec::new(), notes: Vec::new(), images: HashMap::new() };
     copy.folder(&source, "");
-    let Copy { mut report, boards, notes, .. } = copy;
+    let Copy { mut report, boards, notes, images, .. } = copy;
     if report.pages == 0 {
         bail!(t("There are no Markdown files in it"));
     }
-    let names: HashMap<String, String> = boards.iter().map(|(old, new)| (old.to_lowercase(), new.clone())).collect();
+    let named = |old: &str| old.to_lowercase().trim_end_matches(".md").to_string();
+    let names: HashMap<String, String> = boards.iter().map(|(old, new)| (named(old), new.clone())).collect();
+    let mut made = Vec::new();
     for (old, new) in &boards {
-        let done = files::read_json::<Canvas>(&source.join(old)).and_then(|board| canvas::write(&board, &stage.place, new, &names));
+        let done = if own(old) == Some(OWN[0]) {
+            files::read_json::<Canvas>(&source.join(old)).and_then(|board| canvas::write(&board, &stage.place, new, &names))
+        } else {
+            let near = |link: &str| {
+                let spots = [source.join(split(old).0).join(link), source.join(link)];
+                spots.into_iter().find(|file| file.is_file()).or_else(|| images.get(&split(link).1.to_lowercase()).map(|file| source.join(file)))
+            };
+            files::read_text(&source.join(old))
+                .and_then(|text| excalidraw::read(&text))
+                .and_then(|drawing| excalidraw::write(&drawing, &stage.place, new, &near))
+        };
+        if done.is_ok() {
+            made.push(new.clone());
+        }
         if let Err(error) = done {
+            let _ = std::fs::remove_dir_all(stage.place.join(new));
             report.pages -= 1;
             report.problems.push(format!("{old}: {error:#}"));
             let _ = std::fs::copy(source.join(old), stage.place.join(old));
@@ -42,8 +64,10 @@ fn bring(vault: &Vault, from: &Path, count: &Count) -> Result<Report> {
     if !names.is_empty() {
         notes.iter().for_each(|note| rename_links(note, &names));
     }
+    report.problems.extend(stage.recast(&made));
+    boards.iter().for_each(|(old, new)| aged(&source.join(old), &stage.place.join(format!("{new}.md"))));
     let starred = marked(&source.join(".obsidian/bookmarks.json"));
-    let starred = starred.into_iter().map(|path| names.get(&path.to_lowercase()).cloned().unwrap_or(path));
+    let starred = starred.into_iter().map(|path| names.get(&path.to_lowercase()).map(|new| format!("{new}.md")).unwrap_or(path));
     let starred: Vec<String> = starred.filter(|path| stage.place.join(path).exists()).collect();
     let name = from.file_name().map_or_else(|| "Obsidian".into(), |name| name.to_string_lossy().into_owned());
     report.home = stage.finish(vault, &name)?;
@@ -57,6 +81,7 @@ struct Copy<'a> {
     report: Report,
     boards: Vec<(String, String)>,
     notes: Vec<PathBuf>,
+    images: HashMap<String, String>,
 }
 
 impl Copy<'_> {
@@ -76,18 +101,20 @@ impl Copy<'_> {
                 self.report.problems.push(tf("{}: symbolic links are not taken over", &[&inner]));
             } else if kind.is_dir() {
                 self.folder(&entry.path(), &inner);
-            } else if name.to_lowercase().ends_with(OWN) {
+            } else if own(&name).is_some() {
                 boards.push(inner);
             } else {
                 self.file(&entry.path(), inner);
             }
         }
         for board in boards {
-            let stem = &board[..board.len() - OWN.len()];
+            let ending = own(&board).unwrap_or_default();
+            let stem = &board[..board.len() - ending.len()];
+            let label = if ending == OWN[0] { "Canvas" } else { "Excalidraw" };
             let name = split(stem).1;
             let folder = self.stage.join(path);
             let taken = folder.join(format!("{name}.md")).exists() || folder.join(name).exists();
-            let name = free(&folder, &if taken { format!("{name} (Canvas)") } else { name.to_string() }, "");
+            let name = free(&folder, &if taken { format!("{name} ({label})") } else { name.to_string() }, "");
             self.report.pages += 1;
             self.boards.push((board, join(path, &name)));
         }
@@ -99,19 +126,36 @@ impl Copy<'_> {
         if let Err(error) = folder.and_then(|()| std::fs::copy(from, &place)) {
             return self.report.problems.push(format!("{inner}: {error}"));
         }
+        aged(from, &place);
         self.count.step();
         if inner.to_lowercase().ends_with(".md") {
             self.report.pages += 1;
             self.notes.push(place);
         } else {
+            self.images.insert(split(&inner).1.to_lowercase(), inner);
             self.report.files += 1;
         }
     }
 }
 
+fn aged(from: &Path, to: &Path) {
+    let Ok(about) = std::fs::metadata(from) else { return };
+    let mut times = std::fs::FileTimes::new();
+    if let Ok(time) = about.modified() {
+        times = times.set_modified(time);
+    }
+    #[cfg(windows)]
+    if let Ok(time) = about.created() {
+        times = std::os::windows::fs::FileTimesExt::set_created(times, time);
+    }
+    if let Ok(file) = std::fs::File::options().write(true).open(to) {
+        let _ = file.set_times(times);
+    }
+}
+
 fn rename_links(note: &Path, names: &HashMap<String, String>) {
     let Ok(text) = std::fs::read_to_string(note) else { return };
-    if text.contains(OWN) {
+    if OWN.iter().any(|own| text.to_lowercase().contains(own)) {
         let _ = files::write(note, relink(&text, names).as_bytes());
     }
 }
@@ -139,10 +183,8 @@ pub fn relink(text: &str, names: &HashMap<String, String>) -> String {
 }
 
 fn find(target: &str, names: &HashMap<String, String>) -> Option<String> {
-    let wanted = target.trim().trim_start_matches('/').to_lowercase();
-    if !wanted.ends_with(OWN) {
-        return None;
-    }
+    own(target.trim())?;
+    let wanted = target.trim().trim_start_matches('/').to_lowercase().trim_end_matches(".md").to_string();
     if let Some(new) = names.get(&wanted) {
         return Some(if wanted.contains('/') { new.clone() } else { split(new).1.into() });
     }

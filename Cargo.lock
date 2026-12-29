@@ -6971,6 +6971,7 @@ dependencies = [
  "ratex-render",
  "ratex-types",
  "raw-window-handle",
+ "resvg",
  "serde",
  "serde_json",
  "smallvec",
@@ -6989,6 +6990,7 @@ dependencies = [
  "anyhow",
  "base64 0.22.1",
  "jiff 0.2.46",
+ "roxmltree",
  "serde",
  "serde_json",
  "tempfile",
@@ -7003,6 +7005,7 @@ name = "vibenote-import"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "base64 0.22.1",
  "jiff 0.2.46",
  "onenote_parser",
  "serde",

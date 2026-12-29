@@ -33,7 +33,7 @@ impl Board {
     pub fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
         (self.mode, self.pop) = (mode, None);
         match mode {
-            Mode::Draw if !self.is_doc() => self.choose(Tool::Pen, cx),
+            Mode::Draw => self.choose(Tool::Pen, cx),
             _ if self.tool != Tool::Point => self.choose(Tool::Point, cx),
             _ => {}
         }
@@ -106,7 +106,7 @@ impl Board {
                 board.pop = (board.pop != Some(Pop::Modes)).then_some(Pop::Modes);
                 cx.notify();
             }));
-        let modes = Mode::ALL.into_iter().filter(|mode| *mode != Mode::Draw || !self.is_doc());
+        let modes = Mode::ALL.into_iter();
         let rows: Vec<_> = modes
             .map(|mode| {
                 let on = mode == self.mode;

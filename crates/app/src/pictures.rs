@@ -39,6 +39,9 @@ fn load(key: &Key) -> Option<(Arc<RenderImage>, Size<Pixels>)> {
     if ending == "pdf" {
         return crate::pdf::render(&key.path, key.page, key.side);
     }
+    if ending == "svg" {
+        return crate::vector::render(&key.path, key.side);
+    }
     let reader = image::ImageReader::open(&key.path).ok()?.with_guessed_format().ok()?;
     let image = reader.decode().ok()?;
     let natural = size(px(image.width() as f32), px(image.height() as f32));

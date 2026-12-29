@@ -6,6 +6,7 @@ use gpui::{Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, P
 use vibenote_core::ink::{Frame, Spot, far};
 use vibenote_core::markdown::Target;
 use vibenote_core::model::Kind;
+use vibenote_core::page::MAIN;
 
 pub enum Drag {
     Pan { from: Point<Pixels>, at: Spot },
@@ -101,16 +102,15 @@ impl Board {
                     None => {}
                 }
             }
-            _ if self.is_doc() => {
-                self.press_text(Place::Item("doc".into()), event, cx);
-            }
+            _ if self.near_main(spot) && !keep => self.press_text(Place::Item(MAIN.into()), event, cx),
             _ => self.drag = Some(Drag::Marquee { from: spot, to: spot, keep }),
         }
     }
 
     pub fn open_thing(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(item) = self.page.item(id) {
-            cx.open_with_system(&self.page.asset(&self.vault, &item.src));
+            let index = self.book.read(cx).index.clone();
+            cx.open_with_system(&index.asset(&self.vault, &self.page, &item.src));
         }
     }
 
@@ -166,7 +166,8 @@ impl Board {
             }
             Over::Grip(id) | Over::Thing(id) if !self.picked.items.contains(&id) => self.pick_item(&id, false, cx),
             Over::Stroke(id) => self.pick_stroke(&id, false, cx),
-            Over::Nothing if !self.is_doc() => self.start(Place::Fresh(snap(self.spot(at))), 0, cx),
+            Over::Nothing if self.near_main(self.spot(at)) => self.begin_text(cx),
+            Over::Nothing => self.start(Place::Fresh(snap(self.spot(at))), 0, cx),
             _ => {}
         }
         cx.emit(Said::Menu(at));

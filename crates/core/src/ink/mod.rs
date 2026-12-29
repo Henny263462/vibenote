@@ -2,6 +2,7 @@ mod guess;
 mod hit;
 mod outline;
 mod shapes;
+pub mod svg;
 
 pub use guess::guess;
 pub use hit::{Frame, bounds, frame, inside, rub, touches};

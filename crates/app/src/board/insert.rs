@@ -29,15 +29,18 @@ impl Board {
         if let Some(edit) = &self.edit {
             match &edit.place {
                 Place::Fresh(spot) => return *spot,
-                Place::Item(id) => {
+                Place::Item(id) if !self.page.is_main(id) => {
                     if let Some(item) = self.page.item(id) {
                         return [item.x, self.frame_of(item).bottom + 24.];
                     }
                 }
-                Place::Title => {}
+                Place::Title | Place::Item(_) => {}
             }
         }
         let seen = self.seen();
+        if self.is_doc() {
+            return [self.column() + 40., seen.top.max(0.).round()];
+        }
         [(seen.left + seen.wide() * 0.15).max(0.).round(), (seen.top + seen.high() * 0.2).max(0.).round()]
     }
 
@@ -71,9 +74,10 @@ impl Board {
                 let data = data.or_else(std::fs::read)?;
                 let src = page.store_asset(&vault, &name, &data)?;
                 let path = page.asset(&vault, &src);
-                let sizes = match src.to_lowercase().ends_with(".pdf") {
-                    true => crate::pdf::pages(&path),
-                    false => image::image_dimensions(&path).map(|(wide, high)| (wide as f32, high as f32)).into_iter().collect(),
+                let sizes = match src.to_lowercase().rsplit('.').next().unwrap_or_default() {
+                    "pdf" => crate::pdf::pages(&path),
+                    "svg" => crate::vector::measure(&path).into_iter().collect(),
+                    _ => image::image_dimensions(&path).map(|(wide, high)| (wide as f32, high as f32)).into_iter().collect(),
                 };
                 let kind = match () {
                     _ if vibenote_picture(&src) && !sizes.is_empty() => Kind::Image,
@@ -95,9 +99,9 @@ impl Board {
     }
 
     fn put_files(&mut self, got: Vec<Got>, spot: Option<Spot>, cx: &mut Context<Self>) {
-        if self.is_doc() {
-            let text: Vec<String> =
-                got.iter().map(|got| if got.kind == Kind::Image { format!("![[{}]]", got.src) } else { format!("[[{}]]", got.src) }).collect();
+        let flows = |spot: Option<Spot>| spot.map_or(got.iter().all(|got| got.kind != Kind::Pdf), |spot| self.near_main(spot));
+        if self.is_doc() && flows(spot) {
+            let text: Vec<String> = got.iter().map(|got| format!("![[{}]]", got.src)).collect();
             return self.alter_or_start(cx, |buffer| buffer.put_block(&text.join("\n"), text.join("\n").len()));
         }
         let spot = spot.unwrap_or_else(|| {
@@ -114,7 +118,7 @@ impl Board {
         let (mut y, mut z) = (spot[1], self.page.top() + 1);
         for got in got {
             for (index, (wide, high)) in got.shown().into_iter().enumerate() {
-                let mut item = Item::new(got.kind, got.src.clone(), spot[0], y);
+                let mut item = Item { id: self.page.fresh(), ..Item::new(got.kind, got.src.clone(), spot[0], y) };
                 item.w = Some(wide);
                 item.h = Some(high);
                 item.z = z;

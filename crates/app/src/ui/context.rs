@@ -59,6 +59,9 @@ impl Main {
         } else {
             entries.push(Entry::Split);
             entries.push(reveal(own()));
+            if path.is_empty() && !self.old_pages(cx).is_empty() {
+                entries.push(Entry::of("book.convert", cx));
+            }
         }
         Menu { at, entries }
     }
@@ -125,12 +128,11 @@ impl Main {
     }
 
     pub(super) fn more_menu(&self, at: Point<Pixels>, cx: &Context<Self>) -> Menu {
-        let doc = self.board().is_some_and(|board| board.read(cx).is_doc());
+        let old = self.board().is_some_and(|board| !board.read(cx).is_doc());
         let mut ids = vec!["page.rename", "page.twin", "page.star", "page.link", "|"];
-        if doc {
-            ids.push("page.free");
-        } else {
-            ids.extend(["paper.plain", "paper.dots", "paper.grid", "paper.lines"]);
+        ids.extend(["paper.plain", "paper.dots", "paper.grid", "paper.lines"]);
+        if old {
+            ids.extend(["|", "page.free"]);
         }
         ids.extend(["|", "page.template", "page.history", "page.markdown", "page.html", "page.reveal", "|", "page.delete"]);
         Menu { at, entries: list(&ids, cx) }

@@ -22,6 +22,18 @@ impl Stage {
         Ok(Self { place })
     }
 
+    pub fn recast(&self, paths: &[String]) -> Vec<String> {
+        let Ok(vault) = Vault::open(&self.place) else { return Vec::new() };
+        let mut problems = Vec::new();
+        for path in paths {
+            match vault.recast(path).and_then(|_| Ok(std::fs::remove_dir_all(vault.at(path))?)) {
+                Ok(()) => {}
+                Err(error) => problems.push(format!("{path}: {error:#}")),
+            }
+        }
+        problems
+    }
+
     pub fn finish(self, vault: &Vault, name: &str) -> Result<String> {
         if !self.place.join(GROUP).exists() && !self.place.join(SECTION).exists() {
             files::write_json(&self.place.join(GROUP), &meta("group"))?;

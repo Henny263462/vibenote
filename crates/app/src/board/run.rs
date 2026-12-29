@@ -1,9 +1,8 @@
-use super::{Board, Said, Tool};
+use super::{Board, Tool};
 use gpui::{Context, Window, px};
 use vibenote_core::markdown::Align;
 use vibenote_core::model::{Paper, Shape};
 use vibenote_core::text::Look;
-use vibenote_lang::t;
 
 impl Board {
     pub fn run(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -16,7 +15,7 @@ impl Board {
             "edit.paste" => self.paste(false, cx),
             "edit.paste.plain" => self.paste(true, cx),
             "edit.all" if writing => self.alter(false, cx, |buffer| buffer.select_all()),
-            "edit.all" if self.is_doc() => {
+            "edit.all" if self.page.is_simple() => {
                 self.begin_text(cx);
                 self.alter(false, cx, |buffer| buffer.select_all());
             }
@@ -58,9 +57,6 @@ impl Board {
     }
 
     fn paper(&mut self, paper: Paper, cx: &mut Context<Self>) {
-        if self.is_doc() {
-            return cx.emit(Said::Note(t("Paper is only available on free pages.").into()));
-        }
         self.keep_past(false);
         self.page.layout.background = paper;
         self.touch(cx);

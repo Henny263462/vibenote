@@ -3,6 +3,7 @@ use super::{Form, Vault, join, split};
 use crate::files;
 use crate::model::{LAYOUT, Layout, PageRef};
 use crate::names::{clean, free};
+use crate::page::{LOOSE, Page, history, rehome};
 use anyhow::{Result, bail};
 use std::fs;
 use vibenote_lang::{t, tf};
@@ -42,7 +43,7 @@ impl Vault {
             pages.insert(place, PageRef { dir: name.clone(), level, ..PageRef::default() });
         })?;
         match form {
-            Form::Doc => files::write(&self.at(&path), b"")?,
+            Form::Doc => files::write(&self.at(&path), format!("---\ncreated: {}\n---\n", crate::now().strftime("%Y-%m-%dT%H:%M:%S%:z")).as_bytes())?,
             _ => files::write_json(&self.at(&path).join(LAYOUT), &Layout { title: name, ..Layout::default() })?,
         }
         Ok(path)
@@ -69,7 +70,9 @@ impl Vault {
             names.iter_mut().filter(|name| *name == old).for_each(|name| *name = new.clone());
             self.change_order(folder, |order| *order = names)?;
         }
+        let old = path;
         let path = join(folder, &new);
+        history::rename(self, old, &path);
         if form == Some(Form::Board) {
             self.retitle(&path, &new)?;
         }
@@ -141,7 +144,12 @@ impl Vault {
         }
         let (stem, ending) = if self.at(path).is_file() { (super::title(path), ".md") } else { (name, "") };
         let new = join(folder, &free(&self.at(folder), stem, ending));
+        let text = if ending.is_empty() { None } else { rehome(self, &files::read_text(&self.at(path))?, path, &new) };
         files::rename(&self.at(path), &self.at(&new))?;
+        if let Some(text) = text {
+            files::write(&self.at(&new), text.as_bytes())?;
+        }
+        history::rename(self, path, &new);
         Ok(new)
     }
 
@@ -149,14 +157,50 @@ impl Vault {
         let Some(form) = self.form(path).filter(|form| *form != Form::Folder) else { bail!(t("Only pages can be duplicated")) };
         let folder = split(path).0;
         let new = self.new_page(folder, &tf("{} copy", &[&super::title(path)]), form, Some(path), false)?;
-        files::copy_all(&self.at(path), &self.at(&new))?;
-        if form == Form::Board {
-            let file = self.at(&new).join(LAYOUT);
-            let mut layout: Layout = files::read_json(&file)?;
-            layout.id = crate::ids::fresh();
-            layout.title = super::title(&new).into();
-            files::write_json(&file, &layout)?;
+        if form == Form::Doc {
+            let source = Page::load(self, path)?;
+            let mut page = Page::load(self, &new)?;
+            page.take(self, &source, |text| text.into())?;
+            page.save(self)?;
+            return Ok(new);
         }
+        files::copy_all(&self.at(path), &self.at(&new))?;
+        let file = self.at(&new).join(LAYOUT);
+        let mut layout: Layout = files::read_json(&file)?;
+        layout.id = crate::ids::fresh();
+        layout.title = super::title(&new).into();
+        files::write_json(&file, &layout)?;
+        Ok(new)
+    }
+
+    pub fn recast(&self, path: &str) -> Result<String> {
+        let source = Page::load(self, path)?;
+        let (folder, name) = split(path);
+        let new = join(folder, &free(&self.at(folder), name, ".md"));
+        files::write(&self.at(&new), b"")?;
+        let mut page = Page::load(self, &new)?;
+        if !source.layout.rest.contains_key(LOOSE) {
+            page.layout.rest.insert("created".into(), source.layout.created.to_string().into());
+        }
+        page.take(self, &source, |text| text.into())?;
+        page.save(self)?;
+        let time = std::time::SystemTime::from(source.layout.modified);
+        fs::File::options().write(true).open(self.at(&new))?.set_modified(time)?;
+        Ok(new)
+    }
+
+    pub fn convert(&self, path: &str) -> Result<String> {
+        if self.form(path) != Some(Form::Board) {
+            return Ok(path.into());
+        }
+        let (folder, name) = split(path);
+        let mut refs = self.change_pages(folder, |pages| pages.clone())?;
+        let new = self.recast(path)?;
+        let attic = self.private("replaced");
+        fs::create_dir_all(&attic)?;
+        files::rename(&self.at(path), &attic.join(free(&attic, &path.replace('/', "~"), "")))?;
+        refs.iter_mut().filter(|page| page.dir == name).for_each(|page| page.dir = split(&new).1.into());
+        self.change_pages(folder, |pages| *pages = refs)?;
         Ok(new)
     }
 }

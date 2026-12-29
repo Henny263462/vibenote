@@ -74,7 +74,7 @@ impl Board {
         }
         (self.touch.start, self.touch.act, self.touch.speed) = (finger.at, Act::Tap, Point::default());
         self.touch.heard = Some(Instant::now());
-        let draws = self.book.read(cx).saved.finger && !self.is_doc();
+        let draws = self.book.read(cx).saved.finger;
         if draws && !matches!(self.tool, Tool::Point | Tool::Hand) {
             self.touch.act = Act::Draw;
             return self.pen(sample(finger), cx);

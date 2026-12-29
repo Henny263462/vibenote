@@ -26,6 +26,7 @@ impl Board {
         }
         self.lay_all(window, cx);
         if first {
+            self.center();
             self.hold();
         }
         self.show_glance();

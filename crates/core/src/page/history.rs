@@ -39,8 +39,23 @@ impl Version {
     }
 }
 
+fn key(path: &str) -> String {
+    path.replace('/', "~")
+}
+
+pub fn rename(vault: &Vault, old: &str, new: &str) {
+    let (home, old, new) = (vault.private("history"), key(old), key(new));
+    let inner = format!("{old}~");
+    for entry in std::fs::read_dir(&home).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == old || name.starts_with(&inner) {
+            let _ = crate::files::rename(&entry.path(), &home.join(format!("{new}{}", &name[old.len()..])));
+        }
+    }
+}
+
 fn folder(vault: &Vault, page: &Page) -> PathBuf {
-    let key = if page.layout.id.is_empty() { page.path.replace('/', "~") } else { page.layout.id.clone() };
+    let key = if page.layout.id.is_empty() { key(&page.path) } else { page.layout.id.clone() };
     vault.private("history").join(key)
 }
 
@@ -75,7 +90,7 @@ impl Page {
 
     pub fn return_to(&mut self, version: &Version) -> Result<()> {
         let stored: Stored = files::read_json(&version.file)?;
-        self.layout.items = if self.layout.id.is_empty() { self.layout.items.clone() } else { stored.layout.items };
+        self.layout.items = stored.layout.items;
         self.layout.background = stored.layout.background;
         self.texts = stored.texts.into_iter().map(|(src, text)| (src, text.into())).collect();
         self.strokes = Arc::new(stored.strokes.into_iter().map(Arc::new).collect());

@@ -1,0 +1,98 @@
+use crate::model::Paper;
+use jiff::{Timestamp, civil};
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Front {
+    pub created: Option<String>,
+    pub paper: Paper,
+    pub width: Option<f32>,
+}
+
+const LINE: &str = "---";
+
+pub fn take(text: &str) -> (Front, String) {
+    let mut front = Front::default();
+    let Some((inner, body)) = parts(text) else { return (front, text.into()) };
+    let mut kept = String::new();
+    for line in inner.lines() {
+        if !front.learn(line) {
+            kept.push_str(line);
+            kept.push('\n');
+        }
+    }
+    if front == Front::default() {
+        return (front, text.into());
+    }
+    let text = if kept.trim().is_empty() { body.into() } else { format!("{LINE}\n{kept}{LINE}\n{body}") };
+    (front, text)
+}
+
+fn parts(text: &str) -> Option<(&str, &str)> {
+    let rest = text.strip_prefix("---\n")?;
+    if let Some(body) = rest.strip_prefix("---\n") {
+        return Some(("", body));
+    }
+    match rest.find("\n---\n") {
+        Some(end) => Some((&rest[..end], &rest[end + 5..])),
+        None => rest.strip_suffix("\n---").map(|inner| (inner, "")),
+    }
+}
+
+impl Front {
+    fn learn(&mut self, line: &str) -> bool {
+        let Some((key, value)) = line.split_once(':') else { return false };
+        let value = value.trim();
+        match key {
+            "created" if moment(value).is_some() => self.created = Some(value.into()),
+            "paper" => match value {
+                "dots" => self.paper = Paper::Dots,
+                "grid" => self.paper = Paper::Grid,
+                "lines" => self.paper = Paper::Lines,
+                _ => return false,
+            },
+            "width" => match value.parse() {
+                Ok(width) if (100. ..10_000.).contains(&width) => self.width = Some(width),
+                _ => return false,
+            },
+            _ => return false,
+        }
+        true
+    }
+
+    pub fn put(&self, text: &str) -> String {
+        let mut own = String::new();
+        if let Some(created) = &self.created {
+            own.push_str(&format!("created: {created}\n"));
+        }
+        let paper = match self.paper {
+            Paper::Dots => "dots",
+            Paper::Grid => "grid",
+            Paper::Lines => "lines",
+            Paper::Plain | Paper::Other => "",
+        };
+        if !paper.is_empty() {
+            own.push_str(&format!("paper: {paper}\n"));
+        }
+        if let Some(width) = self.width {
+            own.push_str(&format!("width: {width}\n"));
+        }
+        if own.is_empty() {
+            return text.into();
+        }
+        match parts(text).filter(|(inner, _)| reads(inner)) {
+            Some((inner, body)) => format!("{LINE}\n{}\n{own}{LINE}\n{body}", inner.trim_end_matches('\n')).replacen("---\n\n", "---\n", 1),
+            None => format!("{LINE}\n{own}{LINE}\n{text}"),
+        }
+    }
+}
+
+fn reads(inner: &str) -> bool {
+    inner.lines().next().is_none_or(|line| line.contains(':') || line.starts_with('#'))
+}
+
+pub fn moment(text: &str) -> Option<Timestamp> {
+    let text = text.trim_matches(['"', '\'']);
+    let there = |time: civil::DateTime| time.to_zoned(crate::zone()).ok().map(|time| time.timestamp());
+    let whole = text.parse::<Timestamp>().ok();
+    whole.or_else(|| text.parse::<civil::DateTime>().ok().and_then(there)).or_else(|| there(text.parse::<civil::Date>().ok()?.at(0, 0, 0, 0)))
+}

@@ -5,6 +5,9 @@ use gpui::{Context, Pixels, Point, px};
 use vibenote_core::ink::{Frame, Spot, frame, touches};
 use vibenote_core::markdown::Target;
 use vibenote_core::model::Kind;
+use vibenote_core::page::MAIN;
+
+const UNDER: f32 = 240.;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Over {
@@ -57,7 +60,7 @@ impl Board {
             if item.kind != Kind::Text {
                 continue;
             }
-            if !self.is_doc() {
+            if !self.page.is_main(&item.id) {
                 let grip = Frame { left: frame.left - 10., top: frame.top - 19., right: frame.right + 12., bottom: frame.top - 4. };
                 let edge = Frame { left: frame.right + 5., top: frame.top - 4., right: frame.right + 17., bottom: frame.bottom + 8. };
                 if grip.holds(spot) {
@@ -76,6 +79,12 @@ impl Board {
         }
         let thing = items.iter().find(|item| item.kind != Kind::Text && self.frame_of(item).holds(spot));
         thing.map_or(Over::Nothing, |item| Over::Thing(item.id.clone()))
+    }
+
+    pub(super) fn near_main(&self, spot: Spot) -> bool {
+        let Some(item) = self.page.item(MAIN).filter(|_| self.is_doc()) else { return false };
+        let frame = self.frame_of(item);
+        spot[0] > frame.left - 24. && spot[0] < frame.right + 8. && spot[1] > frame.top - 24. && spot[1] < frame.bottom + UNDER
     }
 
     pub(super) fn is_title(&self, spot: Spot) -> bool {

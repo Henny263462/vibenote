@@ -44,7 +44,7 @@ fn bring(vault: &Vault, paths: &[PathBuf], count: &Count) -> Result<Report> {
         bail!(t("There are no OneNote sections in it (.one, .onepkg or .onetoc2)"));
     }
     let stage = Stage::new(vault)?;
-    let mut walk = Walk { report: Report::default(), places: HashMap::new(), linked: Vec::new(), root: &stage.place, count };
+    let mut walk = Walk { report: Report::default(), made: Vec::new(), places: HashMap::new(), linked: Vec::new(), root: &stage.place, count };
     let name = match sources.as_slice() {
         [only] => {
             walk.one(only, &stage.place)?;
@@ -55,7 +55,7 @@ fn bring(vault: &Vault, paths: &[PathBuf], count: &Count) -> Result<Report> {
             "OneNote"
         }
     };
-    let Walk { mut report, places, linked, .. } = walk;
+    let Walk { mut report, made, places, linked, .. } = walk;
     if report.pages == 0 {
         bail!("{}", report.problems.first().cloned().unwrap_or_else(|| t("There are no pages in it").into()));
     }
@@ -63,6 +63,7 @@ fn bring(vault: &Vault, paths: &[PathBuf], count: &Count) -> Result<Report> {
         let text = files::read_text(&path)?;
         files::write(&path, point(&text, &places).as_bytes())?;
     }
+    report.problems.extend(stage.recast(&made));
     report.home = stage.finish(vault, name)?;
     Ok(report)
 }

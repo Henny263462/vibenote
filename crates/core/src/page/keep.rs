@@ -15,7 +15,7 @@ impl Page {
             return Ok(Vec::new());
         }
         if self.form == Form::Doc {
-            return self.save_doc(vault);
+            return self.save_leaf(vault);
         }
         let place = vault.at(&self.path);
         fs::create_dir_all(&place)?;
@@ -49,21 +49,6 @@ impl Page {
         Ok(clashes)
     }
 
-    fn save_doc(&mut self, vault: &Vault) -> Result<Vec<String>> {
-        let text = self.texts.get("").cloned().unwrap_or_default();
-        let file = vault.at(&self.path);
-        let mut clashes = Vec::new();
-        if let Some(other) = foreign(&file, self.disk.texts.get("").map(|old| &**old), &text) {
-            let folder = file.parent().context(t("Page without a folder"))?;
-            let name = free(folder, &tf("{} (conflict)", &[&crate::vault::title(&self.path)]), ".md");
-            files::write(&folder.join(&name), other.as_bytes())?;
-            clashes.push(name);
-        }
-        files::write(&file, text.as_bytes())?;
-        self.disk.texts = self.texts.clone();
-        Ok(clashes)
-    }
-
     fn name_texts(&mut self, place: &Path) {
         for item in self.layout.items.iter_mut().filter(|item| item.kind == Kind::Text && item.src.starts_with("neu-")) {
             let Some(text) = self.texts.get(&item.src) else { continue };
@@ -91,11 +76,7 @@ impl Page {
         }
         let main = self.disk.inks.first().cloned().unwrap_or_else(|| free(place, "zeichnung", INK));
         let old = files::read_json::<Ink>(&place.join(&main)).map(|ink| ink.strokes).unwrap_or_default();
-        let known = |stroke: &Stroke| self.disk.strokes.iter().chain(self.strokes.iter()).any(|other| other.id == stroke.id);
-        let foreign: Vec<Arc<Stroke>> = old.into_iter().filter(|stroke| !known(stroke)).map(Arc::new).collect();
-        if !foreign.is_empty() {
-            Arc::make_mut(&mut self.strokes).extend(foreign);
-        }
+        self.merge(old);
         let mut ink = Ink { strokes: self.strokes.iter().map(|stroke| (**stroke).clone()).collect(), ..self.disk.ink.clone() };
         if ink.format.is_empty() {
             ink.format = "vibenote/ink@1".into();
@@ -113,6 +94,14 @@ impl Page {
         self.disk.inks = vec![main];
         self.disk.strokes = self.strokes.clone();
         Ok(())
+    }
+
+    pub(super) fn merge(&mut self, old: Vec<Stroke>) {
+        let known: std::collections::HashSet<&String> = self.disk.strokes.iter().chain(self.strokes.iter()).map(|stroke| &stroke.id).collect();
+        let foreign: Vec<Arc<Stroke>> = old.into_iter().filter(|stroke| !known.contains(&stroke.id)).map(Arc::new).collect();
+        if !foreign.is_empty() {
+            Arc::make_mut(&mut self.strokes).extend(foreign);
+        }
     }
 
     fn save_assets(&mut self, vault: &Vault, place: &Path) -> Result<()> {
@@ -165,7 +154,7 @@ impl Page {
     }
 }
 
-fn foreign(file: &Path, known: Option<&str>, new: &str) -> Option<String> {
+pub(super) fn foreign(file: &Path, known: Option<&str>, new: &str) -> Option<String> {
     let now = files::read_text(file).ok()?;
     (Some(now.as_str()) != known && now != new && !now.trim().is_empty()).then_some(now)
 }

@@ -60,7 +60,7 @@ impl Element for Canvas {
             });
         });
         let board = self.0.read(cx);
-        let (draws, hides) = (!board.is_doc() && board.tool != Tool::Hand, board.has_mark());
+        let (draws, hides) = (board.tool != Tool::Hand, board.has_mark());
         crate::pointer::aim(Aim { board: self.0.downgrade(), area: bounds, scale: window.scale_factor(), draws, hides });
         self.listen(hitbox, window);
         let entity = self.0.clone();
@@ -117,7 +117,7 @@ impl Canvas {
 
 impl Board {
     pub(super) fn has_mark(&self) -> bool {
-        let own = matches!(self.tool, Tool::Pen | Tool::Rub) || crate::pointer::near() && !self.is_doc() && self.tool != Tool::Hand;
+        let own = matches!(self.tool, Tool::Pen | Tool::Rub) || crate::pointer::near() && self.tool != Tool::Hand;
         own && !self.space && !matches!(self.drag, Some(super::Drag::Pan { .. }))
     }
 
@@ -138,7 +138,6 @@ impl Board {
             _ => {}
         }
         match &self.over {
-            Over::Nothing if self.is_doc() => CursorStyle::Arrow,
             Over::Nothing | Over::Text(_) | Over::Title => CursorStyle::IBeam,
             Over::Link(_) | Over::Check(..) => CursorStyle::PointingHand,
             Over::Grip(_) | Over::Thing(_) | Over::Stroke(_) | Over::Picked => CursorStyle::OpenHand,

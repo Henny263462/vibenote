@@ -12,9 +12,7 @@ impl Board {
     pub(super) fn paint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let c = colors(cx);
         window.paint_quad(fill(self.area, c.panel));
-        if !self.is_doc() {
-            self.paint_paper(&c, window);
-        }
+        self.paint_paper(&c, window);
         self.paint_head(&c, window, cx);
         let seen = self.seen();
         let mut items: Vec<Item> =
@@ -81,7 +79,7 @@ impl Board {
             laid.sheet.paint(self.dot([0., TITLE]), self.area, &marks, c, window, cx);
         }
         let created = self.page.layout.created.to_zoned(vibenote_core::zone());
-        let day = if self.is_doc() { self.page.path.clone() } else { vibenote_core::templates::long_day(&created) };
+        let day = vibenote_core::templates::long_day(&created);
         let at = self.dot([0., DATE]);
         write(&day, 12.5 * z, c.low, at, px(18. * z), window, cx);
         let wide = if self.is_doc() { self.column() } else { 300. };
@@ -92,7 +90,7 @@ impl Board {
     fn paint_thing(&mut self, item: &Item, c: &Colors, window: &mut Window, cx: &mut App) {
         let area = self.screen(&self.frame_of(item));
         let z = self.view.zoom;
-        let path = self.page.asset(&self.vault, &item.src);
+        let path = self.book.read(cx).index.asset(&self.vault, &self.page, &item.src);
         if item.kind == Kind::File {
             window.paint_quad(fill(area, c.bg).corner_radii(px(10. * z)));
             window.paint_quad(outline(area, c.line, gpui::BorderStyle::Solid).corner_radii(px(10. * z)));
@@ -126,7 +124,7 @@ impl Board {
         let z = self.view.zoom;
         let editing = self.edit.as_ref().is_some_and(|edit| Self::sheet_key(&edit.place) == item.id);
         let over = matches!(&self.over, Over::Text(id) | Over::Grip(id) | Over::Edge(id) if *id == item.id) && self.drag.is_none();
-        if !self.is_doc() && (editing || over) && self.tool == super::Tool::Point {
+        if !self.page.is_main(&item.id) && (editing || over) && self.tool == super::Tool::Point {
             let frame = self.frame_of(item);
             let area = self.screen(&Frame { left: frame.left - 10., top: frame.top - 18., right: frame.right + 12., bottom: frame.bottom + 8. });
             let round = px(8. * z);

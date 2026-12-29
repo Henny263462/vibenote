@@ -2,7 +2,7 @@ use super::{Board, Place};
 use gpui::{Context, Pixels, Point, point, px};
 use vibenote_core::ink::{Frame, Spot, frame};
 use vibenote_core::model::{Item, Kind};
-use vibenote_core::page::{DOC_WIDTH, TEXT_WIDTH};
+use vibenote_core::page::{DOC_WIDTH, MAIN, TEXT_WIDTH};
 
 pub const LEFT: f32 = 56.;
 pub const TOP: f32 = 128.;
@@ -39,14 +39,15 @@ impl Board {
 
     pub fn column(&self) -> f32 {
         let room = self.area.size.width.as_f32() / self.view.zoom - 48.;
-        DOC_WIDTH.min(room).max(200.)
+        let own = self.page.item(MAIN).and_then(|item| item.w).unwrap_or(DOC_WIDTH);
+        if self.page.is_simple() { own.min(room).max(200.) } else { own }
     }
 
     pub fn width(&self, item: &Item) -> f32 {
-        match (self.is_doc(), item.kind) {
-            (true, _) => self.column(),
-            (_, Kind::Text) => item.w.unwrap_or(TEXT_WIDTH),
-            (_, Kind::File) => item.w.unwrap_or(280.),
+        match item.kind {
+            _ if self.page.is_main(&item.id) => self.column(),
+            Kind::Text => item.w.unwrap_or(TEXT_WIDTH),
+            Kind::File => item.w.unwrap_or(280.),
             _ => item.w.unwrap_or(400.),
         }
     }
@@ -67,14 +68,24 @@ impl Board {
         self.page.strokes.iter().map(|stroke| frame(stroke)).chain(items).fold(base, Frame::join)
     }
 
+    pub(super) fn center(&mut self) {
+        if self.is_doc() {
+            let (wide, right) = (self.seen().wide(), self.content().right + 40.);
+            let left = -LEFT / self.view.zoom.min(1.);
+            self.view.at[0] = (right - wide).min(left).max((self.column() - wide) / 2.);
+        }
+    }
+
     pub fn hold(&mut self) {
         let content = self.content();
         let (wide, high) = (self.seen().wide(), self.seen().high());
         let z = self.view.zoom;
-        if self.is_doc() {
-            self.view.at[0] = (self.column() - wide) / 2.;
+        let middle = (self.column() - wide) / 2.;
+        if self.page.is_simple() {
+            self.view.at[0] = middle;
         } else {
             let left = content.left.min(0.) - LEFT / z.min(1.);
+            let left = if self.is_doc() { left.min(middle) } else { left };
             self.view.at[0] = self.view.at[0].clamp(left, (content.right - wide * 0.3).max(left));
         }
         let top = content.top.min(-84.) - (TOP - 84.) / z.min(1.);

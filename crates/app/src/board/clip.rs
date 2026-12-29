@@ -57,7 +57,7 @@ impl Board {
                 }
                 ClipboardEntry::ExternalPaths(paths) if !plain => return self.add_files(paths.paths().to_vec(), None, cx),
                 ClipboardEntry::String(text) => {
-                    let clip = text.metadata_json::<Clip>().filter(|clip| clip.vibenote && !plain && !self.is_doc() && !self.is_writing_in_text());
+                    let clip = text.metadata_json::<Clip>().filter(|clip| clip.vibenote && !plain && !self.is_writing_in_text());
                     if let Some(clip) = clip {
                         return self.paste_clip(clip, cx);
                     }
@@ -67,7 +67,7 @@ impl Board {
         }
         let Some(text) = item.text().map(|text| text.replace("\r\n", "\n")).filter(|text| !text.is_empty()) else { return };
         if self.edit.is_none() {
-            if self.is_doc() {
+            if self.is_doc() && (!self.area.contains(&self.mouse) || self.near_main(self.spot(self.mouse))) {
                 self.begin_text(cx);
             } else {
                 let spot = if self.area.contains(&self.mouse) {
@@ -120,7 +120,7 @@ impl Board {
                         }
                     });
                     let Some(src) = stored else { continue };
-                    let item = Item { id: vibenote_core::ids::fresh(), src, ..old.clone() };
+                    let item = Item { id: self.page.fresh(), src, ..old.clone() };
                     self.page.layout.items.push(item.clone());
                     item.id
                 }
@@ -141,7 +141,7 @@ impl Board {
     }
 
     pub fn twin(&mut self, cx: &mut Context<Self>) {
-        if !self.picked.is_empty() && !self.is_doc() {
+        if !self.picked.is_empty() {
             let clip = self.clip();
             self.paste_clip(clip, cx);
         }

@@ -3,7 +3,7 @@ use gpui::Context;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 use vibenote_core::ink::{Frame, Spot, change, inside};
-use vibenote_core::model::Kind;
+use vibenote_core::model::{Item, Kind};
 
 #[derive(Clone, Debug, Default)]
 pub struct Picked {
@@ -54,12 +54,7 @@ impl Board {
             .layout
             .items
             .iter()
-            .filter(|item| {
-                item.kind != Kind::Ink
-                    && !item.locked
-                    && frame.meets(&self.frame_of(item))
-                    && (item.kind == Kind::Text || frame.covers(&self.frame_of(item)))
-            })
+            .filter(|item| self.is_free(item) && frame.meets(&self.frame_of(item)) && (item.kind == Kind::Text || frame.covers(&self.frame_of(item))))
             .map(|item| item.id.clone())
             .collect();
         self.picked.items.extend(items);
@@ -72,20 +67,24 @@ impl Board {
         self.finish(cx);
         let area = vibenote_core::ink::bounds(spots.iter().copied());
         self.picked.strokes = self.page.strokes.iter().filter(|stroke| inside(spots, stroke)).map(|stroke| stroke.id.clone()).collect();
-        let items = self.page.layout.items.iter().filter(|item| item.kind != Kind::Ink && !item.locked && area.covers(&self.frame_of(item)));
+        let items = self.page.layout.items.iter().filter(|item| self.is_free(item) && area.covers(&self.frame_of(item)));
         self.picked.items = items.map(|item| item.id.clone()).collect();
         cx.notify();
     }
 
+    fn is_free(&self, item: &Item) -> bool {
+        item.kind != Kind::Ink && !item.locked && !self.page.is_main(&item.id)
+    }
+
     pub fn pick_all(&mut self, cx: &mut Context<Self>) {
         self.finish(cx);
-        self.picked.items = self.page.layout.items.iter().filter(|item| item.kind != Kind::Ink && !item.locked).map(|item| item.id.clone()).collect();
+        self.picked.items = self.page.layout.items.iter().filter(|item| self.is_free(item)).map(|item| item.id.clone()).collect();
         self.picked.strokes = self.page.strokes.iter().map(|stroke| stroke.id.clone()).collect();
         cx.notify();
     }
 
     pub fn delete_picked(&mut self, cx: &mut Context<Self>) {
-        if self.picked.is_empty() || self.is_doc() {
+        if self.picked.is_empty() {
             return;
         }
         self.keep_past(false);

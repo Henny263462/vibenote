@@ -1,5 +1,5 @@
 use super::{Spot, far};
-use crate::model::{Nib, Stroke};
+use crate::model::{Nib, Shape, Stroke};
 
 const TURN: usize = 8;
 
@@ -37,6 +37,7 @@ fn outline(stroke: &Stroke, points: &[[f32; 3]]) -> Vec<Spot> {
         let long = far(from, to).max(1e-4);
         [(to[0] - from[0]) / long, (to[1] - from[1]) / long]
     };
+    let sharp = if stroke.shape.is_some_and(|shape| shape != Shape::Ellipse) { 0.97 } else { 0.2 };
     let (mut left, mut right) = (Vec::with_capacity(count * 2), Vec::with_capacity(count * 2));
     for index in 0..count {
         let here = at(index);
@@ -45,7 +46,7 @@ fn outline(stroke: &Stroke, points: &[[f32; 3]]) -> Vec<Spot> {
         let near = points[index.saturating_sub(1)..(index + 2).min(count)].iter().map(|point| point[2]);
         let force = near.clone().sum::<f32>() / near.len() as f32;
         let wide = half(force).max(0.35);
-        if before[0] * after[0] + before[1] * after[1] < 0.2 && index > 0 && index + 1 < count {
+        if before[0] * after[0] + before[1] * after[1] < sharp && index > 0 && index + 1 < count {
             let from = before[1].atan2(before[0]);
             let turn = (after[1].atan2(after[0]) - from + std::f32::consts::PI * 3.) % std::f32::consts::TAU - std::f32::consts::PI;
             let quarter = std::f32::consts::FRAC_PI_2;

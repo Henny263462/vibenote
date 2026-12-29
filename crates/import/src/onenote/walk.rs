@@ -20,6 +20,7 @@ const DEEPEST: u8 = 4;
 
 pub struct Walk<'a> {
     pub report: Report,
+    pub made: Vec<String>,
     pub places: HashMap<String, String>,
     pub linked: Vec<PathBuf>,
     pub root: &'a Path,
@@ -131,7 +132,7 @@ impl Walk<'_> {
             }
             let level = (page.level().max(1) - 1).min(deepest as i32) as u8;
             deepest = (level + 1).min(DEEPEST);
-            about.pages.push(PageRef { dir, level, ..PageRef::default() });
+            about.pages.push(PageRef { dir: format!("{dir}.md"), level, ..PageRef::default() });
         }
         files::write_json(&place.join(SECTION), &about)
     }
@@ -147,6 +148,7 @@ impl Walk<'_> {
         }
         if let Ok(path) = folder.strip_prefix(self.root) {
             let path = path.iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/");
+            self.made.push(path.clone());
             self.places.insert(page.link_target_id().to_uppercase(), path);
         }
     }

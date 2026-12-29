@@ -248,7 +248,7 @@ impl Lay<'_, '_> {
 
 pub fn vibenote_picture(name: &str) -> bool {
     let ending = name.rsplit('.').next().unwrap_or_default().to_lowercase();
-    ["png", "jpg", "jpeg", "gif", "webp", "bmp"].contains(&ending.as_str())
+    ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"].contains(&ending.as_str())
 }
 
 fn kind_of(kind: &str, c: &crate::theme::Colors) -> (Hsla, &'static str, &'static str) {

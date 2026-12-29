@@ -1,0 +1,212 @@
+use super::doc::{Doc, read};
+use super::front::{Front, moment, take};
+use super::tag::Tag;
+use super::{DOC_WIDTH, Disk, MAIN, Page, TEXT_WIDTH, kind_of};
+use crate::files;
+use crate::ink::svg;
+use crate::model::{Item, Kind, Layout};
+use crate::names::{decoded, free};
+use crate::vault::{Form, Vault, title};
+use anyhow::{Context, Result};
+use jiff::Timestamp;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use vibenote_lang::{t, tf};
+
+const INK_ID: &str = "ink";
+
+pub(super) fn load(vault: &Vault, path: &str) -> Result<Page> {
+    let place = vault.at(path);
+    let raw = files::read_text(&place)?;
+    let (front, body) = take(&raw);
+    let Doc { main, boxes } = read(&body);
+    let mut layout = Layout { id: String::new(), title: title(path).into(), background: front.paper, ..Layout::default() };
+    let born = || Timestamp::try_from(std::fs::metadata(&place).ok()?.created().ok()?).ok();
+    layout.created = front.created.as_deref().and_then(moment).or_else(born).unwrap_or(layout.created);
+    if let Some(created) = front.created {
+        layout.rest.insert("created".into(), created.into());
+    }
+    if front.width.is_some() {
+        layout.rest.insert("width".into(), true.into());
+    }
+    let mut texts = BTreeMap::from([(String::new(), Arc::from(main))]);
+    layout.items.push(Item { id: MAIN.into(), kind: Kind::Text, w: Some(front.width.unwrap_or(DOC_WIDTH)), ..Item::default() });
+    let empty = Disk { raw: raw.into(), ..Disk::default() };
+    let mut page = Page { path: path.into(), form: Form::Doc, layout, texts: BTreeMap::new(), strokes: Arc::default(), disk: empty };
+    for (tag, text) in boxes {
+        let mut item = placed(&tag, &text);
+        item.z = page.layout.items.len() as i64;
+        if tag.class.iter().any(|class| class == "ink") && page.disk.inks.is_empty() {
+            let sketch = files::read_text(&page.asset(vault, &item.src)).ok().and_then(|text| svg::read(&text));
+            if let Some(sketch) = sketch.map(|sketch| sketch.moved(tag.spot)) {
+                item.kind = Kind::Ink;
+                page.strokes = Arc::new(sketch.strokes.into_iter().map(Arc::new).collect());
+                page.disk.inks.push(item.src.clone());
+                page.disk.others = sketch.others;
+            }
+        }
+        if item.kind == Kind::Text {
+            item.src = item.id.clone();
+            item.w = item.w.or(Some(TEXT_WIDTH));
+            texts.insert(item.src.clone(), text.into());
+        }
+        page.layout.items.push(item);
+    }
+    page.texts = texts;
+    page.disk.texts = page.texts.clone();
+    page.disk.strokes = page.strokes.clone();
+    page.disk.layout = Some(page.layout.clone());
+    Ok(page)
+}
+
+pub fn thing(text: &str) -> Option<(Kind, String, Option<u32>)> {
+    let line = text.trim();
+    let (target, wiki) = match line.strip_prefix("![[").and_then(|rest| rest.strip_suffix("]]")) {
+        Some(inner) => (inner.split('|').next()?, true),
+        None => (line.strip_prefix("![")?.strip_suffix(')')?.split_once("](")?.1, false),
+    };
+    if target.contains(['\n', '[', ']']) || target.contains("://") || target.starts_with("data:") {
+        return None;
+    }
+    let (name, anchor) = target.split_once('#').unwrap_or((target, ""));
+    let name = if wiki { name.trim().to_string() } else { decoded(name.trim().trim_start_matches('<').trim_end_matches('>')) };
+    let ending = name.rsplit_once('.')?.1;
+    let real = (1..=5).contains(&ending.len()) && ending.chars().all(char::is_alphanumeric) && ending.contains(char::is_alphabetic);
+    let kind = kind_of(&name).filter(|kind| real && !matches!(kind, Kind::Text | Kind::Ink))?;
+    let page = (kind == Kind::Pdf).then(|| anchor.strip_prefix("page=").and_then(|page| page.parse().ok()).unwrap_or(1));
+    Some((kind, name, page))
+}
+
+fn usual(item: &Item) -> String {
+    format!("![[{}{}]]", item.src, item.page.map(|page| format!("#page={page}")).unwrap_or_default())
+}
+
+fn placed(tag: &Tag, text: &str) -> Item {
+    let mut item = Item { id: tag.id.clone(), kind: Kind::Text, x: tag.spot[0], y: tag.spot[1], w: tag.wide, h: tag.high, ..Item::default() };
+    if let Some((kind, src, page)) = thing(text) {
+        (item.kind, item.src, item.page) = (kind, src, page);
+        if text != usual(&item) {
+            item.rest.insert("raw".into(), text.into());
+        }
+    }
+    item.locked = tag.class.iter().any(|class| class == "locked");
+    let others: Vec<&str> = tag.class.iter().map(String::as_str).filter(|class| *class != "locked" && *class != "ink").collect();
+    for (key, value) in [("class", others.join(" ")), ("style", tag.style.clone()), ("attrs", tag.attrs.clone())] {
+        if !value.is_empty() {
+            item.rest.insert(key.into(), value.into());
+        }
+    }
+    item
+}
+
+impl Page {
+    pub(super) fn save_leaf(&mut self, vault: &Vault) -> Result<Vec<String>> {
+        self.save_svg(vault)?;
+        self.layout.items.sort_by_key(|item| (item.id != MAIN, item.kind == Kind::Ink, item.z));
+        self.layout.items.iter_mut().enumerate().for_each(|(index, item)| item.z = index as i64);
+        let raw = self.source();
+        let file = vault.at(&self.path);
+        let mut clashes = Vec::new();
+        if let Some(other) = super::keep::foreign(&file, Some(&self.disk.raw), &raw) {
+            let folder = file.parent().context(t("Page without a folder"))?;
+            let name = free(folder, &tf("{} (conflict)", &[&title(&self.path)]), ".md");
+            files::write(&folder.join(&name), other.as_bytes())?;
+            clashes.push(name);
+        }
+        files::write(&file, raw.as_bytes())?;
+        self.texts = self.live_texts();
+        self.disk.raw = raw.into();
+        self.disk.texts = self.texts.clone();
+        self.disk.layout = Some(self.layout.clone());
+        Ok(clashes)
+    }
+
+    pub fn source(&self) -> String {
+        let main = self.texts.get("").map(|text| text.to_string()).unwrap_or_default();
+        let boxes = self.layout.items.iter().filter(|item| item.id != MAIN).map(|item| (tag(item), self.content(item)));
+        let body = Doc { main, boxes: boxes.collect() }.write();
+        let width = self.item(MAIN).and_then(|item| item.w).filter(|width| self.layout.rest.contains_key("width") || *width != DOC_WIDTH);
+        let created = self.layout.rest.get("created").and_then(Value::as_str).map(String::from);
+        Front { created, paper: self.layout.background, width }.put(&body)
+    }
+
+    fn content(&self, item: &Item) -> String {
+        if item.kind == Kind::Text {
+            return self.text(item).map(|text| text.to_string()).unwrap_or_default();
+        }
+        let raw = item.rest.get("raw").and_then(Value::as_str);
+        let same = |(_, src, page): (Kind, String, Option<u32>)| src == item.src && page == item.page;
+        match raw.filter(|raw| thing(raw).is_some_and(same)) {
+            Some(raw) => raw.into(),
+            None => usual(item),
+        }
+    }
+
+    fn save_svg(&mut self, vault: &Vault) -> Result<()> {
+        let old = self.disk.inks.first().cloned();
+        if self.strokes == self.disk.strokes && (old.is_some() || self.strokes.is_empty()) {
+            return Ok(());
+        }
+        if let Some(sketch) = old.as_ref().and_then(|old| svg::read(&files::read_text(&self.asset(vault, old)).ok()?)) {
+            self.merge(sketch.strokes);
+        }
+        self.layout.items.retain(|item| item.kind != Kind::Ink);
+        if self.strokes.is_empty() && self.disk.others.is_empty() {
+            if let Some(file) = old.map(|old| self.asset(vault, &old)).filter(|file| file.is_file()) {
+                std::fs::remove_file(file)?;
+            }
+            self.disk.inks.clear();
+        } else if self.strokes.is_empty() {
+            files::write(&self.asset(vault, &self.disk.inks[0]), svg::write(&[], &self.disk.others).as_bytes())?;
+        } else {
+            let text = Some(svg::write(&self.strokes, &self.disk.others)).filter(|text| svg::read(text).is_some());
+            let text = text.unwrap_or_else(|| svg::write(&self.strokes, &[]));
+            let src = match old {
+                Some(old) => old,
+                None => self.store_asset(vault, &format!("{}.svg", title(&self.path)), b"")?,
+            };
+            files::write(&self.asset(vault, &src), text.as_bytes())?;
+            let area = svg::area(&self.strokes);
+            let mut item = Item::new(Kind::Ink, src.clone(), area.left, area.top);
+            (item.id, item.w, item.h, item.z) = (INK_ID.into(), Some(area.wide()), Some(area.high()), self.top() + 1);
+            self.layout.items.push(item);
+            self.disk.inks = vec![src];
+        }
+        self.disk.strokes = self.strokes.clone();
+        Ok(())
+    }
+
+    pub fn fresh(&self) -> String {
+        if self.form == Form::Board {
+            return crate::ids::fresh();
+        }
+        let numbers = self.layout.items.iter().filter_map(|item| item.id.strip_prefix('b')?.parse::<u32>().ok());
+        format!("b{}", numbers.max().unwrap_or(0) + 1)
+    }
+
+    pub fn mark(&self) -> Arc<str> {
+        self.disk.raw.clone()
+    }
+
+    pub fn is_main(&self, id: &str) -> bool {
+        self.form == Form::Doc && id == MAIN
+    }
+
+    pub fn is_simple(&self) -> bool {
+        self.form == Form::Doc && self.layout.items.len() == 1 && self.strokes.is_empty()
+    }
+}
+
+fn tag(item: &Item) -> Tag {
+    let rest = |key: &str| item.rest.get(key).and_then(Value::as_str).unwrap_or_default().to_string();
+    let mut class: Vec<String> = Vec::new();
+    if item.kind == Kind::Ink {
+        class.push("ink".into());
+    }
+    if item.locked {
+        class.push("locked".into());
+    }
+    class.extend(rest("class").split_whitespace().map(String::from));
+    Tag { id: item.id.clone(), spot: [item.x, item.y], wide: item.w, high: item.h, class, style: rest("style"), attrs: rest("attrs") }
+}
