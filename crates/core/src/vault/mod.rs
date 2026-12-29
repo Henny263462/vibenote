@@ -4,7 +4,7 @@ mod trash;
 mod tree;
 
 pub use trash::Gone;
-pub use tree::{Form, Node};
+pub use tree::{Form, Node, blank};
 
 use crate::files;
 use crate::model::{NOTEBOOK, Notebook, PRIVATE};

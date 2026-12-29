@@ -39,6 +39,19 @@ pub fn slug(text: &str) -> String {
     if joined.is_empty() { "text".into() } else { clean(joined.trim_matches('-')) }
 }
 
+pub fn decoded(text: &str) -> String {
+    if !text.contains('%') {
+        return text.into();
+    }
+    let (bytes, mut out, mut at) = (text.as_bytes(), Vec::with_capacity(text.len()), 0);
+    while at < bytes.len() {
+        let code = (bytes[at] == b'%').then(|| text.get(at + 1..at + 3)).flatten().and_then(|code| u8::from_str_radix(code, 16).ok());
+        out.push(code.unwrap_or(bytes[at]));
+        at += if code.is_some() { 3 } else { 1 };
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.into())
+}
+
 pub fn natural(left: &str, right: &str) -> Ordering {
     let (mut a, mut b) = (left.chars().peekable(), right.chars().peekable());
     loop {
@@ -100,6 +113,12 @@ mod tests {
         std::fs::write(folder.path().join("Neu.md"), "").unwrap();
         assert_eq!(free(folder.path(), "Neu", ".md"), "Neu 2.md");
         assert_eq!(free(folder.path(), "Alt", ".md"), "Alt.md");
+    }
+
+    #[test]
+    fn decodes_web_names() {
+        assert_eq!(decoded("Mein%20Bild%C3%BC.png"), "Mein Bildü.png");
+        assert_eq!(decoded("100% %ä %"), "100% %ä %");
     }
 
     #[test]

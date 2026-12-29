@@ -1,10 +1,13 @@
 use super::{Index, Mention, Note};
-use crate::vault::split;
+use crate::names::decoded;
+use crate::page::Page;
+use crate::vault::{Vault, split};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub(super) fn bare(target: &str) -> &str {
     let target = target.split('#').next().unwrap_or_default().trim();
-    target.strip_suffix(".md").unwrap_or(target).trim_start_matches("./").trim_matches('/')
+    target.strip_suffix(".md").unwrap_or(target).trim_start_matches("../").trim_start_matches("./").trim_matches('/')
 }
 
 pub(super) fn path_of(note: &Note) -> &str {
@@ -35,6 +38,34 @@ impl Index {
         let near = self.names.get(last).into_iter().chain(whole).flatten();
         let found = near.filter_map(|note| Some((score(note)?, note)));
         found.min_by_key(|(score, note)| (u8::MAX - score, note.path.len())).map(|(_, note)| note)
+    }
+
+    pub fn asset(&self, vault: &Vault, page: &Page, name: &str) -> PathBuf {
+        let place = page.asset(vault, name);
+        if place.exists() {
+            return place;
+        }
+        let name = decoded(name);
+        let place = page.asset(vault, &name);
+        if place.exists() {
+            return place;
+        }
+        self.file(&name, &page.path).map_or(place, |file| vault.at(file))
+    }
+
+    pub fn file(&self, name: &str, from: &str) -> Option<&str> {
+        let wanted = name.replace('\\', "/").to_lowercase();
+        let wanted = wanted.trim().trim_start_matches("../").trim_start_matches("./").trim_matches('/');
+        let tail = format!("/{wanted}");
+        let fits = |file: &&String| file.to_lowercase() == wanted || file.to_lowercase().ends_with(&tail);
+        let home = split(from).0;
+        let shared = |file: &str| file.split('/').zip(home.split('/')).take_while(|(a, b)| a == b).count();
+        let found = self.files.get(split(wanted).1)?.iter().filter(fits);
+        found.min_by_key(|file| (usize::MAX - shared(file), file.len())).map(String::as_str)
+    }
+
+    pub fn file_names(&self) -> impl Iterator<Item = &String> {
+        self.files.values().flatten()
     }
 
     pub fn name_for(&self, path: &str) -> String {

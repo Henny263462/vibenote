@@ -20,6 +20,7 @@ pub struct Node {
     pub color: Option<String>,
     pub icon: Option<String>,
     pub children: Vec<Node>,
+    pub files: Vec<String>,
 }
 
 impl Node {
@@ -56,7 +57,7 @@ pub(super) fn meta(folder: &Path) -> Option<FolderMeta> {
 impl Vault {
     pub fn tree(&self) -> Node {
         let book = self.book();
-        let mut root = Node { path: String::new(), name: self.name(), form: Form::Folder, level: 0, color: None, icon: None, children: Vec::new() };
+        let mut root = Node { name: self.name(), ..blank(String::new()) };
         self.fill(&mut root, &book.order, &book.pages);
         root
     }
@@ -75,6 +76,7 @@ impl Vault {
                     pages.push(Node { name: title(&path).into(), form: Form::Doc, ..blank(path) });
                 } else {
                     others = true;
+                    node.files.push(path);
                 }
             } else if entry.path().join(LAYOUT).is_file() {
                 pages.push(Node { form: Form::Board, ..blank(path) });
@@ -85,6 +87,7 @@ impl Vault {
                 let meta = meta.unwrap_or_default();
                 (child.color, child.icon) = (meta.color.clone(), meta.icon.clone());
                 let only_files = self.fill(&mut child, &meta.order, &meta.pages);
+                node.files.append(&mut child.files);
                 if known || !only_files {
                     folders.push(child);
                 } else {
@@ -110,7 +113,7 @@ impl Vault {
     }
 }
 
-fn blank(path: String) -> Node {
+pub fn blank(path: String) -> Node {
     let name = super::split(&path).1.to_string();
-    Node { path, name, form: Form::Folder, level: 0, color: None, icon: None, children: Vec::new() }
+    Node { path, name, form: Form::Folder, level: 0, color: None, icon: None, children: Vec::new(), files: Vec::new() }
 }

@@ -33,8 +33,12 @@
       <span lang="en">VibeNote joins the free pages and the pen of OneNote with the Markdown files and links of Obsidian. A native Windows app in Rust, and the source is open.</span>
     </p>
     <div class="go">
-      <a class="button" href="https://github.com/Henny263462/vibenote"><span lang="de">Auf GitHub ansehen</span><span lang="en">View on GitHub</span></a>
-      <a class="calm" href="#build"><span lang="de">Selbst bauen</span><span lang="en">Build it yourself</span></a>
+      <a class="button" href="https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe"><span lang="de">Für Windows laden</span><span lang="en">Download for Windows</span></a>
+      <a class="calm" href="https://github.com/Henny263462/vibenote"><span lang="de">Quellcode ansehen</span><span lang="en">View the source</span></a>
+      <p class="hint">
+        <span lang="de">Für Windows 10 und 11, ohne Installation. Beim ersten Start kann Windows warnen, weil die Datei nicht signiert ist.</span>
+        <span lang="en">For Windows 10 and 11, no installation. Windows may warn on the first start because the file is not signed.</span>
+      </p>
     </div>
     <picture>
       <source srcset="shots/page-dark.webp" media="(prefers-color-scheme: dark)">
@@ -97,12 +101,30 @@
       zeichnung.ink.json</code></pre>
   </section>
 
+  <section class="part">
+    <div>
+      <h2><span lang="de">Umziehen aus Obsidian und OneNote</span><span lang="en">Move in from Obsidian and OneNote</span></h2>
+      <p>
+        <span lang="de">Aus Obsidian kommen Seiten, Ordner, Anhänge, Canvas und Lesezeichen mit. Aus OneNote übernimmt VibeNote Abschnitte, Text, Handschrift, Bilder, Dateien, Tabellen und Formeln.</span>
+        <span lang="en">From Obsidian you bring pages, folders, attachments, canvases and bookmarks. From OneNote you bring sections, text, handwriting, pictures, files, tables and formulas.</span>
+      </p>
+      <p>
+        <span lang="de">Der Import kopiert alles. Dein altes Notizbuch bleibt, wie es ist.</span>
+        <span lang="en">The import copies everything. Your old notebook stays as it is.</span>
+      </p>
+    </div>
+    <picture>
+      <source srcset="shots/import-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/import-light.webp" width="900" height="471" loading="lazy" alt="Der Import-Dialog mit den Quellen Obsidian und OneNote">
+    </picture>
+  </section>
+
   <section class="part" id="build">
     <div>
       <h2><span lang="de">Selbst bauen</span><span lang="en">Build it yourself</span></h2>
       <p>
-        <span lang="de">Ein fertiger Download folgt noch. Bis dahin brauchst du Windows 10 oder 11, Git, <a href="https://rustup.rs">Rust</a> und die C++-Werkzeuge von Visual Studio.</span>
-        <span lang="en">A ready download is still to come. Until then you need Windows 10 or 11, Git, <a href="https://rustup.rs">Rust</a> and the C++ build tools of Visual Studio.</span>
+        <span lang="de">Dafür brauchst du Windows 10 oder 11, Git, <a href="https://rustup.rs">Rust</a> und die C++-Werkzeuge von Visual Studio.</span>
+        <span lang="en">For that you need Windows 10 or 11, Git, <a href="https://rustup.rs">Rust</a> and the C++ build tools of Visual Studio.</span>
       </p>
       <p>
         <span lang="de">Geplant sind außerdem <a href="https://github.com/Henny263462/vibenote/blob/main/docs/PLUGINS.md">Plugins</a> und <a href="https://github.com/Henny263462/vibenote/blob/main/docs/SYNC.md">Sync über deinen eigenen Server</a>.</span>

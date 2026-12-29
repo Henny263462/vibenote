@@ -1,3 +1,4 @@
+use crate::names::decoded;
 use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -153,7 +154,7 @@ impl Reader<'_> {
             return Some(end);
         }
         let web = address.contains("://") || address.starts_with("mailto:");
-        let target = if web { Target::Url(address.into()) } else { Target::Page(address.replace("%20", " ")) };
+        let target = if web { Target::Url(address.into()) } else { Target::Page(decoded(address)) };
         self.push(at..at + 1, style, true, None);
         self.read(at + 1..at + close, style, Some(target));
         self.push(at + close..end, style, true, None);

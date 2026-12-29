@@ -48,6 +48,7 @@ h2 + p, p + p { margin-top: 14px; }
 .button { background: var(--main); color: #fff; font-weight: 600; padding: 13px 22px; border-radius: 10px; }
 .button:hover { background: #b03d10; }
 .calm { color: var(--quiet); font-size: 16px; }
+.start .hint { flex-basis: 100%; max-width: none; margin: 0; font-size: 15px; }
 
 img { max-width: 100%; }
 .shot {

@@ -108,3 +108,16 @@ fn goes_back_to_an_old_version() {
     page.return_to(&versions[0]).unwrap();
     assert_eq!(&*page.texts[&src], "alt\nzwei");
 }
+
+#[test]
+fn leaves_files_alone_that_a_text_already_shows() {
+    let (_keep, vault, page) = board();
+    let place = vault.at(&page.path);
+    files::write(&place.join("text.md"), "![[Mein Bild.png|300]]\n[Plan](assets/plan%20a.pdf)".as_bytes()).unwrap();
+    for name in ["Mein Bild.png", "plan a.pdf", "frei.png"] {
+        files::write(&place.join("assets").join(name), b"x").unwrap();
+    }
+    let page = Page::load(&vault, &page.path).unwrap();
+    let names: Vec<&str> = page.layout.items.iter().map(|item| item.src.as_str()).collect();
+    assert_eq!(names, ["text.md", "assets/frei.png"]);
+}

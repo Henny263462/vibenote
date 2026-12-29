@@ -1,12 +1,17 @@
 use super::{TEXT_WIDTH, kind_of};
 use crate::model::{ASSETS, Item, Kind};
-use crate::names::{hidden, natural};
+use crate::names::{decoded, hidden, natural};
 use std::path::Path;
 
 pub fn adopt(place: &Path, items: &mut Vec<Item>) {
     let mut found = names(place, "");
     found.extend(names(&place.join(ASSETS), "assets/"));
     found.retain(|name| !items.iter().any(|item| item.src == *name || item.src == format!("./{name}")));
+    if !found.is_empty() {
+        let spoken = texts(place, items, &found);
+        let named = |name: &str| spoken.iter().any(|text| text.contains(name));
+        found.retain(|name| name.strip_prefix("assets/").is_none_or(|bare| !named(bare)));
+    }
     let mut y = items.iter().filter(|item| item.kind != Kind::Ink).map(|item| item.y + item.h.unwrap_or(120.)).fold(0f32, f32::max);
     for name in found {
         let Some(kind) = kind_of(&name) else { continue };
@@ -21,6 +26,12 @@ pub fn adopt(place: &Path, items: &mut Vec<Item>) {
         }
         items.push(item);
     }
+}
+
+fn texts(place: &Path, items: &[Item], found: &[String]) -> Vec<String> {
+    let known = items.iter().filter(|item| item.kind == Kind::Text).map(|item| item.src.as_str());
+    let fresh = found.iter().map(String::as_str).filter(|name| kind_of(name) == Some(Kind::Text));
+    known.chain(fresh).filter_map(|name| std::fs::read_to_string(place.join(name)).ok()).map(|text| decoded(&text)).collect()
 }
 
 fn rows(file: &Path) -> f32 {

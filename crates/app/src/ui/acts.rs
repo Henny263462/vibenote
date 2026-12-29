@@ -58,6 +58,7 @@ impl Main {
                 self.side.update(cx, |side, cx| side.focus_search(window, cx));
             }
             "app.settings" => self.settings(window, cx),
+            "app.import" => self.import(window, cx),
             "app.trash" => self.trash(window, cx),
             "app.side" => book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.side = !saved.side)),
             "app.panel" => book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.panel = !saved.panel)),
@@ -132,6 +133,7 @@ impl Main {
             "page.delete" => self.delete(here, cx),
             "page.history" => {
                 let view = cx.new(|cx| History::new(board, cx));
+                window.focus(&self.focus, cx);
                 self.lay_over(view, window, cx);
             }
             "page.markdown" => {
@@ -184,7 +186,8 @@ impl Main {
                     }
                     return;
                 }
-                let file = self.board().map(|board| board.read(cx).page.asset(&board.read(cx).vault, page));
+                let index = book(cx).read(cx).index.clone();
+                let file = self.board().map(|board| index.asset(&board.read(cx).vault, &board.read(cx).page, page));
                 match file.filter(|file| file.is_file()) {
                     Some(file) => cx.open_with_system(&file),
                     None => self.create(&name, window, cx),

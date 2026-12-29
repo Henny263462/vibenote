@@ -1,3 +1,5 @@
+use crate::book::book;
+use crate::bring::From;
 use crate::pointer::{Phase, Sample};
 use crate::ui::window::Main;
 use gpui::{
@@ -24,6 +26,8 @@ enum Step {
     Zoom([f32; 3]),
     Files(Vec<String>),
     Run(String),
+    Obsidian(String),
+    OneNote(Vec<String>),
     Open(String),
     Shot(String),
     Wait(u64),
@@ -156,6 +160,8 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
                 board.update(cx, |board, cx| board.add_files(paths.into_iter().map(Into::into).collect(), None, cx));
             }
         }
+        Step::Obsidian(path) => book(cx).update(cx, |book, cx| book.bring(From::Obsidian(path.into()), cx)),
+        Step::OneNote(paths) => book(cx).update(cx, |book, cx| book.bring(From::OneNote(paths.into_iter().map(Into::into).collect()), cx)),
         Step::Open(path) => drop(main.update(cx, |main, cx| main.open(&path, false, window, cx))),
         Step::Shot(path) => match window.render_to_image() {
             Ok(image) => image.save(path).expect("shot"),

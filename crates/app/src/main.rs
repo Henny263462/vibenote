@@ -3,6 +3,7 @@
 mod assets;
 mod board;
 mod book;
+mod bring;
 mod commands;
 #[cfg(feature = "drive")]
 mod drive;

@@ -1,4 +1,5 @@
 use super::Ask;
+use super::import::Import;
 use super::palette::Palette;
 use super::settings::Settings;
 use super::trash::Trash;
@@ -53,8 +54,17 @@ impl Main {
         self.lay_over(view, window, cx);
     }
 
+    pub fn import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if book(cx).read(cx).vault.is_some() {
+            let view = cx.new(Import::new);
+            window.focus(&self.focus, cx);
+            self.lay_over(view, window, cx);
+        }
+    }
+
     pub fn trash(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = cx.new(Trash::new);
+        window.focus(&self.focus, cx);
         self.lay_over(view, window, cx);
     }
 

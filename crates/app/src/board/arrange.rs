@@ -100,7 +100,7 @@ impl Board {
             let text: String = note.plain.lines().filter(|line| !line.trim().is_empty()).take(6).collect::<Vec<_>>().join(" ");
             Some((note.title.clone(), plain(&text).chars().take(280).collect()))
         };
-        let file = |name: &str| page.asset(vault, name);
+        let file = |name: &str| index.asset(vault, page, name);
         let mut desk = Desk {
             window,
             colors,

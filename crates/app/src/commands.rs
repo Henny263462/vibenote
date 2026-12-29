@@ -20,6 +20,7 @@ pub const COMMANDS: &[Command] = &[
     c("app.side", "Seitenleiste ein- oder ausblenden", "side", "ctrl-shift-e"),
     c("app.panel", "Infoleiste ein- oder ausblenden", "panel", "ctrl-shift-i"),
     c("app.graph", "Netz aller Seiten", "graph", "ctrl-g"),
+    c("app.import", "Aus Obsidian oder OneNote importieren", "import", ""),
     c("app.trash", "Papierkorb", "trash", ""),
     c("app.book", "Notizbuch wechseln", "book", ""),
     c("app.look", "Hell oder dunkel wechseln", "moon", ""),

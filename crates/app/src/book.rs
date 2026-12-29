@@ -1,3 +1,4 @@
+use crate::bring::Job;
 use crate::saved::Saved;
 use anyhow::Result;
 use futures::StreamExt;
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use vibenote_core::index::{Index, relink};
-use vibenote_core::vault::{Form, Node, Vault};
+use vibenote_core::vault::{Node, Vault, blank};
 
 pub enum Told {
     Opened,
@@ -18,6 +19,7 @@ pub enum Told {
     Gone(String),
     Touched(Vec<String>),
     Problem(String),
+    Brought,
 }
 
 pub struct Book {
@@ -33,6 +35,7 @@ pub struct Book {
     before: Option<Arc<Index>>,
     ear: Option<(notify::RecommendedWatcher, Task<()>)>,
     storing: Option<Task<()>>,
+    pub job: Option<Job>,
 }
 
 struct Shelf(Entity<Book>);
@@ -45,10 +48,6 @@ pub fn book(cx: &App) -> Entity<Book> {
     cx.global::<Shelf>().0.clone()
 }
 
-fn blank() -> Node {
-    Node { path: String::new(), name: String::new(), form: Form::Folder, level: 0, color: None, icon: None, children: Vec::new() }
-}
-
 impl Book {
     pub fn install(cx: &mut App) {
         let saved = Saved::load();
@@ -56,7 +55,7 @@ impl Book {
         let entity = cx.new(|_| Self {
             saved,
             vault: None,
-            tree: Arc::new(blank()),
+            tree: Arc::new(blank(String::new())),
             index: Arc::default(),
             round: 0,
             names: 0,
@@ -66,6 +65,7 @@ impl Book {
             before: None,
             ear: None,
             storing: None,
+            job: None,
         });
         cx.set_global(Shelf(entity.clone()));
         if let Some(last) = last.filter(|last| last.is_dir()) {
@@ -89,7 +89,7 @@ impl Book {
 
     pub fn shut(&mut self, cx: &mut Context<Self>) {
         (self.vault, self.ear, self.reading) = (None, None, None);
-        (self.tree, self.index) = (Arc::new(blank()), Arc::default());
+        (self.tree, self.index) = (Arc::new(blank(String::new())), Arc::default());
         self.saved.book = None;
         self.keep(cx);
         cx.emit(Told::Opened);
@@ -259,6 +259,7 @@ impl Book {
 fn names_of(index: &Index) -> u64 {
     let mut hasher = DefaultHasher::new();
     index.notes.values().for_each(|note| (&note.path, &note.aliases).hash(&mut hasher));
+    index.file_names().for_each(|name| name.hash(&mut hasher));
     hasher.finish()
 }
 

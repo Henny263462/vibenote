@@ -1,5 +1,6 @@
 use super::*;
 use crate::files;
+use crate::page::Page;
 
 fn vault(pages: &[(&str, &str)]) -> (tempfile::TempDir, Vault, Index) {
     let folder = tempfile::tempdir().unwrap();
@@ -96,4 +97,17 @@ fn moving_a_folder_keeps_links_and_newer_text() {
     assert_eq!(files::read_text(&vault.at("B.md")).unwrap(), "[[Studium/Plan]] neu");
     assert_eq!(files::read_text(&vault.at("Studium/Plan.md")).unwrap(), "[[Biologie]]");
     assert!(!vault.at("Uni").exists());
+}
+
+#[test]
+fn finds_attachments_anywhere_by_name() {
+    let (_keep, vault, index) =
+        vault(&[("Mathe/A.md", "![[foto.png]]"), ("Mathe/Anhang/foto.png", "nah"), ("Anhang/foto.png", "fern"), ("Anhang/ein bild.png", "x")]);
+    let page = Page::load(&vault, "Mathe/A.md").unwrap();
+    let read = |name: &str| files::read_text(&index.asset(&vault, &page, name)).ok();
+    assert_eq!(read("foto.png").as_deref(), Some("nah"));
+    assert_eq!(read("Anhang/foto.png").as_deref(), Some("nah"));
+    assert_eq!(read("../Anhang/foto.png").as_deref(), Some("fern"));
+    assert_eq!(read("EIN%20Bild.png").as_deref(), Some("x"));
+    assert_eq!(read("fehlt.png"), None);
 }

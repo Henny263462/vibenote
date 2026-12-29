@@ -5,7 +5,7 @@ use super::panel::Panel;
 use super::side::Side;
 use super::welcome::Welcome;
 use crate::board::{Board, Said, View};
-use crate::book::{Book, Told, book};
+use crate::book::book;
 use crate::theme::{self, FONT, colors};
 use gpui::{AnyView, Context, Entity, FocusHandle, SharedString, Subscription, Task, Window, div, prelude::*, px};
 use std::collections::HashMap;
@@ -41,6 +41,7 @@ impl Main {
             cx.subscribe_in(&shelf, window, Self::hear),
             cx.observe(&shelf, |_, _, cx| cx.notify()),
             cx.subscribe_in(&side, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),
+            cx.subscribe_in(&welcome, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),
             cx.subscribe_in(&panel, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),
             cx.observe_window_appearance(window, |_, window, cx| {
                 let look = book(cx).read(cx).saved.look;
@@ -72,7 +73,7 @@ impl Main {
         main
     }
 
-    fn restore(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn restore(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         (self.tabs, self.active, self.trail, self.step) = (Vec::new(), None, Vec::new(), 0);
         self.shut.clear();
         self.views.clear();
@@ -92,29 +93,6 @@ impl Main {
         if self.tabs.is_empty() {
             window.focus(&focus, cx);
         }
-    }
-
-    fn hear(&mut self, _: &Entity<Book>, told: &Told, window: &mut Window, cx: &mut Context<Self>) {
-        match told {
-            Told::Opened => self.restore(window, cx),
-            Told::Moved(moved) => {
-                self.trail.iter_mut().chain(&mut self.shut).for_each(|path| *path = vibenote_core::index::follow(path, moved));
-                let board = self.board();
-                self.side.update(cx, |side, cx| side.moved(moved, board, cx));
-                self.remember(cx);
-            }
-            Told::Gone(path) => {
-                let inside = |other: &str| other == path || other.strip_prefix(path.as_str()).is_some_and(|rest| rest.starts_with('/'));
-                while let Some(index) = self.tabs.iter().position(|tab| matches!(tab, Tab::Page(board, _) if inside(&board.read(cx).page.path))) {
-                    self.drop_tab(index, window, cx);
-                }
-                self.trail.retain(|other| !inside(other));
-                self.step = self.step.min(self.trail.len().saturating_sub(1));
-            }
-            Told::Problem(text) => self.say(text.clone(), true, cx),
-            Told::Touched(_) => {}
-        }
-        cx.notify();
     }
 
     pub fn board(&self) -> Option<Entity<Board>> {
@@ -200,7 +178,7 @@ impl Main {
         cx.notify();
     }
 
-    fn remember(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn remember(&mut self, cx: &mut Context<Self>) {
         let pages: Vec<(usize, String)> = self
             .tabs
             .iter()

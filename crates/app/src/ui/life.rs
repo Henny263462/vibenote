@@ -1,10 +1,34 @@
 use super::widgets::{icon, main_button};
 use super::window::{Main, Tab};
-use crate::book::book;
+use crate::book::{Book, Told, book};
 use crate::theme::Colors;
-use gpui::{Context, Div, Window, WindowBounds, div, prelude::*, px};
+use gpui::{Context, Div, Entity, Window, WindowBounds, div, prelude::*, px};
 
 impl Main {
+    pub(super) fn hear(&mut self, _: &Entity<Book>, told: &Told, window: &mut Window, cx: &mut Context<Self>) {
+        match told {
+            Told::Opened => self.restore(window, cx),
+            Told::Moved(moved) => {
+                self.trail.iter_mut().chain(&mut self.shut).for_each(|path| *path = vibenote_core::index::follow(path, moved));
+                let board = self.board();
+                self.side.update(cx, |side, cx| side.moved(moved, board, cx));
+                self.remember(cx);
+            }
+            Told::Gone(path) => {
+                let inside = |other: &str| other == path || other.strip_prefix(path.as_str()).is_some_and(|rest| rest.starts_with('/'));
+                while let Some(index) = self.tabs.iter().position(|tab| matches!(tab, Tab::Page(board, _) if inside(&board.read(cx).page.path))) {
+                    self.drop_tab(index, window, cx);
+                }
+                self.trail.retain(|other| !inside(other));
+                self.step = self.step.min(self.trail.len().saturating_sub(1));
+            }
+            Told::Problem(text) => self.say(text.clone(), true, cx),
+            Told::Brought if self.over.is_none() => self.say(crate::bring::summary(book(cx).read(cx)), false, cx),
+            Told::Brought | Told::Touched(_) => {}
+        }
+        cx.notify();
+    }
+
     pub fn save_all(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         for tab in &self.tabs {
             if let Tab::Page(board, _) = tab {

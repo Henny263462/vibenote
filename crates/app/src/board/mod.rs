@@ -178,7 +178,7 @@ impl Board {
                     self.refresh(cx);
                 }
             }
-            Told::Opened | Told::Gone(_) | Told::Problem(_) => {}
+            Told::Opened | Told::Gone(_) | Told::Problem(_) | Told::Brought => {}
         }
     }
 

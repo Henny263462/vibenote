@@ -17,6 +17,7 @@ use std::sync::Arc;
 pub struct Index {
     pub notes: BTreeMap<String, Arc<Note>>,
     names: HashMap<String, Vec<Arc<Note>>>,
+    files: HashMap<String, Vec<String>>,
 }
 
 impl Index {
@@ -35,7 +36,11 @@ impl Index {
             keys.dedup();
             keys.into_iter().for_each(|key| names.entry(key).or_default().push(note.clone()));
         }
-        Self { notes, names }
+        let mut files: HashMap<String, Vec<String>> = HashMap::new();
+        for file in &tree.files {
+            files.entry(split(file).1.to_lowercase()).or_default().push(file.clone());
+        }
+        Self { notes, names, files }
     }
 
     pub fn tags(&self) -> Vec<(String, usize)> {

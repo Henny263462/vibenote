@@ -1,12 +1,15 @@
-use super::widgets::{icon, logo, main_button, quiet_button};
+use super::Ask;
+use super::widgets::{icon, link, logo, main_button, quiet_button};
 use crate::book::book;
 use crate::theme::colors;
-use gpui::{Context, FontWeight, PathPromptOptions, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{Context, EventEmitter, FontWeight, PathPromptOptions, SharedString, Subscription, Window, div, prelude::*, px};
 use std::path::PathBuf;
 
 pub struct Welcome {
     _shelf: Subscription,
 }
+
+impl EventEmitter<Ask> for Welcome {}
 
 fn home() -> PathBuf {
     dirs::document_dir().unwrap_or_default().join("VibeNote")
@@ -21,6 +24,11 @@ impl Welcome {
     fn start(&mut self, cx: &mut Context<Self>) {
         let root = home();
         book(cx).update(cx, |book, cx| if root.is_dir() { book.open(&root, cx) } else { book.create(&root, "VibeNote", cx) });
+    }
+
+    fn import(&mut self, cx: &mut Context<Self>) {
+        self.start(cx);
+        cx.emit(Ask::Run("app.import"));
     }
 
     fn choose(&mut self, cx: &mut Context<Self>) {
@@ -95,6 +103,11 @@ impl Render for Welcome {
                 .child(
                     quiet_button("choose", "Ordner öffnen, auch von Obsidian oder Blatt", &c)
                         .on_click(cx.listener(|welcome, _, _, cx| welcome.choose(cx))),
+                )
+                .child(
+                    div().pt(px(16.)).flex().justify_center().child(
+                        link("import", "Aus Obsidian oder OneNote importieren", &c).on_click(cx.listener(|welcome, _, _, cx| welcome.import(cx))),
+                    ),
                 )
                 .when(!books.is_empty(), |page| {
                     page.child(div().pt(px(24.)).pb(px(5.)).px(px(13.)).child(super::widgets::heading("Zuletzt", &c))).children(books)
