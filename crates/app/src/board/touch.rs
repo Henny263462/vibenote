@@ -52,6 +52,9 @@ impl Board {
         if self.show.is_some() {
             return self.finger_show(finger, window, cx);
         }
+        if finger.phase == Phase::Down {
+            cx.emit(super::Said::Here);
+        }
         match finger.phase {
             Phase::Down => self.finger_down(finger, window, cx),
             Phase::Move => self.finger_moved(finger, cx),

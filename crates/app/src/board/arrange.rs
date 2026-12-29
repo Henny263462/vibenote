@@ -42,7 +42,8 @@ impl Board {
     pub(super) fn arrange(&mut self, area: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let first = !self.ready;
         let resized = self.area.size != area.size;
-        if self.area.size.width != area.size.width {
+        let wider = self.area.size.width != area.size.width;
+        if wider {
             let board = cx.weak_entity();
             window.on_next_frame(move |_, cx| drop(board.update(cx, |_, cx| cx.notify())));
         }
@@ -59,7 +60,7 @@ impl Board {
             self.center();
             self.hold();
         }
-        if first {
+        if first || wider && self.is_doc() {
             self.center();
             self.hold();
         }

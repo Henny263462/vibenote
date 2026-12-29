@@ -164,6 +164,8 @@ pub const COMMANDS: &[Command] = &[
     c("view.fit", "Show everything", "fit", "ctrl-shift-0"),
     c("view.present", "Present", "present", "f5"),
     c("view.present.here", "Present from here", "present", "shift-f5"),
+    c("view.twin", "Two pages side by side", "twin", "f8"),
+    c("view.other", "Go to the page beside", "right", "f6"),
     c("view.full", "Full screen", "max", "f11"),
     c("view.tools", "Show or hide the tools", "up", "ctrl-f1"),
 ];

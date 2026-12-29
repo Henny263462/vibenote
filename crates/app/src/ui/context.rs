@@ -21,8 +21,9 @@ impl Main {
         let own = || path.to_string();
         let mut entries = Vec::new();
         if matches!(form, Some(Form::Board | Form::Doc)) {
-            let (open, sub, star, twin, copy) = (own(), own(), own(), own(), own());
+            let (open, near, sub, star, twin, copy) = (own(), own(), own(), own(), own(), own());
             entries.push(Entry::new("plus", t("Open in new tab"), move |main, window, cx| drop(main.open(&open, true, window, cx))));
+            entries.push(Entry::new("twin", t("Open beside"), move |main, window, cx| drop(main.beside(&near, window, cx))));
             entries.push(Entry::new("star", if starred { t("Remove bookmark") } else { t("Add bookmark") }, move |_, _, cx| {
                 book(cx).update(cx, |book, cx| book.star(&star, cx));
             }));

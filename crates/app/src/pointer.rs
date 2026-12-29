@@ -40,8 +40,8 @@ pub struct Finger {
 }
 
 enum Input {
-    Pen(Sample),
-    Finger(Finger),
+    Pen(WeakEntity<Board>, Sample),
+    Finger(WeakEntity<Board>, Finger),
 }
 
 pub struct Aim {
@@ -55,7 +55,9 @@ pub struct Aim {
 #[derive(Default)]
 struct State {
     send: Option<UnboundedSender<Input>>,
-    aim: Option<Aim>,
+    aims: Vec<Aim>,
+    aimed: Option<WeakEntity<Board>>,
+    touched: Option<WeakEntity<Board>>,
     shields: Vec<Bounds<Pixels>>,
     down: Option<u32>,
     last: Option<Sample>,
@@ -76,11 +78,9 @@ pub fn install(window: &Window, cx: &App) {
     unsafe { SetWindowSubclass(raw.hwnd.get() as HWND, Some(hook), 1, 0) };
     cx.spawn(async move |cx| {
         while let Some(input) = heard.next().await {
-            let board = STATE.with_borrow(|state| state.aim.as_ref().map(|aim| aim.board.clone()));
-            let Some(board) = board else { continue };
             let _ = match input {
-                Input::Pen(sample) => board.update(cx, |board, cx| board.pen(sample, cx)),
-                Input::Finger(finger) => handle.update(cx, |_, window, cx| {
+                Input::Pen(board, sample) => board.update(cx, |board, cx| board.pen(sample, cx)),
+                Input::Finger(board, finger) => handle.update(cx, |_, window, cx| {
                     let _ = board.update(cx, |board, cx| board.finger(finger, window, cx));
                 }),
             };
@@ -89,11 +89,16 @@ pub fn install(window: &Window, cx: &App) {
     .detach();
 }
 
-pub fn aim(aim: Aim) {
-    STATE.with_borrow_mut(|state| {
-        state.aim = Some(aim);
+pub fn fresh() -> impl IntoElement {
+    let clear = |state: &mut State| {
+        state.aims.clear();
         state.shields.clear();
-    });
+    };
+    canvas(|_, _, _| {}, move |_, (), _, _| STATE.with_borrow_mut(clear)).absolute().size_0()
+}
+
+pub fn aim(aim: Aim) {
+    STATE.with_borrow_mut(|state| state.aims.push(aim));
 }
 
 pub fn near() -> bool {
@@ -124,12 +129,16 @@ fn hides(hwnd: HWND) -> bool {
     let mut at = POINT { x: 0, y: 0 };
     let known = unsafe { GetCursorPos(&mut at) != 0 && ScreenToClient(hwnd, &mut at) != 0 };
     STATE.with_borrow(|state| {
-        let Some(aim) = state.aim.as_ref().filter(|aim| known && (aim.hides || state.near && aim.draws)) else { return false };
-        state.is_free(aim, point(px(at.x as f32 / aim.scale), px(at.y as f32 / aim.scale)))
+        let hit = |aim: &&Aim| state.is_free(aim, point(px(at.x as f32 / aim.scale), px(at.y as f32 / aim.scale)));
+        known && state.aims.iter().find(hit).is_some_and(|aim| aim.hides || state.near && aim.draws)
     })
 }
 
 impl State {
+    fn over(&self, at: Point<Pixels>) -> Option<&Aim> {
+        self.aims.iter().find(|aim| self.is_free(aim, at))
+    }
+
     fn is_free(&self, aim: &Aim, at: Point<Pixels>) -> bool {
         aim.area.contains(&at) && !self.shields.iter().any(|shield| shield.contains(&at))
     }
@@ -140,23 +149,27 @@ fn touch(hwnd: HWND, message: u32, id: u32) -> bool {
         let known = state.fingers.iter().position(|finger| finger.id == id);
         let mut info: POINTER_INFO = unsafe { std::mem::zeroed() };
         let read = unsafe { GetPointerInfo(id, &mut info) } != 0;
-        let Some(aim) = &state.aim else { return false };
-        let at = if read { Some(place(hwnd, &info, aim.scale)) } else { None };
+        let Some(scale) = state.aims.first().map(|aim| aim.scale) else { return false };
+        let at = if read { Some(place(hwnd, &info, scale)) } else { None };
+        let free = at.and_then(|at| state.over(at)).map(|aim| aim.board.clone());
         let lost = message == WM_POINTERCAPTURECHANGED || info.pointerFlags & POINTER_FLAG_CANCELED != 0;
         let (phase, at) = match (message, known, at) {
-            (WM_POINTERDOWN, None, Some(at)) if state.is_free(aim, at) => (Phase::Down, at),
+            (WM_POINTERDOWN, None, Some(at)) if free.is_some() => (Phase::Down, at),
             (WM_POINTERUPDATE, Some(_), Some(at)) if !lost => (Phase::Move, at),
             (WM_POINTERUP | WM_POINTERCAPTURECHANGED | WM_POINTERUPDATE, Some(index), at) => (Phase::Up, at.unwrap_or(state.fingers[index].at)),
             _ => return false,
         };
         let finger = Finger { phase, id, at };
+        if phase == Phase::Down && state.fingers.is_empty() {
+            state.touched = free;
+        }
         match known {
             Some(index) if phase == Phase::Up => drop(state.fingers.remove(index)),
             Some(index) => state.fingers[index] = finger,
             None => state.fingers.push(finger),
         }
-        if let Some(send) = state.send.as_ref().filter(|_| state.down.is_none() || phase == Phase::Up) {
-            let _ = send.unbounded_send(Input::Finger(finger));
+        if let Some((send, board)) = state.send.as_ref().zip(state.touched.clone()).filter(|_| state.down.is_none() || phase == Phase::Up) {
+            let _ = send.unbounded_send(Input::Finger(board, finger));
         }
         true
     })
@@ -186,13 +199,14 @@ fn take(hwnd: HWND, message: u32, id: u32) -> bool {
             }
             return down;
         }
-        let Some(aim) = &state.aim else { return false };
-        let samples = read(hwnd, id, aim.scale, if message == WM_POINTERDOWN { 1 } else { 64 });
+        let Some(scale) = state.aims.first().map(|aim| aim.scale) else { return false };
+        let samples = read(hwnd, id, scale, if message == WM_POINTERDOWN { 1 } else { 64 });
         let Some((first, _)) = samples.first().copied() else { return down };
-        let inside = aim.draws && state.is_free(aim, first.at);
         if message == WM_POINTERDOWN {
+            let board = state.over(first.at).filter(|aim| aim.draws).map(|aim| aim.board.clone());
+            let inside = board.is_some();
             if inside {
-                state.down = Some(id);
+                (state.down, state.aimed) = (Some(id), board);
                 tell(state, Sample { phase: Phase::Down, ..first });
             }
             return inside;
@@ -221,8 +235,8 @@ fn finish(state: &mut State) {
 
 fn tell(state: &mut State, sample: Sample) {
     state.last = Some(sample);
-    if let Some(send) = &state.send {
-        let _ = send.unbounded_send(Input::Pen(sample));
+    if let Some((send, board)) = state.send.as_ref().zip(state.aimed.clone()) {
+        let _ = send.unbounded_send(Input::Pen(board, sample));
     }
 }
 

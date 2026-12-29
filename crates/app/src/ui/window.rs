@@ -6,7 +6,7 @@ use super::welcome::Welcome;
 use crate::board::{Board, Said, View};
 use crate::book::book;
 use crate::theme::{self, FONT, colors};
-use gpui::{AnyView, Context, Entity, FocusHandle, SharedString, Subscription, Task, Window, div, prelude::*, px};
+use gpui::{AnyView, Context, Entity, EntityId, FocusHandle, SharedString, Subscription, Task, Window, div, prelude::*, px};
 use std::collections::HashMap;
 use vibenote_core::page::Page;
 use vibenote_lang::tf;
@@ -27,6 +27,10 @@ pub struct Main {
     pub(super) desk: Option<super::settings::Desk>,
     pub(super) toast: Option<(SharedString, bool, Task<()>)>,
     pub(super) gap: Option<usize>,
+    pub(super) half: Option<bool>,
+    pub(super) now: Option<EntityId>,
+    pub(super) pair: Option<[EntityId; 2]>,
+    pub(super) aside: bool,
     pub(super) shut: Vec<String>,
     pub(super) trail: Vec<String>,
     pub(super) step: usize,
@@ -65,6 +69,10 @@ impl Main {
             desk: None,
             toast: None,
             gap: None,
+            half: None,
+            now: None,
+            pair: None,
+            aside: false,
             shut: Vec::new(),
             trail: Vec::new(),
             step: 0,
@@ -80,6 +88,7 @@ impl Main {
         (self.tabs, self.active, self.trail, self.step) = (Vec::new(), None, Vec::new(), 0);
         self.shut.clear();
         self.views.clear();
+        (self.pair, self.now) = (None, None);
         let desk = book(cx).read(cx).saved.desk_now();
         for path in &desk.tabs {
             self.open(path, true, window, cx);
@@ -91,6 +100,8 @@ impl Main {
             }
         } else {
             self.show(desk.active.map(|active| active.min(self.tabs.len() - 1)), window, cx);
+            self.pair = desk.pair.and_then(|[left, right]| Some([self.tabs.get(left)?.id(), self.tabs.get(right)?.id()]));
+            self.remember(cx);
         }
         let focus = self.focus.clone();
         if self.tabs.is_empty() {
@@ -106,6 +117,9 @@ impl Main {
     }
 
     pub fn open(&mut self, path: &str, fresh: bool, window: &mut Window, cx: &mut Context<Self>) -> Option<Entity<Board>> {
+        if std::mem::take(&mut self.aside) {
+            return self.beside(path, window, cx);
+        }
         let open = self.tabs.iter().position(|tab| matches!(tab, Tab::Page(board, _) if board.read(cx).page.path == path));
         if let Some(index) = open {
             self.show(Some(index), window, cx);
@@ -119,6 +133,9 @@ impl Main {
                 return None;
             }
         };
+        if !fresh {
+            self.aim_page();
+        }
         let view = self.views.get(path).copied();
         let board = cx.new(|cx| Board::new(vault, page, window, cx));
         if let Some(view) = view {
@@ -156,6 +173,13 @@ impl Main {
 
     pub fn show(&mut self, index: Option<usize>, window: &mut Window, cx: &mut Context<Self>) {
         self.active = index.filter(|index| *index < self.tabs.len());
+        let old = self.now;
+        self.settle();
+        if let Some(Tab::Page(board, _)) =
+            old.filter(|old| self.pair.is_some() && self.now != Some(*old)).and_then(|old| self.tabs.get(self.place_of(old)?))
+        {
+            board.update(cx, |board, cx| board.finish(cx));
+        }
         self.menu = None;
         let focus = match self.active.map(|index| &self.tabs[index]) {
             Some(Tab::Page(board, _)) => {
@@ -180,26 +204,6 @@ impl Main {
         cx.notify();
     }
 
-    pub(super) fn remember(&mut self, cx: &mut Context<Self>) {
-        let pages: Vec<(usize, String)> = self
-            .tabs
-            .iter()
-            .enumerate()
-            .filter_map(|(index, tab)| match tab {
-                Tab::Page(board, _) => Some((index, board.read(cx).page.path.clone())),
-                Tab::Net(..) => None,
-            })
-            .collect();
-        let active = pages.iter().position(|(index, _)| Some(*index) == self.active);
-        book(cx).update(cx, |book, cx| {
-            if book.vault.is_some() {
-                let desk = book.saved.desk();
-                (desk.tabs, desk.active) = (pages.into_iter().map(|(_, path)| path).collect(), active);
-                book.keep(cx);
-            }
-        });
-    }
-
     pub(super) fn drop_tab(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.tabs.remove(index);
         let next = match self.active {
@@ -220,6 +224,12 @@ impl Main {
 
     fn said(&mut self, board: &Entity<Board>, said: &Said, window: &mut Window, cx: &mut Context<Self>) {
         match said {
+            Said::Here => {
+                let index = self.place_of(board.entity_id()).filter(|index| self.active != Some(*index));
+                if index.is_some() {
+                    self.show(index, window, cx);
+                }
+            }
             Said::Follow(target, fresh) => self.follow(target.clone(), *fresh, window, cx),
             Said::Run(id) => self.run(id, window, cx),
             Said::Rename(name) => {
@@ -243,17 +253,11 @@ impl Render for Main {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
         if let Some(board) = self.board().filter(|board| board.read(cx).show.is_some()) {
-            return div().size_full().relative().bg(c.panel).text_color(c.text).font_family(FONT).child(board);
+            return div().size_full().relative().bg(c.panel).text_color(c.text).font_family(FONT).child(crate::pointer::fresh()).child(board);
         }
         let saved = &book(cx).read(cx).saved;
         let (side, wide) = (saved.side, saved.side_width);
         let ready = book(cx).read(cx).vault.is_some();
-        let content = match self.active.and_then(|index| self.tabs.get(index)) {
-            Some(Tab::Page(board, _)) => board.clone().into_any_element(),
-            Some(Tab::Net(net, _)) => net.clone().into_any_element(),
-            None => self.blank(&c, cx).into_any_element(),
-        };
-        let middle = div().flex_1().min_w_0().h_full().rounded(px(10.)).border_1().border_color(c.line).overflow_hidden().bg(c.panel).child(content);
         let body = div()
             .flex_1()
             .min_h_0()
@@ -262,10 +266,11 @@ impl Render for Main {
             .pr(px(8.))
             .when(!side, |body| body.pl(px(8.)))
             .when(side, |body| body.child(div().w(px(wide)).h_full().flex_none().child(self.side.clone())).child(self.grip(cx)))
-            .child(middle);
+            .child(self.panes(&c, cx));
         div()
             .size_full()
             .relative()
+            .child(crate::pointer::fresh())
             .flex()
             .flex_col()
             .bg(c.bg)

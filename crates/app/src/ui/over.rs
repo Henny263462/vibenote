@@ -27,8 +27,11 @@ impl Main {
 
     pub(super) fn lay_over<V: gpui::Render + gpui::EventEmitter<Ask>>(&mut self, view: Entity<V>, window: &mut Window, cx: &mut Context<Self>) {
         let watch = cx.subscribe_in(&view, window, |main, _, ask: &Ask, window, cx| {
+            let aside = main.aside;
             main.shut_over(window, cx);
+            main.aside = aside;
             main.ask(ask, window, cx);
+            main.aside = false;
         });
         self.menu = None;
         self.over = Some((view.into(), watch));
@@ -37,6 +40,7 @@ impl Main {
 
     pub fn shut_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.over.take().is_some() {
+            self.aside = false;
             self.refocus(window, cx);
             cx.notify();
         }

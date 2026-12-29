@@ -91,7 +91,7 @@ impl Board {
         if self.is_doc() {
             let (wide, right) = (self.seen().wide(), self.content().right + 40.);
             let left = -LEFT / self.view.zoom.min(1.);
-            self.view.at[0] = (right - wide).min(left).max((self.column() - wide) / 2.);
+            self.view.at[0] = (right - wide).min(left).max(((self.column() - wide) / 2.).min(left / 2.));
         }
     }
 

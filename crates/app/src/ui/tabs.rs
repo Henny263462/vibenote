@@ -12,7 +12,7 @@ use gpui::{
 use vibenote_lang::t;
 
 #[derive(Clone)]
-struct Moved(usize, SharedString);
+pub(super) struct Moved(pub usize, SharedString);
 
 impl Render for Moved {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -33,7 +33,7 @@ impl Render for Moved {
     }
 }
 
-struct Bar;
+pub(super) struct Bar;
 
 impl Render for Bar {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
@@ -97,7 +97,8 @@ impl Main {
             Tab::Page(board, _) => (board.read(cx).title(), "page"),
             Tab::Net(..) => (t("Graph").into(), "graph"),
         };
-        let on = self.active == Some(index);
+        let (on, id) = (self.active == Some(index), self.tabs[index].id());
+        let mate = self.pair.is_some_and(|pair| pair.contains(&id));
         let gap = self.gap.filter(|_| cx.has_active_drag());
         let edge = match gap {
             Some(gap) if gap == index => Some(false),
@@ -123,8 +124,9 @@ impl Main {
             .text_color(color)
             .cursor_pointer()
             .when(on, |tab| tab.bg(c.hover))
+            .when(mate && !on, |tab| tab.bg(c.hover.alpha(0.5)))
             .hover(move |style| style.bg(hover))
-            .child(icon(symbol, 15., if on { c.accent } else { c.low }))
+            .child(icon(symbol, 15., if on || mate { c.accent } else { c.low }))
             .child(div().flex_auto().min_w_0().truncate().child(label.clone()))
             .child(
                 div()
@@ -144,6 +146,13 @@ impl Main {
                     })),
             )
             .on_click(cx.listener(move |main, _, window, cx| main.show(Some(index), window, cx)))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |main, event: &MouseDownEvent, _, cx| {
+                    main.menu = Some(main.tab_menu(event.position, id));
+                    cx.notify();
+                }),
+            )
             .on_mouse_down(MouseButton::Middle, cx.listener(move |main, _, window, cx| main.close(index, window, cx)))
             .on_drag(Moved(index, label), |moved, _, _, cx| cx.new(|_| moved.clone()))
             .on_drag_move(cx.listener(move |main, event: &gpui::DragMoveEvent<Moved>, _, cx| {

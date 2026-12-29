@@ -23,6 +23,7 @@ impl Palette {
                 paths.extend(others);
                 paths
                     .into_iter()
+                    .skip(self.skip)
                     .map(|path| {
                         let names = shelf.index.notes.get(&path).map(|note| note.aliases.clone()).unwrap_or_default();
                         (page(&path, "page", Pick::Page(path.clone())), names)

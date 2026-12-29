@@ -11,6 +11,7 @@ mod looks;
 mod make;
 mod menu;
 mod over;
+mod pair;
 mod palette;
 mod picks;
 pub mod press;

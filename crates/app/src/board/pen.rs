@@ -1,4 +1,4 @@
-use super::{Board, Drag, Tool};
+use super::{Board, Drag, Said, Tool};
 use crate::pointer::{Phase, Sample};
 use crate::strips::Mode;
 use gpui::Context;
@@ -67,6 +67,7 @@ impl Board {
         self.mouse = sample.at;
         match sample.phase {
             Phase::Down => {
+                cx.emit(Said::Here);
                 self.pop = None;
                 let inside = self.picked_frame().is_some_and(|frame| frame.holds(spot));
                 match self.tool {

@@ -35,6 +35,7 @@ impl Default for Quill {
 pub struct Desk {
     pub tabs: Vec<String>,
     pub active: Option<usize>,
+    pub pair: Option<[usize; 2]>,
     pub starred: Vec<String>,
     pub recent: Vec<String>,
     pub shut: Vec<String>,
@@ -80,6 +81,7 @@ pub struct Saved {
     pub keys: BTreeMap<String, String>,
     pub flipped: BTreeSet<String>,
     pub slim: bool,
+    pub share: f32,
     pub spelling: Spelling,
     pub quills: Vec<Quill>,
     pub quill: usize,
@@ -112,6 +114,7 @@ impl Default for Saved {
             keys: BTreeMap::new(),
             flipped: BTreeSet::new(),
             slim: false,
+            share: 0.5,
             spelling: Spelling::default(),
             quills: vec![
                 quill(Nib::Pen, "auto", 2.5),

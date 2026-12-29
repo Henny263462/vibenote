@@ -44,6 +44,7 @@ pub struct Palette {
     pub(super) mode: Mode,
     input: Entity<InputState>,
     pub(super) rows: Vec<Row>,
+    pub(super) skip: usize,
     at: usize,
     scroll: ScrollHandle,
     pub(super) texts: Option<Task<()>>,
@@ -61,13 +62,20 @@ impl Palette {
             InputEvent::PressEnter { .. } => palette.take(palette.at, window.modifiers().control, cx),
             _ => {}
         });
-        let mut palette = Self { mode, input, rows: Vec::new(), at: 0, scroll: ScrollHandle::new(), texts: None, _watch: watch };
+        let mut palette = Self { mode, input, rows: Vec::new(), skip: 0, at: 0, scroll: ScrollHandle::new(), texts: None, _watch: watch };
         palette.fill(cx);
         palette
     }
 
     pub fn pages(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::new(Mode::Pages, t("Find or create a page"), window, cx)
+    }
+
+    pub fn beside(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut palette = Self::new(Mode::Pages, t("Which page do you want beside this one?"), window, cx);
+        palette.skip = 1;
+        palette.fill(cx);
+        palette
     }
 
     pub fn commands(window: &mut Window, cx: &mut Context<Self>) -> Self {

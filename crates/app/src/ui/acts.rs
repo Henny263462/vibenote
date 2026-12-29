@@ -77,6 +77,8 @@ impl Main {
             }
             "app.graph" => self.net(window, cx),
             "spell.language" => self.menu = self.language_menu(window.mouse_position(), cx),
+            "view.twin" => self.flip_pair(window, cx),
+            "view.other" => self.hop(window, cx),
             "view.full" => crate::ui::stage::flip(window),
             "view.present" | "view.present.here" => self.present(id.ends_with("here"), window, cx),
             "view.end" => self.end_present(window, cx),

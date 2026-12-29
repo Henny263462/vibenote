@@ -40,6 +40,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Every page is one Markdown file you can also write, draw and place things on: click anywhere and type. Every text is a box you can move and resize. Add pictures, PDFs and files, draw on top of everything
 - Sections, nested folders, subpages, colours and symbols, drag and drop
 - Tabs, back and forward, bookmarks, templates, trash, page history
+- Two pages side by side: press `F8`, or drag a tab to the left or right half. Read on one side, write on the other
 
 **Writing**
 - Live Markdown: marks appear only on the line you are editing
