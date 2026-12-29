@@ -34,6 +34,7 @@ impl Board {
             self.paint_text(item, &c, window, cx);
         }
         self.paint_strokes(Nib::Pen, &c, window);
+        self.paint_guide(&c, window, cx);
         self.paint_drag(&c, window);
         self.paint_mark(&c, window, cx);
         self.paint_picked(&c, window);

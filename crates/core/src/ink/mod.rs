@@ -1,4 +1,5 @@
 mod guess;
+pub mod guide;
 mod hit;
 mod outline;
 mod shapes;

@@ -9,6 +9,7 @@ mod clip;
 mod edit;
 pub mod find;
 mod fit;
+mod guide;
 mod handles;
 mod hover;
 mod insert;
@@ -151,6 +152,7 @@ pub struct Board {
     holding: Option<Task<()>>,
     heard: Option<sounds::Heard>,
     keyed: bool,
+    guide: Option<vibenote_core::ink::guide::Guide>,
     _watch: Vec<Subscription>,
 }
 
@@ -220,6 +222,7 @@ impl Board {
             aimed: None,
             heard: None,
             keyed: false,
+            guide: None,
             find: None,
             show: None,
             fixes: None,

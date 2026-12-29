@@ -155,6 +155,8 @@ pub const COMMANDS: &[Command] = &[
     c("tool.rect", "Shape: rectangle", "rect", "alt-8"),
     c("tool.ellipse", "Shape: ellipse", "circle", "alt-9"),
     c("tool.triangle", "Shape: triangle", "triangle", ""),
+    c("guide.ruler", "Ruler", "ruler", ""),
+    c("guide.square", "Set square", "setsquare", ""),
     c("pick.front", "Bring selection to front", "front", ""),
     c("pick.back", "Send selection to back", "behind", ""),
     c("pick.lock", "Lock selection", "lock", ""),

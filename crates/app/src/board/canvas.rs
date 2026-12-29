@@ -121,7 +121,8 @@ impl Board {
             return self.show_hides();
         }
         let own = matches!(self.tool, Tool::Pen | Tool::Rub) || crate::pointer::near() && self.tool != Tool::Hand;
-        own && !self.space && !matches!(self.drag, Some(super::Drag::Pan { .. }))
+        let bare = self.drag.is_some() || self.guide_part(self.mouse).is_none();
+        own && bare && !self.space && !matches!(self.drag, Some(super::Drag::Pan { .. }))
     }
 
     fn cursor(&self) -> CursorStyle {
@@ -135,7 +136,15 @@ impl Board {
             };
             return if on { CursorStyle::PointingHand } else { CursorStyle::Arrow };
         }
+        if self.drag.is_none() {
+            match self.guide_part(self.mouse) {
+                Some(super::guide::Part::Body) => return CursorStyle::OpenHand,
+                Some(_) => return CursorStyle::PointingHand,
+                None => {}
+            }
+        }
         match (&self.drag, self.tool) {
+            (Some(super::Drag::Slide(_) | super::Drag::Spin(_)), _) => return CursorStyle::ClosedHand,
             (Some(super::Drag::Pan { .. }), _) => return CursorStyle::ClosedHand,
             (Some(super::Drag::Change(_)), _)
                 if matches!(self.over, Over::Nothing | Over::Picked | Over::Thing(_) | Over::Stroke(_) | Over::Grip(_)) =>

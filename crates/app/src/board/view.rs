@@ -1,5 +1,5 @@
 use super::{Board, Place};
-use gpui::{Context, Pixels, Point, point, px};
+use gpui::{Context, Pixels, Point, ScrollEvent, point, px};
 use vibenote_core::ink::{Frame, Spot, frame};
 use vibenote_core::model::{Item, Kind};
 use vibenote_core::page::DOC_WIDTH;
@@ -175,5 +175,23 @@ impl Board {
         self.start(Place::Item(id.clone()), offset, cx);
         self.aim = Some((id, offset));
         cx.notify();
+    }
+
+    pub(super) fn wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
+        let mut by = event.delta.pixel_delta(px(56.));
+        if self.show.is_some() {
+            return self.show_wheel(by.y.as_f32(), cx);
+        }
+        if self.wheel_guide(event, cx) {
+            return;
+        }
+        if event.modifiers.control {
+            return self.zoom_to(self.view.zoom * (by.y.as_f32() * 0.0022).exp(), event.position, cx);
+        }
+        if event.modifiers.shift && by.x == px(0.) {
+            by = point(by.y, px(0.));
+        }
+        self.scroll(by, cx);
+        self.mouse = event.position;
     }
 }

@@ -3,7 +3,7 @@ use super::hover::Over;
 use super::pen::Draw;
 use super::{Board, Place, Said, Tool};
 use crate::sheet::Act;
-use gpui::{Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, Window, point, px};
+use gpui::{Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Window};
 use vibenote_core::ink::{Frame, Spot, far};
 use vibenote_core::model::Kind;
 
@@ -17,6 +17,8 @@ pub enum Drag {
     Change(Change),
     Widen { id: String, from: Spot, wide: f32, began: bool },
     Column { column: usize, from: Spot, wide: f32 },
+    Slide(Spot),
+    Spin(f32),
     Seek { id: String, name: String },
     Refer { put: std::ops::Range<usize>, from: vibenote_core::calc::Spot },
 }
@@ -41,6 +43,9 @@ impl Board {
         }
         if self.space || self.tool == Tool::Hand {
             return self.pan(event.position);
+        }
+        if self.press_guide(event.position, cx) {
+            return;
         }
         let held = event.modifiers;
         let over = self.over_at(event.position, held.control);
@@ -231,6 +236,7 @@ impl Board {
                 let (put, from) = (put.clone(), *from);
                 self.refer_to(put, from, event.position, cx);
             }
+            Some(Drag::Slide(_) | Drag::Spin(_)) => self.slide_guide(spot, cx),
             Some(Drag::Seek { id, name }) => {
                 let (id, name) = (id.clone(), name.clone());
                 self.seek_to(&id, &name, event.position, cx);
@@ -274,20 +280,5 @@ impl Board {
             _ => {}
         }
         cx.notify();
-    }
-
-    pub(super) fn wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
-        let mut by = event.delta.pixel_delta(px(56.));
-        if self.show.is_some() {
-            return self.show_wheel(by.y.as_f32(), cx);
-        }
-        if event.modifiers.control {
-            return self.zoom_to(self.view.zoom * (by.y.as_f32() * 0.0022).exp(), event.position, cx);
-        }
-        if event.modifiers.shift && by.x == px(0.) {
-            by = point(by.y, px(0.));
-        }
-        self.scroll(by, cx);
-        self.mouse = event.position;
     }
 }

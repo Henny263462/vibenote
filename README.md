@@ -90,6 +90,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Record audio while you write. When it plays, the line or drawing from that moment lights up, and "Play from here" in the right-click menu goes the other way. Pause, speed and skipping work, other audio files get the same player
 - Turn handwriting into text: circle it with the lasso and choose "Turn handwriting into text". Lists stay lists, drawings stay drawings. The search finds words in handwriting too, without changing anything. This uses the recognition of Windows and stays on the computer
 - Hold the pen still at the end of a stroke and it becomes a clean line, circle, rectangle or triangle
+- Ruler and set square with centimetres and degrees: drag to move, turn the mouse wheel or use two fingers to rotate. The pen follows the edge and shows the length
 - Move, scale, turn and recolour what you have drawn
 
 **Finding things**

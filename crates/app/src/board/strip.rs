@@ -89,6 +89,7 @@ impl Board {
             "text.task" => look == Some(Look::Task),
             "text.quote" => look == Some(Look::Quote),
             "tool.finger" => now.finger,
+            _ if id.starts_with("guide.") => self.has_guide(id),
             _ if id.starts_with("tool.") => tool_name(self.tool) == id,
             _ => head(id).is_some_and(|(_, level)| look == Some(Look::Heading(level))),
         }

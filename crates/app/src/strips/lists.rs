@@ -67,6 +67,8 @@ pub const DRAW: &[Item] = &[
     ("tool.rect", false),
     ("tool.ellipse", false),
     ("tool.triangle", false),
+    ("guide.ruler", true),
+    ("guide.square", true),
     ("tool.hand", true),
     ("tool.finger", false),
 ];
@@ -198,6 +200,8 @@ const LABELS: &[(&str, &str)] = &[
     ("tool.rub", "Eraser"),
     ("tool.lasso", "Lasso"),
     ("pick.read", "To text"),
+    ("guide.ruler", "Ruler"),
+    ("guide.square", "Set square"),
     ("tool.hand", "Move"),
     (FORMS, "Shapes"),
     ("spell.on", "Spelling"),

@@ -26,6 +26,7 @@ enum Act {
     Pinch,
     Draw,
     Change,
+    Guide,
     Done,
 }
 
@@ -90,6 +91,9 @@ impl Board {
         self.touch.wait = None;
         self.touch.down.push((finger.id, finger.at));
         if self.touch.down.len() > 1 {
+            if self.touch.act == Act::Guide {
+                return self.drag = None;
+            }
             if self.touch.act == Act::Draw {
                 self.drag = None;
             }
@@ -98,6 +102,9 @@ impl Board {
         }
         (self.touch.start, self.touch.act, self.touch.speed) = (finger.at, Act::Tap, Point::default());
         self.touch.heard = Some(Instant::now());
+        if self.press_guide(finger.at, cx) {
+            return self.touch.act = Act::Guide;
+        }
         let draws = self.book.read(cx).saved.finger;
         if draws && !matches!(self.tool, Tool::Point | Tool::Hand) {
             self.touch.act = Act::Draw;
@@ -129,7 +136,7 @@ impl Board {
     }
 
     fn finger_moved(&mut self, finger: Finger, cx: &mut Context<Self>) {
-        let before = self.pair();
+        let (before, was) = (self.pair(), self.touch.down.clone());
         let Some(place) = self.touch.down.iter().position(|(id, _)| *id == finger.id) else { return };
         let old = std::mem::replace(&mut self.touch.down[place].1, finger.at);
         match self.touch.act {
@@ -138,6 +145,10 @@ impl Board {
                 self.scroll(to - from, cx);
                 self.zoom_to(self.view.zoom * now / apart, to, cx);
             }
+            Act::Guide => match (&was[..], &self.touch.down[..]) {
+                ([one, two, ..], [first, second, ..]) => self.twist_guide([one.1, two.1], [first.1, second.1], cx),
+                _ => self.slide_guide(self.spot(finger.at), cx),
+            },
             Act::Draw => self.pen(sample(finger), cx),
             Act::Change => self.change_to(self.spot(finger.at), false, cx),
             Act::Tap if far(self.touch.start, finger.at) > STILL => {
@@ -167,7 +178,7 @@ impl Board {
                 self.touch.tapped = (!twice).then(|| (Instant::now(), finger.at));
                 click(self.touch.start, MouseButton::Left, 1 + twice as usize, window, cx);
             }
-            Act::Draw | Act::Change if self.drag.is_some() => self.release(self.spot(finger.at), cx),
+            Act::Draw | Act::Change | Act::Guide if self.drag.is_some() => self.release(self.spot(finger.at), cx),
             Act::Pan if self.touch.heard.is_some_and(|heard| heard.elapsed() < Duration::from_millis(60)) => self.glide(cx),
             _ => {}
         }

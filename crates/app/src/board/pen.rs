@@ -4,6 +4,7 @@ use crate::strips::Mode;
 use gpui::Context;
 use std::sync::Arc;
 use std::time::Duration;
+use vibenote_core::ink::guide::Edge;
 use vibenote_core::ink::{Spot, far, guess, rub, shape, touches};
 use vibenote_core::model::{Nib, Shape, Stroke};
 
@@ -13,6 +14,7 @@ pub struct Draw {
     still: Spot,
     fixed: bool,
     flat: bool,
+    pub edge: Option<Edge>,
 }
 
 impl Board {
@@ -23,16 +25,20 @@ impl Board {
         let quill = quill.quills.get(quill.quill).cloned().unwrap_or_default();
         let flat = !quill.press;
         let press = if flat { 0.5 } else { press };
+        let width = if form.is_some() { quill.width.min(6.) } else { quill.width };
+        let edge = self.edge_at(spot);
+        let spot = edge.map_or(spot, |edge| edge.put(spot, width / 2.));
+        let form = form.or(edge.map(|_| Shape::Line));
         let stroke = Stroke {
             id: vibenote_core::ids::fresh(),
-            tool: if form.is_some() { Nib::Pen } else { quill.nib },
+            tool: if form.is_some() && edge.is_none() { Nib::Pen } else { quill.nib },
             color: quill.color,
-            width: if form.is_some() { quill.width.min(6.) } else { quill.width },
+            width,
             shape: form,
             points: vec![[spot[0], spot[1], press]],
             ..Stroke::default()
         };
-        self.drag = Some(Drag::Draw(Draw { stroke, form: form.map(|form| (form, spot)), still: spot, fixed: false, flat }));
+        self.drag = Some(Drag::Draw(Draw { stroke, form: form.map(|form| (form, spot)), still: spot, fixed: false, flat, edge }));
         cx.notify();
     }
 
@@ -43,7 +49,8 @@ impl Board {
             return;
         }
         if let Some((kind, from)) = draw.form {
-            draw.stroke.points = shape(kind, from, spot, even);
+            let to = draw.edge.map_or(spot, |edge| edge.put(spot, draw.stroke.width / 2.));
+            draw.stroke.points = shape(kind, from, to, even && draw.edge.is_none());
             cx.notify();
             return;
         }
@@ -70,6 +77,9 @@ impl Board {
                 cx.emit(Said::Here);
                 self.pop = None;
                 let inside = self.picked_frame().is_some_and(|frame| frame.holds(spot));
+                if !sample.eraser && self.press_guide(sample.at, cx) {
+                    return;
+                }
                 match self.tool {
                     _ if sample.eraser => self.begin_rub(spot, cx),
                     Tool::Rub => self.begin_rub(spot, cx),
@@ -83,6 +93,7 @@ impl Board {
             Phase::Move => match &mut self.drag {
                 Some(Drag::Draw(_)) => self.draw_to(spot, sample.press, false, cx),
                 Some(Drag::Rub { .. }) => self.rub_to(spot, cx),
+                Some(Drag::Slide(_) | Drag::Spin(_)) => self.slide_guide(spot, cx),
                 Some(Drag::Change(_)) => self.change_to(spot, false, cx),
                 Some(Drag::Lasso(spots)) => spots.push(spot),
                 _ => {}
