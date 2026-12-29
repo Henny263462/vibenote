@@ -14,9 +14,12 @@ mod side;
 mod tabs;
 mod trash;
 mod tree;
+mod updates;
 mod welcome;
 pub mod widgets;
 pub mod window;
+
+const UPDATES: usize = 2;
 
 #[derive(Clone, Debug)]
 pub enum Ask {

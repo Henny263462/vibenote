@@ -7,6 +7,10 @@ sys.stdout.reconfigure(encoding="utf-8")
 command = ["cargo", "metadata", "--format-version", "1", "--locked"]
 data = json.loads(subprocess.run(command, capture_output=True, check=True).stdout)
 own = set(data["workspace_members"])
+root = pathlib.Path(__file__).resolve().parent.parent
+print("VibeNote is free software. Source: https://github.com/Henny263462/vibenote\n")
+for path in [root / "LICENSE", *sorted((root / "licenses").glob("*.txt"))]:
+    print(f"{'=' * 80}\n{path.stem}\n{'-' * 80}\n{path.read_text(encoding='utf-8')}")
 texts = {}
 for package in sorted(data["packages"], key=lambda package: package["name"]):
     if package["id"] in own:

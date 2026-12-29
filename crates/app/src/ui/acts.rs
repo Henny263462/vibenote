@@ -57,7 +57,9 @@ impl Main {
                 book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.side = true));
                 self.side.update(cx, |side, cx| side.focus_search(window, cx));
             }
-            "app.settings" => self.settings(window, cx),
+            "app.settings" => self.settings(0, window, cx),
+            "app.update" => self.show_updates(window, cx),
+            "app.restart" => self.restart(window, cx),
             "app.import" => self.import(window, cx),
             "app.trash" => self.trash(window, cx),
             "app.side" => book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.side = !saved.side)),

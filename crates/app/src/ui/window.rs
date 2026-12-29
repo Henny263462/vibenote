@@ -40,6 +40,7 @@ impl Main {
         let watch = vec![
             cx.subscribe_in(&shelf, window, Self::hear),
             cx.observe(&shelf, |_, _, cx| cx.notify()),
+            cx.subscribe(&crate::renew::renew(cx), |_, _, _, cx| cx.notify()),
             cx.subscribe_in(&side, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),
             cx.subscribe_in(&welcome, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),
             cx.subscribe_in(&panel, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),

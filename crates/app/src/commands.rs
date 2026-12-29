@@ -22,6 +22,8 @@ pub const COMMANDS: &[Command] = &[
     c("app.graph", "Netz aller Seiten", "graph", "ctrl-g"),
     c("app.import", "Aus Obsidian oder OneNote importieren", "import", ""),
     c("app.trash", "Papierkorb", "trash", ""),
+    c("app.update", "Nach Updates suchen", "sync", ""),
+    c("app.restart", "VibeNote neu starten", "sync", ""),
     c("app.book", "Notizbuch wechseln", "book", ""),
     c("app.look", "Hell oder dunkel wechseln", "moon", ""),
     c("page.new", "Neue Seite", "plus", "ctrl-n"),

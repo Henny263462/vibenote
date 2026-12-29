@@ -16,6 +16,19 @@ The interface is in German for now.
 
 The file is not signed, so Windows may warn you on the first start. Choose "More info" and then "Run anyway" if you trust it, or [build it yourself](#build).
 
+### Updates
+
+VibeNote updates itself. It looks for a new version at the start and every hour, loads it in the background, compares its SHA-256 with the one GitHub lists and uses it from the next start on. "Neu starten" at the top switches at once.
+Under "Einstellungen", "Updates" you can turn this off or change the channel:
+
+| Channel | What you get |
+| --- | --- |
+| Release | Finished versions |
+| Dev | A new build after every push to `main`. It may have bugs. Also under [Releases](https://github.com/Henny263462/vibenote/releases) |
+
+If you go back from Dev to Release, you keep your build until a newer release is out. Version 0.1.0 cannot update itself yet, so load the next one by hand.
+The check asks GitHub for the list of versions and sends nothing about you or your notes. A program you built yourself does not update.
+
 ## What it does
 
 **Pages**
@@ -78,7 +91,12 @@ cargo build --release
 
 The program is then `target/release/vibenote.exe`. It needs no installation. You can pass a folder to open it as a notebook.
 
-Tests of the file format, Markdown, search, ink and import run with `cargo test -p vibenote-core -p vibenote-import`.
+Tests of the file format, Markdown, search, ink and import run with `cargo test -p vibenote-core -p vibenote-import -p vibenote-update`.
+
+### Publishing
+
+GitHub builds, tests and publishes. Every push to `main` becomes a dev build such as `0.2.1-dev.14`, and the ten newest stay online.
+For a release, open Actions, Build, "Run workflow" and enter the version, or run `gh workflow run build.yml -f version=0.2.0`. The version comes from there, not from `Cargo.toml`.
 
 ## Planned
 
@@ -93,8 +111,9 @@ Neither exists yet. The documents describe the plan.
 | --- | --- |
 | `crates/core` | Files, pages, Markdown, text editing, search, ink. No window, fully tested |
 | `crates/import` | Import from Obsidian and OneNote. Reads OneNote files with [onenote_parser](https://github.com/msiemens/onenote.rs) |
+| `crates/update` | Finds, loads and installs new versions |
 | `crates/app` | The program |
-| `tools` | Scripts that build the logo and the symbols |
+| `tools` | Scripts for the logo, the symbols and the version number |
 
 The feature `drive` lets a script operate the app and take pictures. It is only for tests.
 

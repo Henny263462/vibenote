@@ -12,6 +12,7 @@ mod pdf;
 mod pictures;
 mod pocket;
 mod pointer;
+mod renew;
 mod saved;
 mod sheet;
 mod theme;
@@ -29,6 +30,7 @@ fn main() {
         cx.bind_keys(["tab", "shift-tab"].map(|key| KeyBinding::new(key, NoAction {}, Some("Board"))));
         assets::load_fonts(cx);
         Book::install(cx);
+        renew::Renew::install(cx);
         if let Some(folder) = folder {
             book(cx).update(cx, |book, cx| book.open(&folder, cx));
         }

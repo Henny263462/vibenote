@@ -38,6 +38,10 @@ impl Main {
         book(cx).read(cx).saved.store();
     }
 
+    pub(super) fn unsaved(&self, cx: &Context<Self>) -> bool {
+        self.tabs.iter().any(|tab| matches!(tab, Tab::Page(board, _) if board.read(cx).page.is_changed()))
+    }
+
     pub fn leave_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         (0..self.tabs.len()).for_each(|index| self.leave(index, cx));
         let (full, bounds) = match window.window_bounds() {

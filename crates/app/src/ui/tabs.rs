@@ -72,6 +72,7 @@ impl Main {
                     )
             })
             .child(div().flex_1().h_full().min_w(px(40.)).window_control_area(WindowControlArea::Drag))
+            .children(self.update_chip(&c, cx))
             .when(ready, |header| {
                 header
                     .child(small_icon("search", "search", &c).tooltip(tip("Seite öffnen", "Strg O")).on_click(run("app.open", cx)))

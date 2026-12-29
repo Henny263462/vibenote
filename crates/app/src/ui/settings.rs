@@ -2,31 +2,40 @@ use super::Ask;
 use super::widgets::{card, choice, choices, heading, icon, small_icon, tip};
 use crate::book::book;
 use crate::commands::{COMMANDS, Command, keys_of, match_keys, pressed, spell};
+use crate::renew::{VERSION, renew};
 use crate::saved::Look;
 use crate::theme::{self, Colors, colors};
-use gpui::{Context, Div, EventEmitter, FocusHandle, FontWeight, KeyDownEvent, SharedString, Stateful, Window, div, prelude::*, px};
+use gpui::{Context, Div, EventEmitter, FocusHandle, FontWeight, KeyDownEvent, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
 use vibenote_core::model::Paper;
 
-const PARTS: &[(&str, &str)] =
-    &[("palette", "Aussehen"), ("keyboard", "Tastatur"), ("plug", "Erweiterungen"), ("sync", "Abgleich"), ("info", "Über VibeNote")];
+const PARTS: &[(&str, &str)] = &[
+    ("palette", "Aussehen"),
+    ("keyboard", "Tastatur"),
+    ("download", "Updates"),
+    ("plug", "Erweiterungen"),
+    ("sync", "Abgleich"),
+    ("info", "Über VibeNote"),
+];
 
 pub struct Settings {
     part: usize,
     catch: Option<&'static str>,
     clash: Option<(&'static str, String)>,
     focus: FocusHandle,
+    _watch: Subscription,
 }
 
 impl EventEmitter<Ask> for Settings {}
 
 impl Settings {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(part: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
-        Self { part: 0, catch: None, clash: None, focus }
+        Self { part, catch: None, clash: None, focus, _watch: cx.observe(&renew(cx), |_, _, cx| cx.notify()) }
     }
 
-    fn line(&self, title: &'static str, note: &'static str, c: &Colors, control: impl IntoElement) -> Div {
+    pub(super) fn line(&self, title: impl Into<SharedString>, note: impl Into<SharedString>, c: &Colors, control: impl IntoElement) -> Div {
+        let (title, note) = (title.into(), note.into());
         div()
             .py(px(13.))
             .flex()
@@ -170,7 +179,7 @@ impl Settings {
         cx.notify();
     }
 
-    fn text(&self, lines: &[&'static str], c: &Colors) -> Div {
+    fn text(&self, lines: &[&str], c: &Colors) -> Div {
         div()
             .pt(px(6.))
             .flex()
@@ -179,14 +188,15 @@ impl Settings {
             .text_size(px(13.5))
             .line_height(px(21.))
             .text_color(c.mid)
-            .children(lines.iter().map(|line| div().child(*line)))
+            .children(lines.iter().map(|line| div().child(line.to_string())))
     }
 
     fn part(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
         match self.part {
             0 => self.look(c, cx),
             1 => self.keys(c, cx),
-            2 => self.text(
+            2 => self.updates(c, cx),
+            3 => self.text(
                 &[
                     "Erweiterungen kommen in einer späteren Version.",
                     "Geplant sind kleine WebAssembly-Module, die abgeschottet laufen und nur bekommen, was du ihnen erlaubst: eigene Befehle, Seitenansichten, Codeblöcke und Importe.",
@@ -194,7 +204,7 @@ impl Settings {
                 ],
                 c,
             ),
-            3 => self.text(
+            4 => self.text(
                 &[
                     "Der Abgleich zwischen Geräten kommt in einer späteren Version, mit einem eigenen Server zum Selbsthosten.",
                     "Dein Notizbuch ist ein normaler Ordner. Bis dahin funktioniert jeder Dienst, der Ordner abgleicht. VibeNote bemerkt fremde Änderungen und überschreibt sie nicht.",
@@ -204,10 +214,10 @@ impl Settings {
             ),
             _ => self.text(
                 &[
-                    concat!("VibeNote ", env!("CARGO_PKG_VERSION")),
+                    &format!("VibeNote {VERSION}"),
                     "Freie Software unter der AGPL 3.0, komplett in Rust geschrieben.",
                     "Schriften: Inter und JetBrains Mono (SIL Open Font License). Symbole: Lucide (ISC).",
-                    "VibeNote schickt nichts ins Internet.",
+                    "VibeNote fragt nur bei GitHub nach neuen Versionen. Das lässt sich unter Updates abschalten. Deine Notizen verlassen den Rechner nicht.",
                 ],
                 c,
             ),

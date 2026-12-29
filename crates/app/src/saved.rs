@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use vibenote_core::model::{Nib, Paper};
+use vibenote_update::Channel;
 
 const RECENT: usize = 12;
 
@@ -56,6 +57,8 @@ pub struct Saved {
     pub panel_view: usize,
     pub place: Option<[f32; 4]>,
     pub full: bool,
+    pub updates: bool,
+    pub channel: Option<Channel>,
 }
 
 impl Default for Saved {
@@ -83,6 +86,8 @@ impl Default for Saved {
             panel_view: 0,
             place: None,
             full: false,
+            updates: true,
+            channel: None,
         }
     }
 }

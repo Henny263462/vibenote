@@ -27,6 +27,7 @@ serde_json = "1"
 smallvec = "1"
 vibenote-core = { path = "../core" }
 vibenote-import = { path = "../import" }
+vibenote-update = { path = "../update" }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

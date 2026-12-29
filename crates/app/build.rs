@@ -2,6 +2,7 @@ use std::fmt::Write;
 
 fn main() {
     println!("cargo:rerun-if-changed=assets");
+    println!("cargo:rerun-if-env-changed=VIBENOTE_VERSION");
     let folder = std::env::var("CARGO_MANIFEST_DIR").expect("folder");
     let mut names: Vec<String> = std::fs::read_dir("assets/icons")
         .expect("icons")
@@ -18,11 +19,14 @@ fn main() {
     list.push_str("];\n");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("out"));
     std::fs::write(out.join("icons.rs"), list).expect("icons.rs");
+    let version = std::env::var("VIBENOTE_VERSION").or_else(|_| std::env::var("CARGO_PKG_VERSION")).expect("version");
     let mut resource = winresource::WindowsResource::new();
     resource
         .set_icon_with_id("assets/vibenote.ico", "1")
         .set("ProductName", "VibeNote")
         .set("FileDescription", "VibeNote")
+        .set("FileVersion", &version)
+        .set("ProductVersion", &version)
         .compile()
         .expect("resource");
 }

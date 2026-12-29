@@ -49,8 +49,8 @@ impl Main {
         self.lay_over(view, window, cx);
     }
 
-    pub fn settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let view = cx.new(|cx| Settings::new(window, cx));
+    pub fn settings(&mut self, part: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let view = cx.new(|cx| Settings::new(part, window, cx));
         self.lay_over(view, window, cx);
     }
 
