@@ -74,6 +74,7 @@ impl Board {
             Act::Chart(nth, at) => self.act_chart(id, nth, at, event, cx),
             Act::Fold(at) => self.fold(id, at, cx),
             Act::Jump(at) => self.jump(id, at, cx),
+            Act::When(at) => self.ask_when(id, at, cx),
             Act::Page(_) => {
                 self.start(Place::Item(id.into()), self.index_at(&Place::Item(id.into()), event.position), cx);
             }
@@ -107,7 +108,7 @@ impl Board {
                 self.picked.clear();
                 return self.charted = Some((id.into(), *at));
             }
-            Act::Column(at) | Act::Row(at) | Act::Widen(at, ..) | Act::Grow(at, _) | Act::Fold(at) | Act::Jump(at) => {
+            Act::Column(at) | Act::Row(at) | Act::Widen(at, ..) | Act::Grow(at, _) | Act::Fold(at) | Act::Jump(at) | Act::When(at) => {
                 return self.start(Place::Item(id.into()), *at, cx);
             }
         };

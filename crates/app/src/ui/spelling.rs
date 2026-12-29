@@ -26,7 +26,7 @@ fn size(bytes: u64) -> String {
 }
 
 impl Settings {
-    fn switch(
+    pub(super) fn switch(
         &self,
         id: &'static str,
         on: bool,

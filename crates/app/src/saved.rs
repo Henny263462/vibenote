@@ -83,6 +83,8 @@ pub struct Saved {
     pub slim: bool,
     pub share: f32,
     pub fresh: usize,
+    pub bells: bool,
+    pub morning: i8,
     pub spelling: Spelling,
     pub quills: Vec<Quill>,
     pub quill: usize,
@@ -117,6 +119,8 @@ impl Default for Saved {
             slim: false,
             share: 0.5,
             fresh: 20,
+            bells: true,
+            morning: 0,
             spelling: Spelling::default(),
             quills: vec![
                 quill(Nib::Pen, "auto", 2.5),

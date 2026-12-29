@@ -18,6 +18,7 @@ const PARTS: &[(&str, &str)] = &[
     ("book", "This notebook"),
     ("keyboard", "Keyboard"),
     ("spell", "Spelling"),
+    ("bell", "Reminders"),
     ("download", "Updates"),
     ("plug", "Extensions"),
     ("sync", "Sync"),
@@ -88,8 +89,9 @@ impl Settings {
             1 => self.prints(c, cx),
             2 => self.keys(c, cx),
             3 => self.spelling(c, cx),
-            4 => self.updates(c, cx),
-            5 => self.text(
+            4 => self.reminders(c, cx),
+            5 => self.updates(c, cx),
+            6 => self.text(
                 &[
                     t("Extensions come in a later version."),
                     t("The plan is small WebAssembly modules that run isolated and only get what you allow: their own commands, page views, code blocks and imports."),
@@ -97,7 +99,7 @@ impl Settings {
                 ],
                 c,
             ),
-            6 => self.text(
+            7 => self.text(
                 &[
                     t("Sync between devices comes in a later version, with a server you can host yourself."),
                     t("Your notebook is a normal folder. Until then every service that syncs folders works. VibeNote notices outside changes and does not overwrite them."),

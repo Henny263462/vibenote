@@ -1,5 +1,5 @@
 use super::edit::TITLE;
-use super::{Board, Place, Tool};
+use super::{Board, Place, Said, Tool};
 use crate::sheet::{Act, Deco};
 use gpui::{Context, Pixels, Point, point, px};
 use vibenote_core::ink::{Frame, Spot, frame, touches};
@@ -97,6 +97,9 @@ impl Board {
         if self.formula_at(id, at).is_some() {
             return Over::Math(id.to_string());
         }
+        if let Some(at) = laid.sheet.stamp(local) {
+            return Over::Hot(id.to_string(), Act::When(at));
+        }
         let Some(target) = laid.sheet.target(local) else { return whole() };
         let head = self.edit.as_ref().filter(|edit| edit.place == Place::Item(id.to_string())).map(|edit| edit.buffer.head);
         let active = head.is_some_and(|head| {
@@ -124,6 +127,45 @@ impl Board {
     pub(super) fn jump(&mut self, id: &str, at: usize, cx: &mut Context<Self>) {
         self.start(Place::Item(id.into()), at, cx);
         self.aim = Some((id.into(), at));
+    }
+
+    pub fn change_src(&mut self, src: &str, cx: &mut Context<Self>, change: impl FnOnce(&mut vibenote_core::text::Buffer) -> bool) {
+        let id = self.page.layout.items.iter().find(|item| item.src == src && item.kind == Kind::Text).map(|item| item.id.clone());
+        if let Some(id) = id {
+            self.change_at(&id, cx, change);
+        }
+    }
+
+    pub fn append(&mut self, row: &str, cx: &mut Context<Self>) {
+        self.finish(cx);
+        self.keep_past(false);
+        self.page.append(row);
+        self.touch(cx);
+        self.save(cx);
+    }
+
+    pub(super) fn ask_when(&mut self, id: &str, at: usize, cx: &mut Context<Self>) {
+        let Some(item) = self.page.item(id) else { return };
+        let buffer = vibenote_core::text::Buffer::new(self.page.text(item).map(|text| text.to_string()).unwrap_or_default());
+        if let Some(plan) = buffer.plan_at(at) {
+            cx.emit(Said::When(item.src.clone(), at, plan));
+        }
+    }
+
+    pub(super) fn when_here(&mut self, cx: &mut Context<Self>) {
+        self.alter_or_start(cx, |_| {});
+        let Some(edit) = &self.edit else { return };
+        let (place, at) = (edit.place.clone(), edit.buffer.head);
+        match place {
+            Place::Item(id) => self.ask_when(&id, at, cx),
+            Place::Fresh(_) => {
+                self.alter(false, cx, |buffer| buffer.set_look(vibenote_core::text::Look::Task));
+                if let Some((Place::Item(id), at)) = self.edit.as_ref().map(|edit| (edit.place.clone(), edit.buffer.head)) {
+                    self.ask_when(&id, at, cx);
+                }
+            }
+            Place::Title => {}
+        }
     }
 
     fn change_at(&mut self, id: &str, cx: &mut Context<Self>, change: impl FnOnce(&mut vibenote_core::text::Buffer) -> bool) {

@@ -228,6 +228,25 @@ $2x$
 
 What you know is not in your pages but in `.vibenote/cards.json`: for each card the next date and the values of [FSRS](https://github.com/open-spaced-repetition). The key of a card comes from its text. If you change only the question or only the answer, the card keeps its history.
 
+### Dates and reminders of tasks
+
+```markdown
+- [ ] Hand in the essay ⏫ 📅 2027-01-08 ⏰ 2027-01-07 18:00
+- [ ] Take out the bins 🔁 every week 📅 2027-01-05
+```
+
+The signs are those of the Tasks plugin for Obsidian and stand at the end of the line:
+
+| Sign | Meaning |
+| --- | --- |
+| `📅 2027-01-08` | due on this day |
+| `⏰ 2027-01-07 18:00` | reminder at this time. `⏰ 18:00` alone counts for the due day. This sign is only known to VibeNote |
+| `🔁 every week` | `every day`, `every 2 weeks`, `every month`, `every year`, `every weekday` |
+| `🔺 ⏫ 🔼 🔽 ⏬` | priority, from highest to lowest |
+| `✅ 2027-01-08` | done on this day. VibeNote reads it but does not write it |
+
+If you tick a task that repeats, the next one appears above it. Signs VibeNote does not know, and dates it cannot read, stay as they are.
+
 ### Results in the text
 
 `1+2=` and a space writes the answer into the text. The file then holds `1+2= 3`, nothing is hidden.

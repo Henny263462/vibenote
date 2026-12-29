@@ -92,6 +92,15 @@ impl Page {
         self.texts.get(&item.src)
     }
 
+    pub fn append(&mut self, row: &str) {
+        let main = self.layout.items.iter().find(|item| item.kind == Kind::Text).map(|item| item.id.clone());
+        let id = main.unwrap_or_else(|| self.begin([0., 0.]));
+        let Some(src) = self.item(&id).map(|item| item.src.clone()) else { return };
+        let old = self.texts.get(&src).map_or("", |text| text.trim_end());
+        let new = if old.is_empty() { row.to_string() } else { format!("{old}\n{row}") };
+        self.texts.insert(src, new.into());
+    }
+
     pub fn item(&self, id: &str) -> Option<&Item> {
         self.layout.items.iter().find(|item| item.id == id)
     }

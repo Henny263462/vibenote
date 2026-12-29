@@ -91,7 +91,7 @@ impl Main {
             .id("menu")
             .occlude()
             .p(px(5.))
-            .w(px(296.))
+            .w(px(316.))
             .max_h(px(620.))
             .overflow_y_scroll()
             .text_size(px(13.))

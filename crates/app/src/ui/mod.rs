@@ -1,5 +1,6 @@
 mod acts;
 mod cells;
+mod chores;
 mod context;
 mod fixes;
 mod found;
@@ -11,6 +12,7 @@ mod life;
 mod looks;
 mod make;
 mod menu;
+mod month;
 mod over;
 mod pair;
 mod palette;
@@ -18,6 +20,7 @@ mod passage;
 mod picks;
 pub mod press;
 mod prints;
+mod reminders;
 mod settings;
 mod shortcuts;
 mod side;
@@ -25,18 +28,35 @@ mod spelling;
 mod stage;
 mod study;
 mod tabs;
+mod taskrows;
+mod tasks;
 mod trash;
 mod tree;
 mod updates;
 mod welcome;
+mod when;
 pub mod widgets;
 pub mod window;
 
+use vibenote_core::tasks::Plan;
+
 const SPELLING: usize = 3;
-const UPDATES: usize = 4;
+const UPDATES: usize = 5;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Chore {
+    pub path: String,
+    pub src: String,
+    pub at: usize,
+    pub text: Option<String>,
+}
 
 #[derive(Clone, Debug)]
 pub enum Ask {
+    Tick(Chore),
+    When(Chore, Plan),
+    Plan(Chore, Plan),
+    Task(String),
     Open(String, bool),
     Spot(String, String, usize, bool),
     File(String),

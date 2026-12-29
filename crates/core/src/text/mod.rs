@@ -4,6 +4,7 @@ mod dress;
 mod find;
 mod keys;
 mod marks;
+mod plans;
 mod spots;
 mod tags;
 mod wraps;

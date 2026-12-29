@@ -142,6 +142,7 @@ impl Lay<'_, '_> {
             Block::Task { depth, state } => {
                 let (x, y, side) = (step(*depth, self.desk), self.y, self.desk.px(16.));
                 let done = matches!(state, 'x' | 'X' | '-');
+                let free = Cast { joint: false, signs: true, ..free };
                 let cast = if done { Cast { color: c.low.into(), struck: true, ..free } } else { free };
                 let high = self.row(line, line.content, cast, x + self.desk.px(3.));
                 let area = Bounds::new(point(x - self.desk.px(21.), y + (high - side) / 2.), size(side, side));

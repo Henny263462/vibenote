@@ -117,7 +117,17 @@ impl Main {
             entries.extend(self.tints(entity, cx));
             return Menu::new(at, entries);
         } else {
-            ids.extend(["edit.paste.plain", "|", "insert.file", "insert.table", "insert.math", "insert.code", "insert.callout", "page.template"]);
+            ids.extend([
+                "edit.paste.plain",
+                "|",
+                "task.date",
+                "insert.file",
+                "insert.table",
+                "insert.math",
+                "insert.code",
+                "insert.callout",
+                "page.template",
+            ]);
             if board.page.layout.items.iter().any(|item| item.locked) {
                 ids.extend(["|", "pick.unlock"]);
             }

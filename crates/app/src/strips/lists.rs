@@ -8,6 +8,7 @@ pub const RIGHT: &[Item] = &[
     ("app.search", false),
     ("app.open", true),
     ("app.graph", true),
+    ("app.tasks", true),
     ("cards.learn", true),
     ("app.look", false),
     ("view.present", false),
@@ -81,6 +82,7 @@ pub const INSERT: &[Item] = &[
     ("insert.callout", true),
     ("insert.fold", true),
     ("insert.card", true),
+    ("task.date", true),
     (SPREAD, true),
     ("insert.contents", true),
     ("insert.line", true),
@@ -125,6 +127,7 @@ pub const REVIEW: &[Item] = &[
     (SPLIT, true),
     ("page.history", true),
     (SPLIT, true),
+    ("app.tasks", true),
     ("cards.learn", true),
     ("cards.page", false),
 ];

@@ -13,6 +13,7 @@ impl Tab {
         match self {
             Self::Page(board, _) => board.entity_id(),
             Self::Net(net, _) => net.entity_id(),
+            Self::Tasks(tasks, _) => tasks.entity_id(),
         }
     }
 
@@ -20,6 +21,7 @@ impl Tab {
         match self {
             Self::Page(board, _) => board.clone().into_any_element(),
             Self::Net(net, _) => net.clone().into_any_element(),
+            Self::Tasks(tasks, _) => tasks.clone().into_any_element(),
         }
     }
 }
@@ -56,7 +58,7 @@ impl Main {
             .enumerate()
             .filter_map(|(index, tab)| match tab {
                 Tab::Page(board, _) => Some((index, board.read(cx).page.path.clone())),
-                Tab::Net(..) => None,
+                _ => None,
             })
             .collect();
         let place = |wanted: usize| pages.iter().position(|(index, _)| *index == wanted);
@@ -72,7 +74,7 @@ impl Main {
     }
 
     pub(super) fn aim_page(&mut self) {
-        let net = matches!(self.active.map(|index| &self.tabs[index]), Some(Tab::Net(..)));
+        let net = !matches!(self.active.map(|index| &self.tabs[index]), Some(Tab::Page(..)));
         if let Some(other) = self.other().filter(|other| net && matches!(self.tabs[*other], Tab::Page(..))) {
             (self.active, self.now) = (Some(other), Some(self.tabs[other].id()));
         }
@@ -110,7 +112,7 @@ impl Main {
         let Some(now) = self.now else { return };
         let path_of = |tab: &Tab| match tab {
             Tab::Page(board, _) => Some(board.read(cx).page.path.clone()),
-            Tab::Net(..) => None,
+            _ => None,
         };
         let others: Vec<_> = self.tabs.iter().filter(|tab| tab.id() != now).map(|tab| (tab.id(), path_of(tab))).collect();
         let last = self.trail.iter().rev().find_map(|path| others.iter().find(|(_, other)| other.as_ref() == Some(path)));

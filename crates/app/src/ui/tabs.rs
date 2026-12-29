@@ -77,7 +77,11 @@ impl Main {
             .map(|command| {
                 let (id, icon) = (command.id, if command.id == "app.look" && !c.dark { "sun" } else { command.icon });
                 let dead = id == "go.back" && self.step == 0 || id == "go.on" && self.step + 1 >= self.trail.len();
+                let due = id == "app.tasks" && super::tasks::waiting(&book(cx).read(cx).index, vibenote_core::now().date()) > 0;
+                let dot = due.then(|| div().absolute().top(px(5.)).right(px(5.)).size(px(6.)).rounded_full().bg(c.main));
                 small_icon(id, icon, c)
+                    .relative()
+                    .children(dot)
                     .when(dead, |button| button.opacity(0.4))
                     .tooltip(tip(command.name(), spell(&keys_of(command, &saved.keys))))
                     .on_mouse_down(
@@ -96,6 +100,7 @@ impl Main {
         let (label, symbol): (SharedString, &str) = match &self.tabs[index] {
             Tab::Page(board, _) => (board.read(cx).title(), "page"),
             Tab::Net(..) => (t("Graph").into(), "graph"),
+            Tab::Tasks(..) => (t("Tasks").into(), "checks"),
         };
         let (on, id) = (self.active == Some(index), self.tabs[index].id());
         let mate = self.pair.is_some_and(|pair| pair.contains(&id));

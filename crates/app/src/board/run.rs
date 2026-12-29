@@ -138,6 +138,7 @@ impl Board {
             }),
             "insert.card" => block(self, " :: ", 0, cx),
             "insert.callout" => block(self, "> [!info] ", 10, cx),
+            "task.date" => self.when_here(cx),
             "text.up" => self.alter(false, cx, |buffer| buffer.move_lines(false)),
             "text.down" => self.alter(false, cx, |buffer| buffer.move_lines(true)),
             _ => match vibenote_core::diagram::sample(id) {

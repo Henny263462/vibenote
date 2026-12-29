@@ -72,6 +72,9 @@ impl Buffer {
                 *cursor -= shrunk;
             }
         }
+        if state == ' ' {
+            self.repeat(place);
+        }
         true
     }
 

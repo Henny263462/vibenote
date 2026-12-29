@@ -49,6 +49,10 @@ Name: "{autodesktop}\{#Name}"; Filename: "{app}\VibeNote.exe"; Tasks: desk
 [Run]
 Filename: "{app}\VibeNote.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\VibeNote"; Flags: dontcreatekey uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\vibenote"; Flags: dontcreatekey uninsdeletekey
+
 [UninstallDelete]
 Type: files; Name: "{app}\VibeNote.exe.old-*"
 Type: files; Name: "{app}\VibeNote.exe.new-*"

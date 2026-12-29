@@ -61,6 +61,10 @@ impl Shaped {
                 to.fill(thin(at + area.origin + point(px(0.), down), area.size.width), rule.color, Corners::default());
             }
         }
+        for badge in &self.badges {
+            let area = self.badge(badge);
+            to.icon(badge.icon, Bounds::new(at + area.origin, area.size), badge.color);
+        }
         for (shown, image, area, drop) in &self.formulas {
             let spot = self.spot(*shown) + point(px(0.), self.base() - area.height + *drop);
             to.image(Bounds::new(at + spot, *area), image, px(0.));

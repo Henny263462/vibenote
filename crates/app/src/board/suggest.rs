@@ -49,6 +49,7 @@ const SLASH: &[(&str, &str, &str, Act)] = &[
     ("line", "Divider", "rule line linie strich", Act::Block("---\n", 4)),
     ("info", "Note box", "callout note info notiz", Act::Block("> [!info] ", 10)),
     ("fold", "Foldable section", "toggle fold collapse aufklappen einklappen klappbar abschnitt", Act::Run("insert.fold")),
+    ("bell", "Due date and reminder", "termin fällig datum erinnerung wecker aufgabe due date reminder deadline task", Act::Run("task.date")),
     ("cards", "Flashcard", "karteikarte lernen quiz question frage anki vokabel", Act::Run("insert.card")),
     ("split", "Two columns", "columns spalten nebeneinander", Act::Run("columns.two")),
     ("split", "Three columns", "columns spalten nebeneinander", Act::Run("columns.three")),

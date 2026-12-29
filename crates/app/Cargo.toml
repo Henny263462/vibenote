@@ -29,6 +29,7 @@ resvg = { version = "0.47", default-features = false, features = ["text", "syste
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 smallvec = "1"
+vibenote-bell = { path = "../bell" }
 vibenote-dig = { path = "../dig" }
 vibenote-core = { path = "../core" }
 vibenote-import = { path = "../import" }
@@ -41,6 +42,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_Storage_Xps",
+    "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_UI_Controls",

@@ -28,6 +28,10 @@ impl Main {
                     crate::board::launch(&vault.at(&path), cx);
                 }
             }
+            Ask::Tick(chore) => self.amend(&chore, cx, |buffer, at| buffer.tick(at)),
+            Ask::When(chore, plan) => self.when(chore, plan, window, cx),
+            Ask::Plan(chore, plan) => self.amend(&chore, cx, |buffer, at| buffer.plan(at, &plan)),
+            Ask::Task(text) => self.note_task(&text, cx),
             Ask::Filters(at) => self.menu = Some(self.filter_menu(at)),
             Ask::Run(id) => self.run(id, window, cx),
             Ask::Menu(at, path) => self.menu = Some(self.page_menu(at, &path, cx)),
@@ -78,6 +82,7 @@ impl Main {
             "cards.learn" => self.learn(None, window, cx),
             "cards.page" => self.learn(self.here(cx), window, cx),
             "app.graph" => self.net(window, cx),
+            "app.tasks" => self.tasks(window, cx),
             "spell.language" => self.menu = self.language_menu(window.mouse_position(), cx),
             "view.twin" => self.flip_pair(window, cx),
             "view.other" => self.hop(window, cx),

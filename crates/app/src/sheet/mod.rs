@@ -8,6 +8,7 @@ mod lay;
 mod paint;
 mod place;
 mod shape;
+mod stand;
 mod table;
 
 use crate::canvas::Words;
@@ -42,6 +43,7 @@ pub struct Shaped {
     pub chips: Vec<(Range<usize>, Hsla)>,
     pub formulas: Vec<(usize, Arc<RenderImage>, Size<Pixels>, Pixels)>,
     pub rules: Vec<Rule>,
+    pub badges: Vec<stand::Badge>,
     pub align: Align,
     pub rows: Vec<(Pixels, Pixels)>,
     pub high: Pixels,
@@ -85,6 +87,7 @@ pub enum Act {
     Chart(usize, usize),
     Fold(usize),
     Jump(usize),
+    When(usize),
 }
 
 impl Deco {
@@ -147,3 +150,4 @@ pub use files::{badge, is_shown, size_of, vibenote_picture};
 pub use grid::FILLS;
 pub use lay::{lay, lay_plain};
 pub use shape::{Cast, Mode, face};
+pub use stand::{HIGHS, high_color, stamp_of};

@@ -1,9 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod assets;
+mod bells;
 mod board;
 mod book;
 mod bring;
+mod calls;
 mod canvas;
 mod chart;
 mod commands;
@@ -35,6 +37,10 @@ use ui::window::Main;
 
 fn main() {
     let folder = std::env::args_os().nth(1).map(std::path::PathBuf::from).filter(|path| path.is_dir());
+    let link = std::env::args().nth(1).and_then(|text| vibenote_bell::Link::read(&text));
+    if link.as_ref().is_some_and(calls::forward) {
+        return;
+    }
     gpui_platform::application().with_assets(assets::Assets).run(move |cx: &mut App| {
         gpui_component::init(cx);
         cx.bind_keys(["tab", "shift-tab"].map(|key| KeyBinding::new(key, NoAction {}, Some("Board"))));
@@ -42,8 +48,12 @@ fn main() {
         Book::install(cx);
         renew::Renew::install(cx);
         speller::Speller::install(cx);
+        bells::Bells::install(cx);
         if let Some(folder) = folder {
             book(cx).update(cx, |book, cx| book.open(&folder, cx));
+        }
+        if let Some(link) = link {
+            book(cx).update(cx, |book, cx| book.call(link, cx));
         }
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
@@ -73,6 +83,7 @@ fn open(cx: &mut App) {
     let opened = cx.open_window(options, move |window, cx| {
         theme::apply(window, cx);
         pointer::install(window, cx);
+        calls::install(window, cx);
         let main = cx.new(|cx| Main::new(window, cx));
         let closing = main.clone();
         window.on_window_should_close(cx, move |window, cx| {

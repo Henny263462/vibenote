@@ -4,6 +4,7 @@ use crate::markdown::{Block, Target, lines, pieces};
 use crate::model::{Kind, LAYOUT, Layout};
 use crate::page::{doc::read, moment, take, thing};
 use crate::search::{Body, Has, Look, Row};
+use crate::tasks::{self, Plan};
 use crate::vault::{Form, Node, Vault};
 use std::path::Path;
 use std::time::SystemTime;
@@ -20,6 +21,8 @@ pub struct Todo {
     pub offset: usize,
     pub done: bool,
     pub text: String,
+    pub plan: Plan,
+    pub level: u8,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -147,8 +150,15 @@ impl Note {
                         continue;
                     }
                     Block::Heading(level) => self.titles.push(Title { src: part.src.clone(), offset: line.content, level, text: shown() }),
-                    Block::Task { state, .. } => {
-                        self.todos.push(Todo { src: part.src.clone(), offset: line.content, done: state != ' ', text: shown() });
+                    Block::Task { state, depth } => {
+                        self.todos.push(Todo {
+                            src: part.src.clone(),
+                            offset: line.content,
+                            done: state != ' ',
+                            text: tasks::clean(&shown()),
+                            plan: tasks::plan_of(content),
+                            level: depth,
+                        });
                     }
                     _ => {}
                 }

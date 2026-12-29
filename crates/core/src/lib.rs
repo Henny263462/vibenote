@@ -16,6 +16,7 @@ pub mod refs;
 pub mod search;
 pub mod sheet;
 pub mod slides;
+pub mod tasks;
 pub mod templates;
 pub mod text;
 pub mod vault;

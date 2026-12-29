@@ -79,6 +79,7 @@ pub enum Tool {
 pub enum Said {
     Here,
     Follow(Target, bool),
+    When(String, usize, vibenote_core::tasks::Plan),
     Run(&'static str),
     Rename(String),
     Menu(Point<Pixels>),

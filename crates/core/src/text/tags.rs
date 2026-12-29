@@ -39,7 +39,7 @@ impl Buffer {
     }
 
     pub(super) fn outside(&self, at: usize, forward: bool) -> usize {
-        let tag = self.tags(at).into_iter().find(|tag| tag.start < at && at < tag.end);
+        let tag = self.tags(at).into_iter().chain(self.signs(at)).find(|tag| tag.start < at && at < tag.end);
         tag.map_or(at, |tag| if forward { tag.end } else { tag.start })
     }
 

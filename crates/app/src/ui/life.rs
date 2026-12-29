@@ -8,7 +8,11 @@ use vibenote_lang::t;
 impl Main {
     pub(super) fn hear(&mut self, _: &Entity<Book>, told: &Told, window: &mut Window, cx: &mut Context<Self>) {
         match told {
-            Told::Opened => self.restore(window, cx),
+            Told::Opened => {
+                self.restore(window, cx);
+                self.answer(window, cx);
+            }
+            Told::Called => self.answer(window, cx),
             Told::Moved(moved) => {
                 self.trail.iter_mut().chain(&mut self.shut).for_each(|path| *path = vibenote_core::index::follow(path, moved));
                 let board = self.board();

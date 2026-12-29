@@ -52,7 +52,7 @@ impl Shaped {
         point(spot.x + self.row(spot.y + self.high / 2.).0, spot.y)
     }
 
-    fn index(&self, at: Point<Pixels>) -> Option<usize> {
+    pub(super) fn index(&self, at: Point<Pixels>) -> Option<usize> {
         self.line.index_for_position(point(at.x - self.row(at.y).0, at.y), self.high).ok()
     }
 

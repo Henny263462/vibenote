@@ -1,3 +1,4 @@
+use super::stand::{Badge, Stand, stands};
 use super::{Desk, Part, Rule, Shaped};
 use crate::canvas::Words;
 use crate::theme::{FONT, LOWERED, MONO, RAISED};
@@ -17,11 +18,12 @@ pub struct Cast {
     pub struck: bool,
     pub align: Align,
     pub joint: bool,
+    pub signs: bool,
 }
 
 impl Cast {
     pub fn plain(color: Hsla) -> Self {
-        Self { mono: false, weight: 400., size: 15., high: 24., color, struck: false, align: Align::Left, joint: false }
+        Self { mono: false, weight: 400., size: 15., high: 24., color, struck: false, align: Align::Left, joint: false, signs: false }
     }
 
     pub fn heading(level: u8, color: Hsla) -> Self {
@@ -50,13 +52,15 @@ pub fn face(mono: bool) -> Font {
     if mono { Font { features: gpui::FontFeatures::disable_ligatures(), ..font(MONO) } } else { font(FONT) }
 }
 
-struct Press {
-    text: String,
+#[derive(Default)]
+pub(super) struct Press {
+    pub(super) text: String,
     runs: Vec<TextRun>,
     parts: Vec<Part>,
     targets: Vec<(std::ops::Range<usize>, Target)>,
     chips: Vec<(std::ops::Range<usize>, Hsla)>,
     rules: Vec<Rule>,
+    pub(super) badges: Vec<Badge>,
 }
 
 impl Press {
@@ -71,7 +75,7 @@ impl Press {
         }
     }
 
-    fn add(&mut self, src: std::ops::Range<usize>, shown: &str, whole: bool, mut run: TextRun) {
+    pub(super) fn add(&mut self, src: std::ops::Range<usize>, shown: &str, whole: bool, mut run: TextRun) {
         let start = self.text.len();
         let chip = run.background_color.take();
         self.text.push_str(shown);
@@ -98,6 +102,7 @@ impl Desk<'_> {
             .hash(&mut hasher);
         (width.map(|width| width.as_f32().to_bits()), self.zoom.to_bits(), self.letters.to_bits(), self.colors.dark, self.names, self.font)
             .hash(&mut hasher);
+        cast.signs.then(|| vibenote_core::now().date()).hash(&mut hasher);
         [cast.color.h, cast.color.s, cast.color.l, cast.color.a].map(f32::to_bits).hash(&mut hasher);
         let key = hasher.finish();
         if let Some(found) = self.shapes.now.get(&key).or_else(|| self.shapes.before.get(&key)).cloned() {
@@ -114,7 +119,7 @@ impl Desk<'_> {
     }
 
     fn press(&mut self, text: &str, cast: Cast, width: Option<Pixels>, mode: Mode) -> Shaped {
-        let mut press = Press { text: String::new(), runs: Vec::new(), parts: Vec::new(), targets: Vec::new(), chips: Vec::new(), rules: Vec::new() };
+        let mut press = Press::default();
         let mut formulas = Vec::new();
         let letters = self.px(cast.size);
         let mut high = self.px(cast.high);
@@ -123,7 +128,9 @@ impl Desk<'_> {
         } else {
             pieces(text)
         };
-        let joint = if cast.joint && mode == Mode::Hide { vibenote_core::cards::joint(text) } else { None };
+        let stands = stands(text, cast, mode);
+        let due =
+            stands.iter().find_map(|(_, stand)| if let Stand::Sign(vibenote_core::tasks::Sign::Due(day), _) = stand { Some(*day) } else { None });
         for piece in list {
             let run = self.run(&piece, cast);
             if piece.tag || piece.mark && mode == Mode::Hide || piece.style.note && self.stage {
@@ -140,13 +147,15 @@ impl Desk<'_> {
                 press.add(piece.range, &"\u{a0}".repeat(count), true, run);
                 continue;
             }
-            if let Some((range, both)) = joint.clone().filter(|(range, _)| piece.range.start <= range.start && range.end <= piece.range.end) {
-                press.add(piece.range.start..range.start, &text[piece.range.start..range.start], false, run.clone());
-                let sign = if both { "↔" } else { "→" };
-                let pad = |on: bool| if on { "" } else { " " };
-                let sign = format!("{}{sign}{}", pad(text[..range.start].ends_with(' ')), pad(text[range.end..].starts_with(' ')));
-                press.add(range.clone(), &sign, true, TextRun { color: self.colors.accent.into(), ..run.clone() });
-                press.add(range.end..piece.range.end, &text[range.end..piece.range.end], false, run);
+            let inside = |range: &std::ops::Range<usize>| piece.range.start <= range.start && range.end <= piece.range.end;
+            let mut from = piece.range.start;
+            for (range, stand) in stands.iter().filter(|(range, _)| inside(range)) {
+                press.add(from..range.start, &text[from..range.start], false, run.clone());
+                self.stand(&mut press, text, (range.clone(), stand), due, cast, run.clone());
+                from = range.end;
+            }
+            if from > piece.range.start {
+                press.add(from..piece.range.end, &text[from..piece.range.end], false, run);
                 continue;
             }
             let start = press.text.len();
@@ -183,7 +192,7 @@ impl Desk<'_> {
         let rows = line.wrap_boundaries().len() + 1;
         let spread = rows > 1 || cast.align != Align::Left;
         let wide = if spread { width.unwrap_or(line.width()) } else { line.width() };
-        let Press { parts, targets, chips, rules, .. } = press;
+        let Press { parts, targets, chips, rules, badges, .. } = press;
         let mut shaped = Shaped {
             size: size(wide, high * rows as f32),
             high,
@@ -194,6 +203,7 @@ impl Desk<'_> {
             chips,
             formulas,
             rules,
+            badges,
             align: cast.align,
             rows: Vec::new(),
         };

@@ -60,6 +60,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Leaves code, formulas and links alone. It does not check grammar
 
 **Learning**
+- Tasks can have a due date, a reminder, a priority and can repeat. All tasks of the notebook are in one list, sorted by date or by page. Windows shows the reminders, even if VibeNote is closed
 - Write `question :: answer` anywhere and you have a flashcard. `:::` asks in both directions, a line with only `?` splits longer cards, and on pages tagged `#cards` highlighted words become gaps. It is the format of the Spaced Repetition plugin for Obsidian
 - `F4` asks what is due, for the notebook, a section or a page. VibeNote plans the next time for each card with FSRS, the method newer versions of Anki use. Cards show formulas, pictures, tables and code
 
@@ -165,6 +166,7 @@ Neither exists yet. The documents describe the plan.
 | `crates/lang` | The languages of the interface. One JSON file for each |
 | `crates/spell` | Spelling: finds words and languages, asks Windows or a dictionary, own rules |
 | `crates/import` | Import from Obsidian and OneNote. Reads OneNote files with [onenote_parser](https://github.com/msiemens/onenote.rs) |
+| `crates/bell` | Reminders through the notifications of Windows |
 | `crates/update` | Finds, loads and installs new versions |
 | `crates/app` | The program |
 | `tools` | Scripts for the logo, the symbols and the version number |

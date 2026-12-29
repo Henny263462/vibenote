@@ -2,6 +2,7 @@ use super::Ask;
 use super::graph::Net;
 use super::menu::Menu;
 use super::side::Side;
+use super::tasks::Tasks;
 use super::welcome::Welcome;
 use crate::board::{Board, Said, View};
 use crate::book::book;
@@ -14,6 +15,7 @@ use vibenote_lang::tf;
 pub enum Tab {
     Page(Entity<Board>, #[allow(dead_code)] Subscription),
     Net(Entity<Net>, #[allow(dead_code)] Subscription),
+    Tasks(Entity<Tasks>, #[allow(dead_code)] Subscription),
 }
 
 pub struct Main {
@@ -81,10 +83,12 @@ impl Main {
             _watch: watch,
         };
         main.restore(window, cx);
+        main.answer(window, cx);
         main
     }
 
     pub(super) fn restore(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        (0..self.tabs.len()).for_each(|index| self.leave(index, cx));
         (self.tabs, self.active, self.trail, self.step) = (Vec::new(), None, Vec::new(), 0);
         self.shut.clear();
         self.views.clear();
@@ -112,7 +116,7 @@ impl Main {
     pub fn board(&self) -> Option<Entity<Board>> {
         match self.tabs.get(self.active?)? {
             Tab::Page(board, _) => Some(board.clone()),
-            Tab::Net(..) => None,
+            _ => None,
         }
     }
 
@@ -231,6 +235,10 @@ impl Main {
                 }
             }
             Said::Follow(target, fresh) => self.follow(target.clone(), *fresh, window, cx),
+            Said::When(src, at, plan) => {
+                let path = board.read(cx).page.path.clone();
+                self.when(super::Chore { path, src: src.clone(), at: *at, text: None }, *plan, window, cx);
+            }
             Said::Run(id) => self.run(id, window, cx),
             Said::Rename(name) => {
                 let path = board.read(cx).page.path.clone();

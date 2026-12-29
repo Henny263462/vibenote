@@ -23,6 +23,7 @@ pub enum Told {
     Problem(String),
     Note(String),
     Brought,
+    Called,
 }
 
 pub struct Book {
@@ -44,6 +45,7 @@ pub struct Book {
     pub job: Option<Job>,
     pub opening: Option<PathBuf>,
     pub renewing: Vec<PathBuf>,
+    pub call: Option<vibenote_bell::Link>,
     pub progress: Option<(Arc<AtomicUsize>, usize)>,
 }
 
@@ -81,6 +83,7 @@ impl Book {
             job: None,
             opening: None,
             renewing: Vec::new(),
+            call: None,
             progress: None,
         });
         cx.set_global(Shelf(entity.clone()));
