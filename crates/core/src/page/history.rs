@@ -1,7 +1,7 @@
-use super::Page;
+use super::{Disk, Done, Page};
 use crate::files;
-use crate::model::{Layout, Stroke, now};
-use crate::vault::Vault;
+use crate::model::{Kind, Layout, Stroke, now};
+use crate::vault::{Form, Vault};
 use anyhow::Result;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
@@ -52,6 +52,24 @@ pub fn rename(vault: &Vault, old: &str, new: &str) {
             let _ = crate::files::rename(&entry.path(), &home.join(format!("{new}{}", &name[old.len()..])));
         }
     }
+}
+
+pub fn carry(vault: &Vault, source: &Page, new: &Page, done: &mut Done) -> Result<()> {
+    let ink = new.layout.items.iter().find(|item| item.kind == Kind::Ink);
+    for version in source.versions(vault) {
+        let Ok(Stored { when, layout, texts, strokes }) = files::read_json(&version.file) else { continue };
+        let texts = texts.into_iter().map(|(src, text)| (src, text.into())).collect();
+        let strokes = Arc::new(strokes.into_iter().map(Arc::new).collect());
+        let old = Page { path: source.path.clone(), form: Form::Board, layout, texts, strokes, disk: Disk::default() };
+        let mut page = Page::blank(vault, &new.path);
+        page.take_with(vault, &old, |text| text.into(), done)?;
+        page.layout.items.extend(ink.filter(|_| !page.strokes.is_empty()).cloned());
+        let texts = page.texts.iter().map(|(src, text)| (src.clone(), text.to_string())).collect();
+        let strokes = page.strokes.iter().map(|stroke| (**stroke).clone()).collect();
+        let file = folder(vault, new).join(format!("{}.json", version.when.as_second()));
+        files::write(&file, &serde_json::to_vec(&Stored { when, layout: page.layout, texts, strokes })?)?;
+    }
+    Ok(())
 }
 
 fn folder(vault: &Vault, page: &Page) -> PathBuf {

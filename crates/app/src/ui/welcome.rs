@@ -4,7 +4,8 @@ use crate::book::book;
 use crate::theme::colors;
 use gpui::{Context, EventEmitter, FontWeight, PathPromptOptions, SharedString, Subscription, Window, div, prelude::*, px};
 use std::path::PathBuf;
-use vibenote_lang::t;
+use std::sync::atomic::Ordering;
+use vibenote_lang::{t, tf};
 
 pub struct Welcome {
     _shelf: Subscription,
@@ -45,7 +46,7 @@ impl Welcome {
 }
 
 impl Render for Welcome {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
         let hover = c.hover;
         let books: Vec<_> = book(cx)
@@ -77,6 +78,12 @@ impl Render for Welcome {
             })
             .collect();
         let exists = home().is_dir();
+        if let Some((count, all)) = book(cx).read(cx).progress.as_ref().filter(|_| book(cx).read(cx).opening.is_some()) {
+            window.request_animation_frame();
+            let count = count.load(Ordering::Relaxed);
+            let text = div().pt(px(20.)).text_color(c.mid).child(tf("Turning old pages into Markdown files: {} of {}", &[&count, all]));
+            return div().flex_1().flex().flex_col().items_center().justify_center().child(logo(62., cx)).child(text);
+        }
         div().flex_1().flex().items_center().justify_center().child(
             div()
                 .w(px(440.))

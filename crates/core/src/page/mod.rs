@@ -10,7 +10,7 @@ mod take;
 pub use front::{moment, take};
 pub use history::Version;
 pub use leaf::thing;
-pub use take::{LOOSE, rehome};
+pub use take::{Done, LOOSE, rehome};
 
 use crate::files;
 use crate::model::{INK, Ink, Item, Kind, LAYOUT, Layout, Stroke};
@@ -82,6 +82,10 @@ impl Page {
         let strokes = Arc::new(strokes);
         let disk = Disk { texts: texts.clone(), strokes: strokes.clone(), inks, ink, layout: Some(saved), assets, ..Disk::default() };
         Ok(Self { path: path.into(), form: Form::Board, layout, texts, strokes, disk })
+    }
+
+    pub fn blank(vault: &Vault, path: &str) -> Self {
+        leaf::parse(vault, path, String::new())
     }
 
     pub fn text(&self, item: &Item) -> Option<&Arc<str>> {

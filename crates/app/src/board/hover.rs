@@ -7,7 +7,8 @@ use vibenote_core::markdown::Target;
 use vibenote_core::model::Kind;
 use vibenote_core::page::MAIN;
 
-const UNDER: f32 = 240.;
+const UNDER: f32 = 16.;
+const BESIDE: f32 = 120.;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Over {
@@ -72,6 +73,9 @@ impl Board {
                     return Over::Edge(item.id.clone());
                 }
             }
+            if self.page.is_main(&item.id) && !self.near_main(spot) {
+                continue;
+            }
             if frame.grow(4.).holds(spot) {
                 return self.over_text(&item.id, [item.x, item.y], at, control);
             }
@@ -86,7 +90,11 @@ impl Board {
     pub(super) fn near_main(&self, spot: Spot) -> bool {
         let Some(item) = self.page.item(MAIN).filter(|_| self.is_doc()) else { return false };
         let frame = self.frame_of(item);
-        spot[0] > frame.left - 24. && spot[0] < frame.right + 8. && spot[1] > frame.top - 24. && spot[1] < frame.bottom + UNDER
+        let reach = self.sheets.get(MAIN).map_or(0., |laid| laid.sheet.reach().as_f32() / self.view.zoom);
+        spot[0] > frame.left - 24.
+            && spot[0] < (frame.left + reach + BESIDE).min(frame.right + 8.)
+            && spot[1] > frame.top - 24.
+            && spot[1] < frame.bottom + UNDER
     }
 
     pub(super) fn is_title(&self, spot: Spot) -> bool {

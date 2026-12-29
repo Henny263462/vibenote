@@ -24,6 +24,7 @@ impl Main {
                 self.step = self.step.min(self.trail.len().saturating_sub(1));
             }
             Told::Problem(text) => self.say(text.clone(), true, cx),
+            Told::Note(text) => self.say(text.clone(), false, cx),
             Told::Brought if self.over.is_none() => self.say(crate::bring::summary(book(cx).read(cx)), false, cx),
             Told::Brought | Told::Touched(_) => {}
         }

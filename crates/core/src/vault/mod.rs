@@ -1,8 +1,10 @@
 mod edit;
+mod older;
 mod order;
 mod trash;
 mod tree;
 
+pub use older::Renewed;
 pub use trash::Gone;
 pub use tree::{Form, Node, blank};
 
@@ -13,7 +15,12 @@ use std::path::{Path, PathBuf};
 use vibenote_lang::tf;
 
 const GUIDE: &str = include_str!("../../assets/AGENTS.md");
-const OLD: [&str; 3] = [include_str!("../../assets/agents-1.md"), include_str!("../../assets/agents-2.md"), include_str!("../../assets/agents-3.md")];
+const OLD: [&str; 4] = [
+    include_str!("../../assets/agents-1.md"),
+    include_str!("../../assets/agents-2.md"),
+    include_str!("../../assets/agents-3.md"),
+    include_str!("../../assets/agents-4.md"),
+];
 
 #[derive(Clone, Debug)]
 pub struct Vault {
@@ -102,3 +109,6 @@ pub fn title(path: &str) -> &str {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod renewal;

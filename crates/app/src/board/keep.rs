@@ -25,7 +25,7 @@ impl Board {
                 self.pictures.renew(&files);
                 cx.notify();
             }
-            Told::Opened | Told::Gone(_) | Told::Problem(_) | Told::Brought => {}
+            Told::Opened | Told::Gone(_) | Told::Problem(_) | Told::Note(_) | Told::Brought => {}
         }
     }
 

@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
 use vibenote_core::index::{Index, relink};
 use vibenote_core::search::Papers;
@@ -20,6 +21,7 @@ pub enum Told {
     Gone(String),
     Touched(Vec<String>),
     Problem(String),
+    Note(String),
     Brought,
 }
 
@@ -39,6 +41,9 @@ pub struct Book {
     ear: Option<(notify::RecommendedWatcher, Task<()>)>,
     storing: Option<Task<()>>,
     pub job: Option<Job>,
+    pub opening: Option<PathBuf>,
+    pub renewing: Vec<PathBuf>,
+    pub progress: Option<(Arc<AtomicUsize>, usize)>,
 }
 
 struct Shelf(Entity<Book>);
@@ -72,6 +77,9 @@ impl Book {
             ear: None,
             storing: None,
             job: None,
+            opening: None,
+            renewing: Vec::new(),
+            progress: None,
         });
         cx.set_global(Shelf(entity.clone()));
         if let Some(last) = last.filter(|last| last.is_dir()) {
@@ -94,7 +102,7 @@ impl Book {
     }
 
     pub fn shut(&mut self, cx: &mut Context<Self>) {
-        (self.vault, self.ear, self.reading) = (None, None, None);
+        (self.vault, self.ear, self.reading, self.opening) = (None, None, None, None);
         (self.tree, self.index) = (Arc::new(blank(String::new())), Arc::default());
         self.saved.book = None;
         self.keep(cx);
@@ -102,9 +110,9 @@ impl Book {
         cx.notify();
     }
 
-    fn take(&mut self, vault: Vault, cx: &mut Context<Self>) {
+    pub(crate) fn enter(&mut self, vault: Vault, cx: &mut Context<Self>) {
         self.saved.used(&vault.root);
-        self.reading = None;
+        (self.reading, self.opening) = (None, None);
         self.waiting.clear();
         self.before = None;
         self.tree = Arc::new(vault.tree());

@@ -3,7 +3,7 @@ use super::{Form, Vault, join, split};
 use crate::files;
 use crate::model::{LAYOUT, Layout, PageRef};
 use crate::names::{clean, free};
-use crate::page::{LOOSE, Page, history, rehome};
+use crate::page::{Page, history, rehome};
 use anyhow::{Result, bail};
 use std::fs;
 use vibenote_lang::{t, tf};
@@ -170,37 +170,6 @@ impl Vault {
         layout.id = crate::ids::fresh();
         layout.title = super::title(&new).into();
         files::write_json(&file, &layout)?;
-        Ok(new)
-    }
-
-    pub fn recast(&self, path: &str) -> Result<String> {
-        let source = Page::load(self, path)?;
-        let (folder, name) = split(path);
-        let new = join(folder, &free(&self.at(folder), name, ".md"));
-        files::write(&self.at(&new), b"")?;
-        let mut page = Page::load(self, &new)?;
-        if !source.layout.rest.contains_key(LOOSE) {
-            page.layout.rest.insert("created".into(), source.layout.created.to_string().into());
-        }
-        page.take(self, &source, |text| text.into())?;
-        page.save(self)?;
-        let time = std::time::SystemTime::from(source.layout.modified);
-        fs::File::options().write(true).open(self.at(&new))?.set_modified(time)?;
-        Ok(new)
-    }
-
-    pub fn convert(&self, path: &str) -> Result<String> {
-        if self.form(path) != Some(Form::Board) {
-            return Ok(path.into());
-        }
-        let (folder, name) = split(path);
-        let mut refs = self.change_pages(folder, |pages| pages.clone())?;
-        let new = self.recast(path)?;
-        let attic = self.private("replaced");
-        fs::create_dir_all(&attic)?;
-        files::rename(&self.at(path), &attic.join(free(&attic, &path.replace('/', "~"), "")))?;
-        refs.iter_mut().filter(|page| page.dir == name).for_each(|page| page.dir = split(&new).1.into());
-        self.change_pages(folder, |pages| *pages = refs)?;
         Ok(new)
     }
 }

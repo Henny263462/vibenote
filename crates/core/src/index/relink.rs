@@ -7,7 +7,7 @@ pub fn relink(vault: &Vault, before: &Index, after: &Index, moved: &[(String, St
     let mut changed = 0;
     for note in before.notes.values() {
         let home = follow(&note.path, moved);
-        let leaf = note.form == Form::Doc;
+        let leaf = note.form == Form::Doc || home.ends_with(".md");
         let linked = note.parts.iter().filter(|part| part.text.contains("[["));
         for part in linked.take(if leaf { 1 } else { usize::MAX }) {
             let path = vault.at(&if leaf { home.clone() } else { join(&home, &part.src) });

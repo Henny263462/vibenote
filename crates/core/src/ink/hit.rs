@@ -37,6 +37,21 @@ impl Frame {
         self.left <= other.right && other.left <= self.right && self.top <= other.bottom && other.top <= self.bottom
     }
 
+    pub fn shove(&self, old: f32, gap: f32, others: &mut [(usize, Self)]) -> Vec<(usize, f32)> {
+        others.sort_by(|a, b| a.1.top.total_cmp(&b.1.top));
+        let (mut fixed, mut out) = (vec![(*self, old)], Vec::new());
+        for (index, frame) in others.iter().filter(|(_, frame)| frame.top >= old) {
+            let above = |(other, before): &&(Self, f32)| other.left < frame.right && frame.left < other.right && *before <= frame.top;
+            let floor = fixed.iter().filter(above).map(|(other, _)| other.bottom + gap).fold(frame.top, f32::max);
+            let by = floor - frame.top;
+            if by > 0. {
+                fixed.push((Self { top: floor, bottom: frame.bottom + by, ..*frame }, frame.bottom));
+                out.push((*index, by));
+            }
+        }
+        out
+    }
+
     pub fn holds(&self, spot: Spot) -> bool {
         (self.left..=self.right).contains(&spot[0]) && (self.top..=self.bottom).contains(&spot[1])
     }
@@ -121,4 +136,23 @@ pub fn rub(stroke: &Stroke, spot: Spot, reach: f32) -> Option<Vec<Stroke>> {
     }
     let piece = |points: Vec<[f32; 3]>| Stroke { id: crate::ids::fresh(), points, ..stroke.clone() };
     Some(runs.into_iter().filter(|run| run.len() > 1).map(piece).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn makes_room_below() {
+        let mut others = vec![
+            (0, Frame::new(0., 300., 100., 50.)),
+            (1, Frame::new(20., 120., 100., 50.)),
+            (2, Frame::new(20., 175., 100., 50.)),
+            (3, Frame::new(400., 120., 100., 50.)),
+            (4, Frame::new(20., 10., 100., 50.)),
+        ];
+        let grown = Frame::new(0., 0., 200., 110.);
+        assert_eq!(grown.shove(90., 20., &mut others), [(1, 10.), (2, 25.)]);
+        assert_eq!(Frame::new(0., 0., 200., 95.).shove(90., 20., &mut others), []);
+    }
 }

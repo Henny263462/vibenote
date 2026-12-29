@@ -2,16 +2,20 @@ use super::{DOC_WIDTH, MAIN, Page};
 use crate::model::{Item, Kind};
 use crate::refs::swap;
 use crate::vault::{Form, Vault, join, split};
-use anyhow::Result;
+use anyhow::{Context, Error, Result};
 use std::collections::HashMap;
 use std::sync::Arc;
+use vibenote_lang::tf;
 
 pub const LOOSE: &str = "loose";
+
+pub type Done = HashMap<String, Option<String>>;
 
 struct Carry<'a> {
     vault: &'a Vault,
     source: &'a Page,
-    done: HashMap<String, Option<String>>,
+    done: &'a mut Done,
+    failed: Option<Error>,
 }
 
 impl Carry<'_> {
@@ -24,7 +28,8 @@ impl Carry<'_> {
             None
         } else if self.source.form == Form::Board && file.starts_with(self.vault.at(&self.source.path)) {
             let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-            std::fs::read(&file).ok().and_then(|data| page.store_asset(self.vault, &name, &data).ok())
+            let read = std::fs::read(&file).with_context(|| tf("{} cannot be read", &[&file.display()]));
+            read.and_then(|data| page.store_asset(self.vault, &name, &data)).map_err(|error| self.failed = Some(error)).ok()
         } else if split(&self.source.path).0 == split(&page.path).0 {
             None
         } else {
@@ -37,7 +42,11 @@ impl Carry<'_> {
 
 impl Page {
     pub fn take(&mut self, vault: &Vault, source: &Page, fill: impl Fn(&str) -> String) -> Result<()> {
-        let mut carry = Carry { vault, source, done: HashMap::new() };
+        self.take_with(vault, source, fill, &mut Done::new())
+    }
+
+    pub fn take_with(&mut self, vault: &Vault, source: &Page, fill: impl Fn(&str) -> String, done: &mut Done) -> Result<()> {
+        let mut carry = Carry { vault, source, done, failed: None };
         self.layout.background = source.layout.background;
         self.strokes = source.strokes.clone();
         self.layout.items.retain(|item| item.id == MAIN);
@@ -87,7 +96,7 @@ impl Page {
             let moved = self.strokes.iter().map(|stroke| crate::ink::change(stroke, |spot| [spot[0] - shift[0], spot[1] - shift[1]], 1.));
             self.strokes = Arc::new(moved.map(Arc::new).collect());
         }
-        Ok(())
+        carry.failed.map_or(Ok(()), Err)
     }
 }
 

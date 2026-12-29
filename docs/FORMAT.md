@@ -172,7 +172,9 @@ A presentation needs nothing extra in the file. Every heading of level 1 or 2 an
 
 ## The old format
 
-Before version 0.2 a free page was a folder with a `layout.json`, one Markdown file for each text box and an `.ink.json` for the drawing. VibeNote still opens and saves such pages. "Turn into a Markdown file" in the page menu converts one, "Turn all old pages into Markdown files" in the command palette converts all of them. The old folders are kept in `.vibenote/replaced`.
+Before version 0.2 a free page was a folder with a `layout.json`, one Markdown file for each text box and an `.ink.json` for the drawing. VibeNote turns such pages into Markdown files when it opens the notebook, with their place in the list, their links and their history. The old folders are kept in `.vibenote/replaced`.
+
+A page stays as it is when a file in it cannot be read or has no place in a Markdown file, or when `format` is not one of the two below. VibeNote still opens and saves these pages. "Turn into a Markdown file" in the page menu converts one by hand.
 
 ### layout.json
 

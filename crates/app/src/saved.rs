@@ -37,6 +37,7 @@ pub struct Desk {
     pub starred: Vec<String>,
     pub recent: Vec<String>,
     pub shut: Vec<String>,
+    pub kept: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -112,7 +112,7 @@ Font sizes, text colours and recordings linked to a line of text are not carried
 A notebook is a folder with one Markdown file for each page. Text boxes are small blocks in that file, drawings are SVG. So other editors, version control and AI agents can work with it, and an Obsidian vault opens as it is.
 See [docs/FORMAT.md](docs/FORMAT.md). Every notebook gets an `AGENTS.md` that explains the format to agents.
 
-Pages from version 0.1 are folders. They still open, and "Turn into a Markdown file" in the page menu converts them.
+Pages from version 0.1 and from Blatt are folders. VibeNote turns them into Markdown files when it opens the notebook. The old folders stay in `.vibenote/replaced`.
 
 ## Build
 

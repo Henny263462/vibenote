@@ -77,5 +77,5 @@ style: smooth, points
 - Attachments are in `Attachments/` (or `Anhänge/`) beside the page.
 - A box with `class="ink"` shows the drawing of the page, an SVG in the attachments. Every stroke is one `<polyline>`. You can move the drawing with `left` and `top`.
 - `section.json`, `group.json` and `notebook.json` hold order, colour and icon. New pages appear without being listed.
-- A folder with a `layout.json` is a page in the old format. Leave it as it is.
+- A folder with a `layout.json` is a page in the old format. VibeNote turns it into a Markdown file when it opens the notebook.
 - Names starting with a dot belong to the app. Do not touch them.

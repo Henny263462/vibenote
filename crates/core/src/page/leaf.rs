@@ -19,8 +19,11 @@ const INK_ID: &str = "ink";
 const PAGED: &[&str] = &["docx", "docm", "doc", "rtf", "odt", "pptx", "pptm", "ppt", "ppsx", "odp", "xlsx", "xlsm", "xls", "ods"];
 
 pub(super) fn load(vault: &Vault, path: &str) -> Result<Page> {
+    Ok(parse(vault, path, files::read_text(&vault.at(path))?))
+}
+
+pub(super) fn parse(vault: &Vault, path: &str, raw: String) -> Page {
     let place = vault.at(path);
-    let raw = files::read_text(&place)?;
     let (front, body) = take(&raw);
     let Doc { main, boxes } = read(&body);
     let mut layout = Layout { id: String::new(), title: title(path).into(), background: front.paper, ..Layout::default() };
@@ -62,7 +65,7 @@ pub(super) fn load(vault: &Vault, path: &str) -> Result<Page> {
     page.disk.texts = page.texts.clone();
     page.disk.strokes = page.strokes.clone();
     page.disk.layout = Some(page.layout.clone());
-    Ok(page)
+    page
 }
 
 pub fn thing(text: &str) -> Option<(Kind, String, Option<u32>)> {

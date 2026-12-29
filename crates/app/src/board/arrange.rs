@@ -7,6 +7,8 @@ use std::rc::Rc;
 use vibenote_core::markdown::plain;
 use vibenote_core::model::Kind;
 
+const ROOM: f32 = 28.;
+
 struct Job {
     key: String,
     text: std::sync::Arc<str>,
@@ -99,7 +101,29 @@ impl Board {
             }
             let sheet = self.lay_one(&job, letters, names, c, &index, window);
             let high = sheet.size.height.as_f32() / zoom;
-            self.sheets.insert(job.key, Laid { key, sheet: Rc::new(sheet), high });
+            let old = self.sheets.insert(job.key.clone(), Laid { key, sheet: Rc::new(sheet), high });
+            if let Some(old) = old.filter(|old| old.high < high) {
+                self.make_room(&job.key, old.high, cx);
+            }
+        }
+        if let Some(edit) = &mut self.edit {
+            edit.grown = false;
+        }
+    }
+
+    fn make_room(&mut self, key: &str, old: f32, cx: &mut Context<Self>) {
+        let ours = self.edit.as_ref().is_some_and(|edit| edit.grown && Self::sheet_key(&edit.place) == key);
+        let Some(item) = self.page.item(key).filter(|_| ours) else { return };
+        let frame = self.frame_of(item);
+        let items = self.page.layout.items.iter().enumerate();
+        let free = items.filter(|(_, item)| item.id != key && !item.locked && item.kind != Kind::Ink && !self.page.is_main(&item.id));
+        let mut others: Vec<_> = free.map(|(index, item)| (index, self.frame_of(item))).collect();
+        let moves = frame.shove(frame.top + old, ROOM, &mut others);
+        for (index, by) in &moves {
+            self.page.layout.items[*index].y += by.round();
+        }
+        if !moves.is_empty() {
+            self.touch(cx);
         }
     }
 

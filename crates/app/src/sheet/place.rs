@@ -77,6 +77,11 @@ impl Chunk {
 }
 
 impl Sheet {
+    pub fn reach(&self) -> Pixels {
+        let ends = self.own().map(|chunk| chunk.text.as_ref().map_or(chunk.area.right(), |text| chunk.area.left() + text.size.width));
+        ends.fold(px(0.), Pixels::max)
+    }
+
     fn own(&self) -> impl DoubleEndedIterator<Item = &Chunk> {
         self.chunks.iter().filter(|chunk| chunk.src.start != usize::MAX)
     }
