@@ -17,6 +17,8 @@ For Windows 10 and 11, 64-bit:
 - [VibeNote-Setup.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote-Setup.exe) installs it for your account, without administrator rights. You get a start menu entry and can remove it in the Windows settings. Your notebooks stay when you do.
 - [VibeNote.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe) is the portable version: one file that runs from anywhere.
 
+Version 0.1.0 is older than this text. Files, charts, calculating, presenting and the one-file pages are only in the [dev builds](https://github.com/Henny263462/vibenote/releases) until the next release.
+
 The files are not signed, so Windows may warn you on the first start. Choose "More info" and then "Run anyway" if you trust them, or [build it yourself](#build).
 
 ### Updates
@@ -46,6 +48,17 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Formula editor with buttons for fractions, roots, integrals, Greek letters and more. You can also just type `sqrt`, `pi` or `/`. The page keeps plain LaTeX
 - `[[Links]]` with completion, `![[embeds]]`, `#tags`, aliases; renaming a page updates every link to it
 - `/` opens a menu for everything you can insert
+
+**Tables and charts**
+- Right-click a table to turn it into an advanced one: formulas such as `=SUM(B2:B5)`, number formats, cell colours, sorting, totals. Click or drag cells to put them into a formula
+- Cells copied from Excel arrive as a table
+- Eight kinds of charts from any table: columns, bars, line, area, pie, donut, scatter and radar, with five palettes. Point at them for values, click the legend to hide a series
+- Both stay readable text in the page
+
+**Presenting**
+- `F5` shows the page as slides in full screen, `Shift F5` starts where you are. Headings and `---` start a new slide, long parts scroll
+- Laser pointer (`L`), black screen (`B`), and it works with keys, mouse, pen and touch
+- `F11` is full screen while you write
 
 **Files**
 - Pictures, PDF, Word, PowerPoint, Excel and any other file: show the pages in the text and leaf through them, place all pages to write on them, or attach the file as a card
@@ -106,7 +119,9 @@ cargo build --release
 
 The program is then `target/release/vibenote.exe`. It needs no installation. You can pass a folder to open it as a notebook.
 
-Tests of the file format, Markdown, search, ink and import run with `cargo test -p vibenote-core -p vibenote-dig -p vibenote-import -p vibenote-update`.
+`cargo test --workspace` runs the tests.
+
+To add a language, translate `crates/lang/words/de.json` into a new file beside it and list it in `crates/lang/src/lib.rs`. A test names every text that is missing.
 
 ### Publishing
 
@@ -126,6 +141,7 @@ Neither exists yet. The documents describe the plan.
 | --- | --- |
 | `crates/core` | Files, pages, Markdown, text editing, search, ink, calculating, formulas. No window, fully tested |
 | `crates/dig` | Text and pages of PDF and Office files |
+| `crates/lang` | The languages. One JSON file for each |
 | `crates/import` | Import from Obsidian and OneNote. Reads OneNote files with [onenote_parser](https://github.com/msiemens/onenote.rs) |
 | `crates/update` | Finds, loads and installs new versions |
 | `crates/app` | The program |

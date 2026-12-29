@@ -119,6 +119,57 @@ The drawing of a page is an SVG in the attachments folder. Any browser shows it.
 
 CommonMark with tables, tasks, `~~strike~~`, `==marked==`, `$formula$`, `$$` blocks, `#tags`, `[[Page#Heading|label]]`, `![[embed]]` and callouts like `> [!tip] Title`. Aliases come from `aliases:` in the front matter.
 
+### Tables that calculate
+
+A Markdown table becomes an advanced table when the line directly below it is a `sheet` comment. Other programs show the plain table and hide the comment.
+
+```markdown
+| Month | Income | Costs | Profit |
+| --- | ---: | ---: | ---: |
+| January | 1250 | 830 | =B2-C2 |
+| Total | =SUM(B2:B2) | =SUM(C2:C2) | =SUM(D2:D2) |
+<!-- sheet {"name":"Sales","styles":{"B":{"format":"#,##0.00 €","width":120},"A3":{"fill":"yellow"}}} -->
+```
+
+- Columns are A, B, C, the header is row 1. A cell starting with `=` is a formula. The file holds the formula, the result is worked out when the page is shown.
+- `name` lets charts refer to the table.
+- `styles` holds columns (`"B"`) and cells (`"B2"`). A cell overrides its column. `format` is a number format as in Excel, `fill` is `yellow`, `orange`, `red`, `pink`, `violet`, `blue`, `green`, `gray` or a colour like `#ffd14a`, `width` is in pixels.
+- `--` and `|` inside the JSON are written as `-\u002d` and `\u007c`, so neither the comment nor the table breaks.
+
+### Charts
+
+````markdown
+```chart
+type: columns
+title: Income and costs
+table: Sales
+x: Month
+y: Income, Costs
+style: stacked, labels
+palette: ocean
+height: 300
+```
+````
+
+| Line | Meaning | When missing |
+| --- | --- | --- |
+| `type` | `columns`, `bars`, `line`, `area`, `pie`, `donut`, `scatter`, `radar` | `columns` |
+| `table` | Name of an advanced table on the page | The nearest table above |
+| `x`, `y` | Headers of the columns, `y` may list several | First column, all columns with numbers |
+| `style` | `stacked`, `smooth`, `labels`, `points`, `sharp`, `no legend`, `no grid` | none |
+| `palette` | `ocean`, `sunset`, `forest`, `berry` | Standard colours |
+| `data` | Last line, followed by CSV instead of a table | |
+
+Lines VibeNote does not know stay in the file. The German names of types and styles work too.
+
+### Results in the text
+
+`1+2=` and a space writes the answer into the text. The file then holds `1+2= 3`, nothing is hidden.
+
+### Slides
+
+A presentation needs nothing extra in the file. Every heading of level 1 or 2 and every `---` starts a new slide. If a page only has deeper headings, the highest level counts.
+
 ## The old format
 
 Before version 0.2 a free page was a folder with a `layout.json`, one Markdown file for each text box and an `.ink.json` for the drawing. VibeNote still opens and saves such pages. "Turn into a Markdown file" in the page menu converts one, "Turn all old pages into Markdown files" in the command palette converts all of them. The old folders are kept in `.vibenote/replaced`.

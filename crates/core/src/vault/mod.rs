@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use vibenote_lang::tf;
 
 const GUIDE: &str = include_str!("../../assets/AGENTS.md");
-const OLD: &str = include_str!("../../assets/agents-1.md");
+const OLD: [&str; 2] = [include_str!("../../assets/agents-1.md"), include_str!("../../assets/agents-2.md")];
 
 #[derive(Clone, Debug)]
 pub struct Vault {
@@ -39,7 +39,7 @@ impl Vault {
             bail!(tf("{} is not a folder", &[&root.display()]));
         }
         let guide = root.join("AGENTS.md");
-        if files::read_text(&guide).is_ok_and(|text| text == OLD.replace("\r\n", "\n")) {
+        if files::read_text(&guide).is_ok_and(|text| OLD.iter().any(|old| text == old.replace("\r\n", "\n"))) {
             files::write(&guide, GUIDE.as_bytes())?;
         }
         Ok(Self { root: root.to_path_buf() })

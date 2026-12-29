@@ -36,8 +36,8 @@
       <a class="button" href="https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote-Setup.exe"><span lang="de">Für Windows laden</span><span lang="en">Download for Windows</span></a>
       <a class="calm" href="https://github.com/Henny263462/vibenote"><span lang="de">Quellcode ansehen</span><span lang="en">View the source</span></a>
       <p class="hint">
-        <span lang="de">Für Windows 10 und 11. Es gibt auch eine <a href="https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe">portable Version</a> ohne Installation. Beim ersten Start kann Windows warnen, weil die Datei nicht signiert ist.</span>
-        <span lang="en">For Windows 10 and 11. There is also a <a href="https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe">portable version</a> without installation. Windows may warn on the first start because the file is not signed.</span>
+        <span lang="de">Für Windows 10 und 11. Es gibt auch eine <a href="https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe">portable Version</a> ohne Installation. Beim ersten Start kann Windows warnen, weil die Datei nicht signiert ist. Tabellen, Diagramme, Präsentation und Dateivorschau gibt es zurzeit nur in den <a href="https://github.com/Henny263462/vibenote/releases">Dev-Versionen</a>.</span>
+        <span lang="en">For Windows 10 and 11. There is also a <a href="https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe">portable version</a> without installation. Windows may warn on the first start because the file is not signed. Tables, charts, presenting and file previews are only in the <a href="https://github.com/Henny263462/vibenote/releases">dev builds</a> for now.</span>
       </p>
     </div>
     <picture>
@@ -60,7 +60,39 @@
     </div>
     <picture>
       <source srcset="shots/text-dark.webp" media="(prefers-color-scheme: dark)">
-      <img class="shot" src="shots/text-light.webp" width="1424" height="745" loading="lazy" alt="Eine Markdown-Seite mit Liste, Tabelle und Gliederung">
+      <img class="shot" src="shots/text-light.webp" width="1424" height="745" loading="lazy" alt="Eine Markdown-Seite mit Liste, Formeln und Tabelle">
+    </picture>
+  </section>
+
+  <section class="part">
+    <div>
+      <h2><span lang="de">Tabellen, die rechnen</span><span lang="en">Tables that calculate</span></h2>
+      <p>
+        <span lang="de">Schreib Formeln wie =SUMME(B2:B5) in eine Zelle, wähle Zahlenformate und Farben und sortiere nach jeder Spalte. Aus jeder Tabelle wird mit einem Klick ein Diagramm, das auf die Maus reagiert.</span>
+        <span lang="en">Write formulas like =SUM(B2:B5) into a cell, choose number formats and colours, and sort by any column. One click turns a table into a chart that responds to the mouse.</span>
+      </p>
+      <p>
+        <span lang="de">Auch im Text rechnest du mit: Nach wurzel(2*pi+3)= und einem Leerzeichen steht das Ergebnis da.</span>
+        <span lang="en">It works in the text as well: type sqrt(2*pi+3)= and a space, and the answer appears.</span>
+      </p>
+    </div>
+    <picture>
+      <source srcset="shots/chart-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/chart-light.webp" width="1424" height="745" loading="lazy" alt="Eine Tabelle mit Formeln und das Säulendiagramm dazu">
+    </picture>
+  </section>
+
+  <section class="part">
+    <div>
+      <h2><span lang="de">Aus Notizen werden Folien</span><span lang="en">Notes become slides</span></h2>
+      <p>
+        <span lang="de">F5 zeigt die Seite im Vollbild. Jede Überschrift beginnt eine neue Folie, du musst nichts vorbereiten. Laserpointer und schwarzer Bildschirm sind dabei.</span>
+        <span lang="en">F5 shows the page in full screen. Every heading starts a new slide, so there is nothing to prepare. A laser pointer and a black screen are included.</span>
+      </p>
+    </div>
+    <picture>
+      <source srcset="shots/show-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/show-light.webp" width="1424" height="745" loading="lazy" alt="Eine Seite als Folie im Vollbild">
     </picture>
   </section>
 
@@ -68,8 +100,8 @@
     <div>
       <h2><span lang="de">Alles wiederfinden</span><span lang="en">Find it again</span></h2>
       <p>
-        <span lang="de">Suche nach Wörtern, Tags und offenen Aufgaben. Zu jeder Seite siehst du, welche anderen auf sie verweisen, und das Netz zeigt alle Verbindungen auf einmal.</span>
-        <span lang="en">Search for words, tags and open tasks. Every page shows which others point to it, and the graph shows all connections at once.</span>
+        <span lang="de">Die Suche findet Wörter auch mit Tippfehlern und schaut in angehängte PDF-, Word-, PowerPoint- und Excel-Dateien. Das Netz zeigt alle Verbindungen zwischen deinen Seiten.</span>
+        <span lang="en">The search finds words despite typos and looks into attached PDF, Word, PowerPoint and Excel files. The graph shows all connections between your pages.</span>
       </p>
     </div>
     <picture>
@@ -82,8 +114,8 @@
     <div>
       <h2><span lang="de">Deine Notizen bleiben Dateien</span><span lang="en">Your notes stay files</span></h2>
       <p>
-        <span lang="de">Ein Notizbuch ist ein normaler Ordner. Text liegt darin als Markdown, alles andere als lesbares JSON. Du kannst ihn kopieren, sichern und mit anderen Programmen öffnen.</span>
-        <span lang="en">A notebook is an ordinary folder. Text is Markdown, everything else is readable JSON. You can copy it, back it up and open it with other programs.</span>
+        <span lang="de">Ein Notizbuch ist ein normaler Ordner und jede Seite eine Markdown-Datei. Zeichnungen sind SVG. Du kannst alles kopieren, sichern, in Obsidian öffnen oder einen KI-Agenten damit arbeiten lassen.</span>
+        <span lang="en">A notebook is an ordinary folder and every page is a Markdown file. Drawings are SVG. You can copy it, back it up, open it in Obsidian or let an AI agent work with it.</span>
       </p>
       <p>
         <span lang="de"><a href="https://github.com/Henny263462/vibenote/blob/main/docs/FORMAT.md">So ist das Format aufgebaut</a></span>
@@ -95,18 +127,18 @@
   Mathe/
     section.json
     Ableitungen.md
-    Quadratische Funktionen/
-      layout.json
-      text.md
-      zeichnung.ink.json</code></pre>
+    Quadratische Funktionen.md
+    Anhänge/
+      Quadratische Funktionen.svg
+      Arbeitsblatt.pdf</code></pre>
   </section>
 
   <section class="part">
     <div>
       <h2><span lang="de">Umziehen aus Obsidian und OneNote</span><span lang="en">Move in from Obsidian and OneNote</span></h2>
       <p>
-        <span lang="de">Aus Obsidian kommen Seiten, Ordner, Anhänge, Canvas und Lesezeichen mit. Aus OneNote übernimmt VibeNote Abschnitte, Text, Handschrift, Bilder, Dateien, Tabellen und Formeln.</span>
-        <span lang="en">From Obsidian you bring pages, folders, attachments, canvases and bookmarks. From OneNote you bring sections, text, handwriting, pictures, files, tables and formulas.</span>
+        <span lang="de">Aus Obsidian kommen Seiten, Ordner, Anhänge, Canvas, Excalidraw-Zeichnungen und Lesezeichen mit. Aus OneNote übernimmt VibeNote Abschnitte, Text, Handschrift, Bilder, Dateien, Tabellen und Formeln.</span>
+        <span lang="en">From Obsidian you bring pages, folders, attachments, canvases, Excalidraw drawings and bookmarks. From OneNote you bring sections, text, handwriting, pictures, files, tables and formulas.</span>
       </p>
       <p>
         <span lang="de">Der Import kopiert alles. Dein altes Notizbuch bleibt, wie es ist.</span>
@@ -140,8 +172,8 @@ cargo build --release
 
 <footer>
   <p>
-    <span lang="de">VibeNote ist ein unabhängiges Projekt und gehört nicht zu Obsidian oder Microsoft. Die Oberfläche ist zurzeit auf Deutsch. Lizenz: <a href="https://github.com/Henny263462/vibenote/blob/main/LICENSE">AGPL-3.0</a>.</span>
-    <span lang="en">VibeNote is an independent project and not affiliated with Obsidian or Microsoft. The interface is in German for now. License: <a href="https://github.com/Henny263462/vibenote/blob/main/LICENSE">AGPL-3.0</a>.</span>
+    <span lang="de">VibeNote ist ein unabhängiges Projekt und gehört nicht zu Obsidian oder Microsoft. Die Oberfläche gibt es auf Deutsch und Englisch. Lizenz: <a href="https://github.com/Henny263462/vibenote/blob/main/LICENSE">AGPL-3.0</a>.</span>
+    <span lang="en">VibeNote is an independent project and not affiliated with Obsidian or Microsoft. The interface speaks English and German. License: <a href="https://github.com/Henny263462/vibenote/blob/main/LICENSE">AGPL-3.0</a>.</span>
   </p>
 </footer>
 <script>

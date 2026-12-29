@@ -34,6 +34,42 @@ A text box beside the main text, also Markdown.
 - Tasks: `- [ ]` and `- [x]`, tags: `#tag`, mark: `==text==`
 - Formulas: `$x^2$` in a line, `$$` blocks for whole lines, both LaTeX
 - Callouts: `> [!tip] Title`
+- Slides: when a page is presented, every heading of level 1 or 2 and every `---` starts a new slide.
+
+## Tables that calculate
+
+A normal Markdown table with one more line directly below it. Cells starting with `=` are formulas.
+
+```markdown
+| Month | Income | Costs | Profit |
+| --- | ---: | ---: | ---: |
+| January | 1250 | 830 | =B2-C2 |
+| February | 1980 | 910 | =B3-C3 |
+| Total | =SUM(B2:B3) | =SUM(C2:C3) | =SUM(D2:D3) |
+<!-- sheet {"name":"Sales","styles":{"B":{"format":"#,##0.00 €"},"A4":{"fill":"yellow"}}} -->
+```
+
+- Columns are A, B, C, the header is row 1. Function names work in English and German, arguments are separated by `;` or `,`.
+- `{}` is enough as JSON. `name` is for charts. `styles` has columns (`"B"`) and cells (`"B2"`) with `format`, `fill` (`yellow`, `orange`, `red`, `pink`, `violet`, `blue`, `green`, `gray`) and `width`.
+- Write formulas, not results. If you add a row, correct the references yourself.
+
+## Charts
+
+````markdown
+```chart
+type: line
+title: Income and costs
+table: Sales
+x: Month
+y: Income, Costs
+style: smooth, points
+```
+````
+
+- `type`: `columns`, `bars`, `line`, `area`, `pie`, `donut`, `scatter`, `radar`. Everything else is optional.
+- Without `table` the chart uses the nearest table above it. Without `x` and `y` it uses the first column and all columns with numbers.
+- `style`: `stacked`, `smooth`, `labels`, `points`, `sharp`, `no legend`, `no grid`. `palette`: `ocean`, `sunset`, `forest`, `berry`. `height` in pixels.
+- Instead of a table, `data:` as the last line can be followed by CSV.
 
 ## Other files
 
