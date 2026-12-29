@@ -49,6 +49,7 @@ impl Board {
             "view.out" => self.zoom_to(self.view.zoom / 1.15, self.area.center(), cx),
             "view.reset" => self.zoom_to(1., self.area.center(), cx),
             "view.fit" => self.fit(cx),
+            "view.tools" => self.book.update(cx, |book, cx| book.set(cx, |saved| saved.slim = !saved.slim)),
             "text.find" => self.open_find(false, window, cx),
             "text.replace" => self.open_find(true, window, cx),
             "insert.file" => self.ask_files(cx),

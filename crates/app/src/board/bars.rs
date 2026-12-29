@@ -89,6 +89,8 @@ impl Render for Board {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
         self.look_for(cx);
+        self.leave_table();
+        let slim = self.book.read(cx).saved.slim;
         let canvas = super::canvas::Canvas(cx.entity());
         let shows = self.show.is_some();
         let shell = div()
@@ -107,7 +109,9 @@ impl Render for Board {
                 let spot = super::mouse::snap(board.spot(window.mouse_position()));
                 board.add_files(paths.paths().to_vec(), Some(spot), cx);
             }))
-            .child(self.strip(&c, cx))
+            .child(self.tabs(&c, cx))
+            .when(!slim, |shell| shell.child(self.strip(&c, window, cx)))
+            .child(div().h(px(1.)).flex_none().bg(c.line))
             .child(
                 div()
                     .relative()

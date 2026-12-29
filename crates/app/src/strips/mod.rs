@@ -1,5 +1,10 @@
+mod lists;
+
+pub use lists::{LEFT, NEAR, RIGHT, label};
+
 use crate::commands::find;
 use crate::saved::Saved;
+use lists::{DRAW, INSERT, REVIEW, TABLE, TEXT, VIEW};
 use vibenote_lang::t;
 
 pub type Item = (&'static str, bool);
@@ -8,142 +13,43 @@ pub type Item = (&'static str, bool);
 pub enum Mode {
     #[default]
     Text,
-    Draw,
     Insert,
+    Draw,
+    Review,
     View,
+    Table,
 }
 
 pub const TITLE: &str = "title";
 pub const PENS: &str = "draw.pens";
 pub const FORMS: &str = "draw.forms";
+pub const STYLE: &str = "text.style";
+pub const FORMAT: &str = "table.format";
+pub const COLOR: &str = "table.color";
 pub const SPLIT: &str = "";
 
-pub const LEFT: &[Item] = &[("app.side", true), ("go.back", true), ("go.on", true)];
-pub const NEAR: &[Item] = &[("page.new", true), ("page.folder", false), ("page.random", false)];
-pub const RIGHT: &[Item] = &[
-    ("app.commands", false),
-    ("app.search", false),
-    ("app.open", true),
-    ("app.graph", true),
-    ("app.look", false),
-    ("view.present", false),
-    ("view.full", false),
-    ("app.import", false),
-    ("app.trash", false),
-    ("app.settings", true),
-];
-
-const TEXT: &[Item] = &[
-    ("text.plain", false),
-    ("text.h1", true),
-    ("text.h2", true),
-    ("text.h3", true),
-    ("text.h4", false),
-    (SPLIT, true),
-    ("text.bold", true),
-    ("text.italic", true),
-    ("text.under", true),
-    ("text.strike", true),
-    ("text.marker", true),
-    ("text.code", true),
-    ("text.math", false),
-    ("text.link", true),
-    ("text.clear", true),
-    (SPLIT, true),
-    ("text.list", true),
-    ("text.numbers", true),
-    ("text.task", true),
-    ("text.quote", true),
-    (SPLIT, true),
-    ("text.up", false),
-    ("text.down", false),
-    ("text.find", false),
-    ("text.replace", false),
-];
-
-const DRAW: &[Item] = &[
-    ("tool.point", true),
-    (SPLIT, true),
-    (PENS, true),
-    (SPLIT, true),
-    ("tool.rub", true),
-    ("tool.lasso", true),
-    (FORMS, true),
-    ("tool.line", false),
-    ("tool.arrow", false),
-    ("tool.rect", false),
-    ("tool.ellipse", false),
-    ("tool.triangle", false),
-    ("tool.hand", true),
-    ("tool.finger", false),
-];
-
-const INSERT: &[Item] = &[
-    ("insert.file", true),
-    (SPLIT, true),
-    ("insert.table", true),
-    ("insert.sheet", true),
-    ("insert.chart", true),
-    ("insert.math", true),
-    ("insert.code", true),
-    ("insert.callout", true),
-    ("insert.line", true),
-    (SPLIT, true),
-    ("text.link", true),
-    ("insert.date", true),
-    ("insert.time", true),
-    ("page.template", true),
-];
-
-const VIEW: &[Item] = &[
-    ("view.present", true),
-    ("view.present.here", false),
-    ("view.full", true),
-    (SPLIT, true),
-    ("view.out", true),
-    ("view.in", true),
-    ("view.reset", true),
-    ("view.fit", true),
-    (SPLIT, true),
-    ("paper.plain", true),
-    ("paper.dots", true),
-    ("paper.grid", true),
-    ("paper.lines", true),
-    (SPLIT, true),
-    ("page.history", true),
-    ("page.html", false),
-    ("page.markdown", false),
-    ("page.reveal", false),
-    ("pick.unlock", false),
-];
-
 impl Mode {
-    pub const ALL: [Self; 4] = [Self::Text, Self::Draw, Self::Insert, Self::View];
+    pub const ALL: [Self; 5] = [Self::Text, Self::Insert, Self::Draw, Self::Review, Self::View];
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Text => "text",
             Self::Draw => "draw",
             Self::Insert => "insert",
+            Self::Review => "review",
             Self::View => "view",
-        }
-    }
-
-    pub fn icon(self) -> &'static str {
-        match self {
-            Self::Text => "text",
-            Self::Draw => "pen",
-            Self::Insert => "plus",
-            Self::View => "eye",
+            Self::Table => "table",
         }
     }
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Text => t("Text"),
+            Self::Text => t("Start"),
             Self::Draw => t("Draw"),
             Self::Insert => t("Insert"),
+            Self::Review => t("Review"),
             Self::View => t("View"),
+            Self::Table => t("Table"),
         }
     }
 }
@@ -153,7 +59,9 @@ pub fn items(strip: &str) -> Vec<Item> {
         TITLE => return [LEFT, NEAR, RIGHT].join(&(SPLIT, true)),
         "draw" => DRAW,
         "insert" => INSERT,
+        "review" => REVIEW,
         "view" => VIEW,
+        "table" => TABLE,
         _ => TEXT,
     };
     own.to_vec()
@@ -163,6 +71,9 @@ pub fn face(id: &str) -> (&'static str, &'static str) {
     match id {
         PENS => ("pen", t("Pens")),
         FORMS => ("shapes", t("Shapes")),
+        STYLE => ("heading", t("Text style")),
+        FORMAT => ("percent", t("Number format")),
+        COLOR => ("palette", t("Cell color")),
         _ => find(id).map_or(("", ""), |command| (command.icon, command.name())),
     }
 }
@@ -207,7 +118,7 @@ mod tests {
 
     #[test]
     fn every_item_has_a_face() {
-        for strip in ["text", "draw", "insert", "view", TITLE] {
+        for strip in ["text", "draw", "insert", "review", "view", "table", TITLE] {
             assert!(items(strip).iter().all(|(id, _)| *id == SPLIT || !face(id).1.is_empty()), "{strip}");
         }
     }
@@ -216,9 +127,9 @@ mod tests {
     fn flips_and_resets() {
         let mut saved = Saved::default();
         let count = visible(&saved, "text", TEXT).len();
-        flip(&mut saved, "text", "text.h4");
-        flip(&mut saved, "text", "text.h1");
-        flip(&mut saved, "text", "text.h2");
+        flip(&mut saved, "text", "text.math");
+        flip(&mut saved, "text", "text.bold");
+        flip(&mut saved, "text", "text.link");
         assert_eq!(visible(&saved, "text", TEXT).len(), count - 1);
         reset(&mut saved, "text");
         assert_eq!(saved, Saved::default());

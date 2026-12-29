@@ -19,6 +19,10 @@ impl Board {
     pub(super) fn arrange(&mut self, area: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
         let first = !self.ready;
         let resized = self.area.size != area.size;
+        if self.area.size.width != area.size.width {
+            let board = cx.weak_entity();
+            window.on_next_frame(move |_, cx| drop(board.update(cx, |_, cx| cx.notify())));
+        }
         self.area = area;
         self.ready = true;
         if first || resized && self.is_doc() {

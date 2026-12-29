@@ -52,6 +52,7 @@ pub struct Saved {
     pub desks: BTreeMap<PathBuf, Desk>,
     pub keys: BTreeMap<String, String>,
     pub flipped: BTreeSet<String>,
+    pub slim: bool,
     pub quills: Vec<Quill>,
     pub quill: usize,
     pub rub_parts: bool,
@@ -79,6 +80,7 @@ impl Default for Saved {
             desks: BTreeMap::new(),
             keys: BTreeMap::new(),
             flipped: BTreeSet::new(),
+            slim: false,
             quills: vec![
                 quill(Nib::Pen, "auto", 2.5),
                 quill(Nib::Pen, "#d9501c", 2.5),

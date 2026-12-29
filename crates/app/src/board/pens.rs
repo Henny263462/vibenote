@@ -72,7 +72,7 @@ impl Board {
         div().flex().flex_none().gap(px(1.)).children(quills).when(saved.quills.len() < 8, |bar| bar.child(plus))
     }
 
-    pub(super) fn rubber(&self, saved: &Saved, c: &Colors, cx: &mut Context<Self>) -> Div {
+    pub(super) fn rubber(&self, saved: &Saved, label: impl FnOnce(Stateful<Div>, bool) -> Stateful<Div>, c: &Colors, cx: &mut Context<Self>) -> Div {
         let (icon, name) = crate::strips::face("tool.rub");
         let button = tool_button("tool.rub", icon, self.tool == Tool::Rub, c).tooltip(tip(name, "")).on_click(cx.listener(|board, _, _, cx| {
             let again = board.tool == Tool::Rub && board.pop != Some(Pop::Rub);
@@ -80,7 +80,7 @@ impl Board {
             board.pop = again.then_some(Pop::Rub);
         }));
         let body = self.rub_card(saved.rub_parts, c, cx);
-        self.under(Pop::Rub, button, || body, cx)
+        self.under(Pop::Rub, label(button, self.tool == Tool::Rub), || body, cx)
     }
 
     fn dots(&self, now: Option<&str>, c: &Colors, cx: &mut Context<Self>, pick: fn(&mut Self, &'static str, &mut Context<Self>)) -> Div {

@@ -1,19 +1,22 @@
 use super::bars::tool_name;
+use super::fit::LABEL_SIZE;
 use super::{Board, Said, Tool};
 use crate::commands::{find, keys_of, spell};
 use crate::pointer::shield;
-use crate::strips::{self, FORMS, Mode, PENS, SPLIT};
+use crate::strips::{self, COLOR, FORMAT, FORMS, Mode, PENS, SPLIT, STYLE};
 use crate::theme::Colors;
-use crate::ui::widgets::{card, icon, split, tip, tool_button};
-use gpui::{AnyElement, Context, Div, FontWeight, MouseButton, Stateful, deferred, div, prelude::*, px};
-use vibenote_core::model::Shape;
+use crate::ui::widgets::{card, split, tip, tool_button};
+use gpui::{AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, Window, deferred, div, prelude::*, px};
+use vibenote_core::markdown::Style;
+use vibenote_core::model::{Paper, Shape};
 use vibenote_core::text::Look;
+use vibenote_lang::t;
 
 const SHAPES: &[Shape] = &[Shape::Line, Shape::Arrow, Shape::Rect, Shape::Ellipse, Shape::Triangle];
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Pop {
-    Modes,
+    Style,
     Quill,
     Forms,
     Rub,
@@ -29,42 +32,52 @@ fn head(id: &str) -> Option<(&'static str, u8)> {
     }
 }
 
+struct Now {
+    look: Option<Look>,
+    style: Style,
+    finger: bool,
+}
+
 impl Board {
-    pub fn set_mode(&mut self, mode: Mode, cx: &mut Context<Self>) {
-        (self.mode, self.pop) = (mode, None);
-        match mode {
-            Mode::Draw => self.choose(Tool::Pen, cx),
-            _ if self.tool != Tool::Point => self.choose(Tool::Point, cx),
-            _ => {}
-        }
-        self.mode = mode;
-        cx.notify();
+    pub(super) fn button(&self, id: &'static str, on: bool, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.face_button(id, find(id).map_or("", |command| command.icon), on, c, cx)
     }
 
-    pub(super) fn button(&self, id: &'static str, on: bool, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
+    pub(super) fn face_button(&self, id: &'static str, face: &str, on: bool, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
         let Some(command) = find(id) else { return div().id(id) };
         let keys = spell(&keys_of(command, &self.book.read(cx).saved.keys));
         let color = if on { c.accent } else { c.mid };
         let label = head(id).map(|(label, _)| div().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(color).child(label));
-        tool_button(id, if label.is_some() { "" } else { command.icon }, on, c).children(label).tooltip(tip(command.name(), keys)).on_click(
-            cx.listener(move |board, _, window, cx| {
+        tool_button(id, if label.is_some() { "" } else { face }, on, c).children(label).tooltip(tip(command.name(), keys)).on_click(cx.listener(
+            move |board, _, window, cx| {
                 let focus = board.focus.clone();
                 window.focus(&focus, cx);
                 board.pop = None;
                 if !board.run(id, window, cx) {
                     cx.emit(Said::Run(id));
                 }
-            }),
-        )
+            },
+        ))
     }
 
-    fn is_on(&self, id: &str, look: Option<Look>, finger: bool) -> bool {
+    fn is_on(&self, id: &str, now: &Now) -> bool {
+        let (look, style) = (now.look, now.style);
         match id {
+            "text.bold" => style.bold,
+            "text.italic" => style.italic,
+            "text.under" => style.under,
+            "text.strike" => style.strike,
+            "text.marker" => style.marked,
+            "text.code" => style.code,
+            "paper.plain" => self.page.layout.background == Paper::Plain,
+            "paper.dots" => self.page.layout.background == Paper::Dots,
+            "paper.grid" => self.page.layout.background == Paper::Grid,
+            "paper.lines" => self.page.layout.background == Paper::Lines,
             "text.list" => look == Some(Look::Bullet),
             "text.numbers" => look == Some(Look::Number),
             "text.task" => look == Some(Look::Task),
             "text.quote" => look == Some(Look::Quote),
-            "tool.finger" => finger,
+            "tool.finger" => now.finger,
             _ if id.starts_with("tool.") => tool_name(self.tool) == id,
             _ => head(id).is_some_and(|(_, level)| look == Some(Look::Heading(level))),
         }
@@ -85,52 +98,7 @@ impl Board {
         })
     }
 
-    fn modes(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
-        let hover = c.hover;
-        let button = div()
-            .id("mode")
-            .h(px(30.))
-            .px(px(10.))
-            .flex()
-            .items_center()
-            .gap(px(7.))
-            .rounded(px(8.))
-            .bg(c.hover)
-            .cursor_pointer()
-            .text_size(px(13.))
-            .font_weight(FontWeight::MEDIUM)
-            .child(icon(self.mode.icon(), 15., c.accent))
-            .child(self.mode.name())
-            .child(icon("down", 13., c.low))
-            .on_click(cx.listener(|board, _, _, cx| {
-                board.pop = (board.pop != Some(Pop::Modes)).then_some(Pop::Modes);
-                cx.notify();
-            }));
-        let modes = Mode::ALL.into_iter();
-        let rows: Vec<_> = modes
-            .map(|mode| {
-                let on = mode == self.mode;
-                div()
-                    .id(mode.key())
-                    .h(px(34.))
-                    .px(px(10.))
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .rounded(px(7.))
-                    .cursor_pointer()
-                    .when(on, |row| row.bg(c.hover))
-                    .hover(move |style| style.bg(hover))
-                    .child(icon(mode.icon(), 15., if on { c.accent } else { c.low }))
-                    .child(mode.name())
-                    .on_click(cx.listener(move |board, _, _, cx| board.set_mode(mode, cx)))
-            })
-            .collect();
-        let list = card(c).p(px(5.)).w(px(190.)).flex().flex_col().gap(px(1.)).text_size(px(13.)).children(rows);
-        self.under(Pop::Modes, button, || list, cx)
-    }
-
-    fn forms(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
+    fn forms(&self, label: impl FnOnce(Stateful<Div>, bool) -> Stateful<Div>, c: &Colors, cx: &mut Context<Self>) -> Div {
         let now = if let Tool::Form(_) = self.tool { self.tool } else { Tool::Form(Shape::Rect) };
         let name = if self.tool == now { find(tool_name(now)).map_or("shapes", |command| command.icon) } else { "shapes" };
         let button =
@@ -140,46 +108,79 @@ impl Board {
                 board.pop = pop;
             }));
         let shapes: Vec<_> = SHAPES.iter().map(|shape| self.button(tool_name(Tool::Form(*shape)), self.tool == Tool::Form(*shape), c, cx)).collect();
-        self.under(Pop::Forms, button, || card(c).p(px(4.)).flex().gap(px(2.)).children(shapes), cx)
+        self.under(Pop::Forms, label(button, self.tool == now), || card(c).p(px(4.)).flex().gap(px(2.)).children(shapes), cx)
     }
 
-    pub(super) fn strip(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
-        let look = self.edit.as_ref().filter(|_| self.is_writing()).map(|edit| edit.buffer.look());
+    fn part(&self, id: &'static str, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
+        let (name, title) = strips::face(id);
+        tool_button(id, name, false, c)
+            .tooltip(tip(title, ""))
+            .on_click(cx.listener(move |_, event: &ClickEvent, _, cx| cx.emit(Said::Style(event.position(), id))))
+    }
+
+    fn suits(&self, id: &str, advanced: bool) -> bool {
+        match id {
+            "table.advance" => !advanced,
+            "table.simple" | "table.fill" | FORMAT | COLOR => advanced,
+            _ => true,
+        }
+    }
+
+    pub(super) fn strip(&self, c: &Colors, window: &Window, cx: &mut Context<Self>) -> Div {
         let saved = self.book.read(cx).saved.clone();
-        let starred = saved.desk_now().starred.contains(&self.page.path);
         let strip = self.mode.key();
-        let tools: Vec<AnyElement> = strips::visible(&saved, strip, &strips::items(strip))
-            .into_iter()
-            .map(|id| match id {
+        let now = Now {
+            look: self.edit.as_ref().filter(|_| self.is_writing()).map(|edit| edit.buffer.look()),
+            style: self.style_here(),
+            finger: saved.finger,
+        };
+        let advanced = self.mode == Mode::Table && self.here().is_some_and(|(table, _)| table.grid.look.is_some());
+        let mut ids = strips::visible(&saved, strip, &strips::items(strip));
+        ids.retain(|id| self.suits(id, advanced));
+        ids.dedup();
+        let fit = self.squeeze(strip, ids, &saved, window);
+        let named = |id: &str| strips::label(strip, id).filter(|_| fit.labels);
+        let label = |button: Stateful<Div>, id: &str, on: bool| match named(id) {
+            Some(text) => button
+                .w_auto()
+                .px(px(7.))
+                .gap(px(6.))
+                .child(div().flex_none().text_size(px(LABEL_SIZE)).text_color(if on { c.accent } else { c.text }).child(text)),
+            None => button,
+        };
+        let tools: Vec<AnyElement> = fit
+            .shown
+            .iter()
+            .map(|id| match *id {
                 SPLIT => split(c).into_any_element(),
                 PENS => self.pens(&saved, c, cx).into_any_element(),
-                FORMS => self.forms(c, cx).into_any_element(),
-                "tool.rub" => self.rubber(&saved, c, cx).into_any_element(),
-                _ => self.button(id, self.is_on(id, look, saved.finger), c, cx).into_any_element(),
+                STYLE => self.style_field(now.look, c, cx).into_any_element(),
+                FORMS => self.forms(|button, on| label(button, FORMS, on), c, cx).into_any_element(),
+                "tool.rub" => self.rubber(&saved, |button, on| label(button, "tool.rub", on), c, cx).into_any_element(),
+                FORMAT | COLOR => label(self.part(id, c, cx), id, false).into_any_element(),
+                _ => {
+                    let on = self.is_on(id, &now);
+                    label(self.button(id, on, c, cx), id, on).into_any_element()
+                }
             })
             .collect();
-        let step = |id: &'static str, on: bool, cx: &mut Context<Self>| self.button(id, false, c, cx).when(!on, |button| button.opacity(0.35));
+        let rest = fit.rest;
         div()
-            .h(px(42.))
+            .h(px(40.))
             .flex_none()
             .flex()
             .items_center()
             .gap(px(1.))
             .px(px(8.))
-            .border_b_1()
-            .border_color(c.line)
             .bg(c.panel)
             .on_mouse_down(MouseButton::Right, cx.listener(move |_, event: &gpui::MouseDownEvent, _, cx| cx.emit(Said::Strip(event.position, strip))))
-            .child(self.modes(c, cx))
-            .child(split(c))
-            .child(div().flex_1().min_w_0().flex().items_center().gap(px(1.)).overflow_hidden().children(tools))
-            .child(step("edit.undo", self.can_undo(), cx))
-            .child(step("edit.redo", self.can_redo(), cx))
-            .child(split(c))
-            .child(self.button("page.star", starred, c, cx))
-            .child(
-                tool_button("more", "more", false, c)
-                    .on_click(cx.listener(|_, event: &gpui::ClickEvent, _, cx| cx.emit(Said::More(event.position())))),
-            )
+            .children(tools)
+            .when(!rest.is_empty(), |bar| {
+                bar.child(
+                    tool_button("rest", "more-right", false, c)
+                        .tooltip(tip(t("More tools"), ""))
+                        .on_click(cx.listener(move |_, event: &ClickEvent, _, cx| cx.emit(Said::Rest(event.position(), rest.clone())))),
+                )
+            })
     }
 }

@@ -153,6 +153,24 @@ impl Main {
         Menu { at, entries }
     }
 
+    pub(super) fn rest_menu(&self, at: Point<Pixels>, board: &Entity<Board>, ids: &[&'static str], cx: &Context<Self>) -> Menu {
+        let mut entries = Vec::new();
+        for id in ids.iter().copied() {
+            match id {
+                strips::SPLIT => entries.push(Entry::Split),
+                strips::PENS => entries.push(Entry::of("tool.pen", cx)),
+                strips::FORMS => entries.extend(list(&["tool.line", "tool.arrow", "tool.rect", "tool.ellipse", "tool.triangle"], cx)),
+                strips::STYLE => entries.extend(list(&["text.plain", "text.h1", "text.h2", "text.h3", "text.h4"], cx)),
+                strips::FORMAT | strips::COLOR => {
+                    let (board, (icon, title)) = (board.clone(), strips::face(id));
+                    entries.push(Entry::keyed(icon, title, "›", move |main, _, cx| main.menu = Some(main.style_menu(at, &board, id, cx))));
+                }
+                _ => entries.push(Entry::of(id, cx)),
+            }
+        }
+        Menu { at, entries }
+    }
+
     pub(super) fn more_menu(&self, at: Point<Pixels>, cx: &Context<Self>) -> Menu {
         let old = self.board().is_some_and(|board| !board.read(cx).is_doc());
         let mut ids = vec!["page.rename", "page.twin", "page.star", "page.link", "|"];

@@ -8,6 +8,7 @@ mod charts;
 mod clip;
 mod edit;
 pub mod find;
+mod fit;
 mod handles;
 mod hover;
 mod insert;
@@ -26,7 +27,9 @@ mod signs;
 mod stage;
 mod strip;
 mod strokes;
+mod styles;
 mod suggest;
+mod tabs;
 mod touch;
 mod typing;
 mod undo;
@@ -72,6 +75,8 @@ pub enum Said {
     Choose(Vec<PathBuf>, Option<vibenote_core::ink::Spot>),
     More(Point<Pixels>),
     Strip(Point<Pixels>, &'static str),
+    Style(Point<Pixels>, &'static str),
+    Rest(Point<Pixels>, Vec<&'static str>),
     Problem(String),
     Note(String),
 }
@@ -91,6 +96,7 @@ pub struct Board {
     pub area: Bounds<Pixels>,
     pub tool: Tool,
     pub mode: Mode,
+    last: Mode,
     pub edit: Option<Edit>,
     pub picked: Picked,
     pub drag: Option<Drag>,
@@ -158,6 +164,7 @@ impl Board {
             area: Bounds::default(),
             tool: Tool::Point,
             mode: Mode::Text,
+            last: Mode::Text,
             edit: None,
             picked: Picked::default(),
             drag: None,

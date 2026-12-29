@@ -229,6 +229,8 @@ impl Main {
             Said::Menu(at) => self.menu = Some(self.board_menu(*at, board, cx)),
             Said::Choose(paths, spot) => self.menu = Some(self.file_menu(window.mouse_position(), board, paths, *spot)),
             Said::Strip(at, strip) => self.menu = Some(self.strip_menu(*at, strip, cx)),
+            Said::Style(at, id) => self.menu = Some(self.style_menu(*at, board, id, cx)),
+            Said::Rest(at, ids) => self.menu = Some(self.rest_menu(*at, board, ids, cx)),
             Said::More(at) => self.menu = Some(self.more_menu(*at, cx)),
             Said::Problem(text) => self.say(text.clone(), true, cx),
             Said::Note(text) => self.say(text.clone(), false, cx),

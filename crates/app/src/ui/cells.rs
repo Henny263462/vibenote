@@ -3,6 +3,7 @@ use super::menu::{Act, Entry, Menu};
 use super::window::Main;
 use crate::board::Board;
 use crate::sheet::FILLS;
+use crate::strips::FORMAT;
 use gpui::{Context, Entity, Pixels, Point};
 use std::rc::Rc;
 use vibenote_core::calc::{Value, comma};
@@ -42,6 +43,12 @@ impl Main {
         let turn = if advanced { "table.simple" } else { "table.advance" };
         entries.extend(list(&["|", turn, "|", "table.row.delete", "table.column.delete", "table.delete"], cx));
         Menu { at, entries }
+    }
+
+    pub(super) fn style_menu(&self, at: Point<Pixels>, board: &Entity<Board>, id: &str, cx: &Context<Self>) -> Menu {
+        let part = if id == FORMAT { Part::Format } else { Part::Fill };
+        let whole = part == Part::Format || board.read(cx).here().is_some_and(|here| here.1.row == 0);
+        self.part_menu(at, board, part, whole, cx)
     }
 
     fn part_menu(&self, at: Point<Pixels>, board: &Entity<Board>, part: Part, whole: bool, cx: &Context<Self>) -> Menu {
