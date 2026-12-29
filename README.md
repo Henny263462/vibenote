@@ -87,6 +87,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 **Ink**
 - Pens with pressure, marker, two kinds of eraser, lasso, shapes
 - Right-click a pen to change it: any color, any width, pressure on or off, duplicate, delete. Drag the pens to sort them
+- Turn handwriting into text: circle it with the lasso and choose "Turn handwriting into text". Lists stay lists, drawings stay drawings. The search finds words in handwriting too, without changing anything. This uses the recognition of Windows and stays on the computer
 - Hold the pen still at the end of a stroke and it becomes a clean line, circle, rectangle or triangle
 - Move, scale, turn and recolour what you have drawn
 
@@ -166,6 +167,7 @@ Neither exists yet. The documents describe the plan.
 | `crates/lang` | The languages of the interface. One JSON file for each |
 | `crates/spell` | Spelling: finds words and languages, asks Windows or a dictionary, own rules |
 | `crates/import` | Import from Obsidian and OneNote. Reads OneNote files with [onenote_parser](https://github.com/msiemens/onenote.rs) |
+| `crates/hand` | Reads handwriting with the recognition of Windows |
 | `crates/bell` | Reminders through the notifications of Windows |
 | `crates/update` | Finds, loads and installs new versions |
 | `crates/app` | The program |

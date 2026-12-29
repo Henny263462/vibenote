@@ -1,0 +1,10 @@
+[package]
+name = "vibenote-hand"
+version.workspace = true
+license.workspace = true
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Foundation_Numerics", "UI_Input_Inking", "UI_Input_Inking_Analysis"] }
+windows-collections = "0.3"

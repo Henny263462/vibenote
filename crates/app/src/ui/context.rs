@@ -107,6 +107,9 @@ impl Main {
             ids.extend(["edit.cut", "edit.copy"]);
         }
         ids.push("edit.paste");
+        if !board.picked.strokes.is_empty() {
+            ids.extend(["|", "pick.read", "pick.read.copy", "|"]);
+        }
         if picked {
             ids.extend(["edit.twin", "|", "pick.front", "pick.back", "pick.lock", "|", "edit.delete"]);
         } else if writing && board.in_table() {

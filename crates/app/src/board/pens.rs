@@ -161,7 +161,7 @@ impl Board {
         };
         let strokes = !self.picked.strokes.is_empty();
         let (top, low) = (self.dot([frame.left, frame.top]) - self.area.origin, self.dot([frame.right, frame.bottom]) - self.area.origin);
-        let wide = px(if strokes { 420. } else { 170. });
+        let wide = px(if strokes { 460. } else { 170. });
         let left = ((top.x + low.x - wide) / 2.).min(self.area.size.width - wide - px(8.)).max(px(8.));
         let above = top.y - px(66.);
         let high = if above > px(6.) { above } else { (low.y + px(22.)).min(self.area.size.height - px(56.)).max(px(8.)) };
@@ -172,7 +172,7 @@ impl Board {
             .flex()
             .items_center()
             .gap(px(2.))
-            .when(strokes, |bar| bar.child(self.dots(c, cx)).child(split(c)))
+            .when(strokes, |bar| bar.child(self.dots(c, cx)).child(split(c)).child(act("pick.read", cx)))
             .when(!self.picked.items.is_empty(), |bar| bar.child(act("pick.front", cx)).child(act("pick.back", cx)).child(act("pick.lock", cx)))
             .child(act("edit.twin", cx))
             .child(act("edit.delete", cx));

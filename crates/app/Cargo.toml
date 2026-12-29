@@ -32,6 +32,7 @@ smallvec = "1"
 vibenote-bell = { path = "../bell" }
 vibenote-dig = { path = "../dig" }
 vibenote-core = { path = "../core" }
+vibenote-hand = { path = "../hand" }
 vibenote-import = { path = "../import" }
 vibenote-lang = { path = "../lang" }
 vibenote-spell = { path = "../spell" }

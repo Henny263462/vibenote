@@ -10,6 +10,7 @@ use gpui::{
     ClickEvent, Context, Div, FontWeight, HighlightStyle, Pixels, Point, SharedString, Stateful, StyledText, Task, Window, div, prelude::*, px,
 };
 use vibenote_core::search::{Found, Hit, Shown, search};
+use vibenote_core::vault::{split, title};
 use vibenote_lang::{many, t, tf};
 
 const MOST: usize = 80;
@@ -98,8 +99,12 @@ impl Side {
 
     fn hit(&self, index: usize, hit: &Hit, c: &Colors, cx: &mut Context<Self>) -> Div {
         let hover = c.hover;
-        let folder = vibenote_core::vault::split(&hit.path).0.replace('/', " / ");
-        let mark = if hit.file {
+        let drawn = hit.home.as_deref().filter(|_| !hit.lines.is_empty() && hit.path.to_lowercase().ends_with(".svg"));
+        let folder = split(drawn.unwrap_or(&hit.path)).0.replace('/', " / ");
+        let name = drawn.map_or_else(|| hit.title.clone(), |home| title(home).to_string());
+        let mark = if drawn.is_some() {
+            div().size(px(17.)).flex_none().flex().items_center().justify_center().child(icon("pen", 14., c.low))
+        } else if hit.file {
             let (color, label, _) = badge(&hit.title);
             let label = div().text_size(px(6.5)).font_weight(FontWeight::BOLD).text_color(gpui::white()).child(label);
             div().size(px(17.)).flex_none().flex().items_center().justify_center().rounded(px(4.)).bg(color).child(label)
@@ -143,7 +148,7 @@ impl Side {
                     .text_size(px(13.))
                     .hover(move |style| style.bg(hover))
                     .child(mark)
-                    .child(div().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(hit.title.clone()))
+                    .child(div().min_w_0().truncate().font_weight(FontWeight::MEDIUM).child(name))
                     .child(div().flex_1().min_w(px(20.)).truncate().text_size(px(11.)).text_color(c.low).child(folder))
                     .on_click(cx.listener(move |_, event: &ClickEvent, _, cx| cx.emit(head.clone().fresh(event.modifiers().control)))),
             )

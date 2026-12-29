@@ -7323,6 +7323,7 @@ dependencies = [
  "vibenote-bell",
  "vibenote-core",
  "vibenote-dig",
+ "vibenote-hand",
  "vibenote-import",
  "vibenote-lang",
  "vibenote-spell",
@@ -7375,6 +7376,15 @@ dependencies = [
  "roxmltree",
  "tempfile",
  "zip",
+]
+
+[[package]]
+name = "vibenote-hand"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "windows 0.62.2",
+ "windows-collections 0.3.2",
 ]
 
 [[package]]

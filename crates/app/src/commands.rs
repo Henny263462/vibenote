@@ -158,6 +158,8 @@ pub const COMMANDS: &[Command] = &[
     c("pick.front", "Bring selection to front", "front", ""),
     c("pick.back", "Send selection to back", "behind", ""),
     c("pick.lock", "Lock selection", "lock", ""),
+    c("pick.read", "Turn handwriting into text", "reads", ""),
+    c("pick.read.copy", "Copy handwriting as text", "reads", ""),
     c("pick.unlock", "Unlock everything", "unlock", ""),
     c("paper.plain", "Paper: blank", "page", ""),
     c("paper.dots", "Paper: dotted", "dots", ""),

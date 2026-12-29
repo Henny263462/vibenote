@@ -16,6 +16,13 @@ fn hash(value: impl Hash) -> u64 {
     hasher.finish()
 }
 
+fn hand(file: &Path) -> Option<String> {
+    let sketch = vibenote_core::ink::svg::read(&std::fs::read_to_string(file).ok()?)?;
+    let (_, lines) = crate::board::lines_of(sketch.strokes.iter());
+    let ready = !lines.is_empty() && vibenote_hand::is_ready();
+    ready.then(|| vibenote_hand::read(&lines, false).ok()).flatten().map(|rows| vibenote_hand::text_of(&rows))
+}
+
 fn words(file: &Path, stamp: u64) -> String {
     let store = crate::saved::folder().join("texts");
     let front = format!("{:016x}", hash(file));
@@ -23,8 +30,10 @@ fn words(file: &Path, stamp: u64) -> String {
     if let Ok(text) = std::fs::read_to_string(&kept) {
         return text;
     }
-    let text = catch_unwind(AssertUnwindSafe(|| vibenote_dig::text(file))).ok().flatten().unwrap_or_default();
-    if vibenote_dig::is_paged(&file.to_string_lossy()) && std::fs::create_dir_all(&store).is_ok() {
+    let drawn = file.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("svg"));
+    let look = || if drawn { hand(file) } else { vibenote_dig::text(file) };
+    let text = catch_unwind(AssertUnwindSafe(look)).ok().flatten().unwrap_or_default();
+    if (drawn || vibenote_dig::is_paged(&file.to_string_lossy())) && std::fs::create_dir_all(&store).is_ok() {
         let old = std::fs::read_dir(&store).into_iter().flatten().flatten().map(|entry| entry.path());
         old.filter(|path| path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(&front)))
             .for_each(|path| drop(std::fs::remove_file(path)));

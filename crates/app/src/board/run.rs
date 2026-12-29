@@ -12,7 +12,7 @@ impl Board {
         if self.maker_run(id, cx) {
             return true;
         }
-        if self.run_file(id, cx) || self.run_spell(id, cx) || self.run_chart(id, cx) {
+        if self.run_reads(id, cx) || self.run_file(id, cx) || self.run_spell(id, cx) || self.run_chart(id, cx) {
             return true;
         }
         let writing = self.edit.is_some();
