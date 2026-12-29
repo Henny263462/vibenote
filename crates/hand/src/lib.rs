@@ -2,15 +2,41 @@ mod reading;
 
 pub use reading::{Row, text_of};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::collections::{HashMap, HashSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::OnceLock;
+use std::sync::mpsc::{Sender, channel};
 use windows::Foundation::Point;
 use windows::UI::Input::Inking::Analysis::{InkAnalysisInkBullet, InkAnalysisLine, InkAnalysisNodeKind, InkAnalysisStrokeKind, InkAnalyzer};
 use windows::UI::Input::Inking::{InkRecognizerContainer, InkStrokeBuilder};
 use windows::core::Interface;
 use windows_collections::{IIterable, IVectorView};
 
+type Job = Box<dyn FnOnce() + Send>;
+
+fn alone<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    static QUEUE: OnceLock<Sender<Job>> = OnceLock::new();
+    let queue = QUEUE.get_or_init(|| {
+        let (send, jobs) = channel::<Job>();
+        std::thread::spawn(move || jobs.into_iter().for_each(|job| drop(catch_unwind(AssertUnwindSafe(job)))));
+        send
+    });
+    let (send, done) = channel();
+    queue.send(Box::new(move || drop(send.send(work())))).ok()?;
+    done.recv().ok()
+}
+
 pub fn is_ready() -> bool {
+    alone(find_recognizer).unwrap_or(false)
+}
+
+pub fn read(strokes: &[Vec<[f32; 2]>], sure: bool) -> Result<Vec<Row>> {
+    let strokes = strokes.to_vec();
+    alone(move || read_here(&strokes, sure)).context("handwriting")?
+}
+
+fn find_recognizer() -> bool {
     InkRecognizerContainer::new().and_then(|all| all.GetRecognizers()?.Size()).is_ok_and(|count| count > 0)
 }
 
@@ -78,7 +104,7 @@ impl Sorter {
     }
 }
 
-pub fn read(strokes: &[Vec<[f32; 2]>], sure: bool) -> Result<Vec<Row>> {
+fn read_here(strokes: &[Vec<[f32; 2]>], sure: bool) -> Result<Vec<Row>> {
     let all = || (0..strokes.len()).filter(|place| !strokes[*place].is_empty());
     let drawn = Sorter::run(strokes, all(), false)?.drawn()?;
     let rows = Sorter::run(strokes, all().filter(|place| !drawn.contains(place)), true)?.rows()?;

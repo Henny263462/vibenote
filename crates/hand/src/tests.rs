@@ -25,3 +25,14 @@ fn reads_handwriting() {
     assert_eq!(used, (0..strokes.len() - 2).collect::<Vec<_>>());
     assert!(read(&[], true).unwrap().is_empty());
 }
+
+#[test]
+#[ignore = "needs the handwriting recognition of Windows"]
+fn reads_from_many_threads() {
+    let strokes = sample();
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| (0..12).for_each(|_| assert_eq!(read(&strokes, false).unwrap().len(), 4)));
+        }
+    });
+}
