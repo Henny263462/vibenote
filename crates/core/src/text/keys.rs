@@ -1,5 +1,7 @@
 use super::{Buffer, spots};
-use crate::markdown::{Align, Block, Line, aligns, cells, lines, tidy};
+use crate::calc::Spot;
+use crate::markdown::{Block, Line, cells, lines};
+use crate::sheet::{Grid, Table};
 
 const STEP: &str = "    ";
 
@@ -47,6 +49,7 @@ impl Buffer {
             Block::Quote { .. } => text[..line.content - line.range.start].to_string(),
             Block::Callout { .. } => "> ".into(),
             Block::Code => indent,
+            Block::TableHead | Block::TableRow if self.is_sheet() => return self.next_row(),
             Block::TableHead | Block::TableRow => return self.new_row(&line),
             _ => String::new(),
         };
@@ -100,13 +103,31 @@ impl Buffer {
             Some(cell) => (self.anchor, self.head) = (cell.start, cell.end),
             None if !back => {
                 let last = rows.iter().rfind(|row| row.group == line.group).cloned();
-                if let Some(last) = last {
+                if self.is_sheet() {
+                    self.table(|grid, spot| {
+                        grid.add_row(spot.row + 1);
+                        Spot { row: spot.row + 1, column: 0 }
+                    });
+                } else if let Some(last) = last {
                     self.go(last.range.end, false);
                     self.new_row(&last);
                 }
             }
             None => {}
         }
+    }
+
+    pub fn is_sheet(&self) -> bool {
+        Table::at(&self.text, self.head).is_some_and(|table| table.grid.look.is_some())
+    }
+
+    fn next_row(&mut self) {
+        self.table(|grid, spot| {
+            if spot.row + 1 == grid.rows.len() {
+                grid.add_row(spot.row + 1);
+            }
+            Spot { row: spot.row + 1, ..spot }
+        });
     }
 
     pub(super) fn touched(&self) -> Vec<Line> {
@@ -211,28 +232,15 @@ impl Buffer {
         self.renumber();
     }
 
-    pub fn table(&mut self, change: impl FnOnce(&mut Vec<Vec<String>>, &mut Vec<Align>, usize, usize)) {
-        let line = self.current();
-        if !line.grouped() || !spots::in_table(&self.text, self.head) {
-            return;
-        }
-        let rows: Vec<Line> = lines(&self.text).into_iter().filter(|row| row.group == line.group).collect();
-        let (Some(first), Some(last)) = (rows.first(), rows.last()) else { return };
-        let whole = first.range.start..last.range.end;
-        let kinds = rows.iter().find(|row| row.block == Block::TableRule).map(|row| aligns(&self.text[row.range.clone()])).unwrap_or_default();
-        let body: Vec<&Line> = rows.iter().filter(|row| row.block != Block::TableRule).collect();
-        let row = body.iter().position(|row| row.range == line.range).unwrap_or(0);
-        let column = spots(&self.text, &line).iter().position(|cell| cell.start <= self.head && self.head <= cell.end).unwrap_or(0);
-        let part =
-            |row: &&Line| cells(&self.text[row.range.clone()]).into_iter().map(|cell| self.text[row.range.clone()][cell].to_string()).collect();
-        let mut table: Vec<Vec<String>> = body.iter().map(part).collect();
-        let mut kinds = kinds;
-        let columns = table.iter().map(Vec::len).max().unwrap_or(1);
-        table.iter_mut().for_each(|row| row.resize(columns, String::new()));
-        kinds.resize(columns, Align::Left);
-        change(&mut table, &mut kinds, row, column);
-        let new = if table.is_empty() || table[0].is_empty() { String::new() } else { tidy(&table, &kinds) };
-        self.text.replace_range(whole.clone(), &new);
-        self.go(whole.start + 2, false);
+    pub fn table(&mut self, change: impl FnOnce(&mut Grid, Spot) -> Spot) {
+        let Some(mut table) = Table::at(&self.text, self.head) else { return };
+        let Some(spot) = table.spot(self.head) else { return };
+        let spot = change(&mut table.grid, spot);
+        let start = table.range.start;
+        self.text.replace_range(table.range, &table.grid.write());
+        let new = Table::at(&self.text, start);
+        let cell = new.and_then(|table| table.cells.get(spot.row.min(table.cells.len() - 1))?.get(spot.column).cloned());
+        let at = cell.map_or(self.near(start.min(self.text.len())), |cell| cell.end);
+        self.go(at, false);
     }
 }

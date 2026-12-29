@@ -13,6 +13,13 @@ pub use fuzzy::fuzzy;
 pub use query::{Has, Query, Term};
 pub use rank::search;
 
+pub fn day_of(text: &str) -> Option<jiff::civil::Date> {
+    text.contains(['.', '-'])
+        .then(|| when::days(&text.to_lowercase(), jiff::civil::date(2000, 1, 1)))?
+        .filter(|(from, to)| from == to)
+        .map(|days| days.0)
+}
+
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;

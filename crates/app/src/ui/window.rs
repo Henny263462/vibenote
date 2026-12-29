@@ -30,6 +30,7 @@ pub struct Main {
     pub(super) shut: Vec<String>,
     pub(super) trail: Vec<String>,
     pub(super) step: usize,
+    pub(super) grown: bool,
     pub(super) views: HashMap<String, View>,
     _watch: Vec<Subscription>,
 }
@@ -67,6 +68,7 @@ impl Main {
             shut: Vec::new(),
             trail: Vec::new(),
             step: 0,
+            grown: false,
             views: HashMap::new(),
             _watch: watch,
         };
@@ -238,6 +240,9 @@ impl Main {
 impl Render for Main {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
+        if let Some(board) = self.board().filter(|board| board.read(cx).show.is_some()) {
+            return div().size_full().relative().bg(c.panel).text_color(c.text).font_family(FONT).child(board);
+        }
         let saved = &book(cx).read(cx).saved;
         let (side, wide) = (saved.side, saved.side_width);
         let ready = book(cx).read(cx).vault.is_some();

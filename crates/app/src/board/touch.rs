@@ -49,12 +49,33 @@ fn click(at: Point<Pixels>, button: MouseButton, count: usize, window: &mut Wind
 
 impl Board {
     pub fn finger(&mut self, finger: Finger, window: &mut Window, cx: &mut Context<Self>) {
+        if self.show.is_some() {
+            return self.finger_show(finger, window, cx);
+        }
         match finger.phase {
             Phase::Down => self.finger_down(finger, window, cx),
             Phase::Move => self.finger_moved(finger, cx),
             Phase::Up => self.finger_up(finger, window, cx),
         }
         cx.notify();
+    }
+
+    fn finger_show(&mut self, finger: Finger, window: &mut Window, cx: &mut Context<Self>) {
+        match finger.phase {
+            Phase::Down => (self.touch.start, self.touch.down) = (finger.at, Vec::new()),
+            Phase::Move => {}
+            Phase::Up => {
+                let by = finger.at - self.touch.start;
+                if by.x.abs() > px(50.) && by.x.abs() > by.y.abs() {
+                    self.turn(by.x < px(0.), cx);
+                } else if far(self.touch.start, finger.at) <= STILL {
+                    click(finger.at, MouseButton::Left, 1, window, cx);
+                } else {
+                    self.show_wheel(by.y.as_f32(), cx);
+                }
+            }
+        }
+        self.stir(cx);
     }
 
     fn pair(&self) -> Option<(Point<Pixels>, f32)> {

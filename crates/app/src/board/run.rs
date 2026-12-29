@@ -1,15 +1,16 @@
 use super::{Board, Tool};
 use gpui::{Context, Window, px};
-use vibenote_core::markdown::Align;
 use vibenote_core::model::{Paper, Shape};
 use vibenote_core::text::Look;
+
+pub const SHEET: &str = "|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n<!-- sheet {} -->";
 
 impl Board {
     pub fn run(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.maker_run(id, cx) {
             return true;
         }
-        if self.run_file(id, cx) {
+        if self.run_file(id, cx) || self.run_chart(id, cx) {
             return true;
         }
         let writing = self.edit.is_some();
@@ -106,6 +107,7 @@ impl Board {
                 }
             }),
             "insert.table" => block(self, "|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |", 2, cx),
+            "insert.sheet" => block(self, SHEET, 2, cx),
             "insert.code" => block(self, "```\n\n```", 4, cx),
             "insert.math" => self.make_formula(true, cx),
             "insert.line" => block(self, "---\n", 4, cx),
@@ -114,36 +116,6 @@ impl Board {
             "text.down" => self.alter(false, cx, |buffer| buffer.move_lines(true)),
             _ => return false,
         }
-        true
-    }
-
-    fn run_table(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
-        let Some(what) = id.strip_prefix("table.") else { return false };
-        let what = what.to_string();
-        self.alter(false, cx, |buffer| {
-            buffer.table(|rows, aligns, row, column| {
-                let wide = aligns.len();
-                match what.as_str() {
-                    "row.above" => rows.insert(row.max(1), vec![String::new(); wide]),
-                    "row.below" => rows.insert(row + 1, vec![String::new(); wide]),
-                    "row.delete" if rows.len() > 1 => drop(rows.remove(row)),
-                    "column.left" | "column.right" => {
-                        let at = if what.ends_with("left") { column } else { column + 1 };
-                        rows.iter_mut().for_each(|row| row.insert(at, String::new()));
-                        aligns.insert(at, Align::Left);
-                    }
-                    "column.delete" => {
-                        rows.iter_mut().for_each(|row| drop(row.remove(column)));
-                        aligns.remove(column);
-                    }
-                    "align.left" => aligns[column] = Align::Left,
-                    "align.center" => aligns[column] = Align::Center,
-                    "align.right" => aligns[column] = Align::Right,
-                    "delete" => rows.clear(),
-                    _ => {}
-                }
-            });
-        });
         true
     }
 

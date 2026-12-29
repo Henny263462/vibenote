@@ -49,6 +49,10 @@ impl Board {
 
     pub fn paste(&mut self, plain: bool, cx: &mut Context<Self>) {
         let Some(item) = crate::pocket::take(cx) else { return };
+        let text = item.text().unwrap_or_default();
+        if !plain && self.paste_cells(&text, cx) {
+            return;
+        }
         for entry in item.entries() {
             match entry {
                 ClipboardEntry::Image(image) if !plain => {

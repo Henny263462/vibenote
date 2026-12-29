@@ -5,7 +5,6 @@ use super::{Board, Place, Said, Tool};
 use crate::sheet::Act;
 use gpui::{Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, Window, point, px};
 use vibenote_core::ink::{Frame, Spot, far};
-use vibenote_core::markdown::Target;
 use vibenote_core::model::Kind;
 use vibenote_core::page::MAIN;
 
@@ -18,15 +17,21 @@ pub enum Drag {
     Rub { at: Spot, hit: bool },
     Change(Change),
     Widen { id: String, from: Spot, wide: f32, began: bool },
+    Column { column: usize, from: Spot, wide: f32 },
+    Refer { put: std::ops::Range<usize>, from: vibenote_core::calc::Spot },
 }
 
 impl Board {
     pub(super) fn down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.show.is_some() {
+            return self.show_down(event, window, cx);
+        }
         let focus = self.focus.clone();
         window.focus(&focus, cx);
         self.mouse = event.position;
         (self.suggest, self.pop) = (None, None);
         self.close_maker(cx);
+        self.charter = None;
         let spot = self.spot(event.position);
         match event.button {
             MouseButton::Middle => return self.pan(event.position),
@@ -121,6 +126,9 @@ impl Board {
 
     fn press_text(&mut self, place: Place, event: &MouseDownEvent, cx: &mut Context<Self>) {
         let at = self.index_at(&place, event.position);
+        if self.refer(&place, at, false, cx) {
+            return;
+        }
         let extend = event.modifiers.shift && self.edit.as_ref().is_some_and(|edit| edit.place == place);
         if extend {
             self.set_head(at, cx);
@@ -160,7 +168,7 @@ impl Board {
     }
 
     fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        self.aimed = None;
+        (self.aimed, self.charted) = (None, None);
         match self.over_at(at, false) {
             Over::Text(id) | Over::Math(id) => {
                 let place = Place::Item(id);
@@ -181,6 +189,9 @@ impl Board {
     }
 
     pub(super) fn moved(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
+        if self.show.is_some() {
+            return self.show_moved(event, cx);
+        }
         self.mouse = event.position;
         let spot = self.spot(event.position);
         let shift = event.modifiers.shift;
@@ -214,6 +225,14 @@ impl Board {
             Some(Drag::Draw(_)) => self.draw_to(spot, 0.5, shift, cx),
             Some(Drag::Rub { .. }) => self.rub_to(spot, cx),
             Some(Drag::Change(_)) => self.change_to(spot, shift, cx),
+            Some(Drag::Column { column, from, wide }) => {
+                let (column, new) = (*column, (*wide + spot[0] - from[0]).clamp(34., 900.).round());
+                self.widen_column(column, new, cx);
+            }
+            Some(Drag::Refer { put, from }) => {
+                let (put, from) = (put.clone(), *from);
+                self.refer_to(put, from, event.position, cx);
+            }
             Some(Drag::Widen { id, from, wide, began }) => {
                 let (id, new, first) = (id.clone(), (*wide + spot[0] - from[0]).max(80.).round(), !*began);
                 *began = true;
@@ -257,6 +276,9 @@ impl Board {
 
     pub(super) fn wheel(&mut self, event: &ScrollEvent, cx: &mut Context<Self>) {
         let mut by = event.delta.pixel_delta(px(56.));
+        if self.show.is_some() {
+            return self.show_wheel(by.y.as_f32(), cx);
+        }
         if event.modifiers.control {
             return self.zoom_to(self.view.zoom * (by.y.as_f32() * 0.0022).exp(), event.position, cx);
         }
@@ -265,31 +287,6 @@ impl Board {
         }
         self.scroll(by, cx);
         self.mouse = event.position;
-    }
-
-    fn tick(&mut self, id: &str, at: usize, cx: &mut Context<Self>) {
-        let place = Place::Item(id.to_string());
-        if self.edit.as_ref().is_some_and(|edit| edit.place == place) {
-            return self.alter(false, cx, |buffer| {
-                buffer.tick(at);
-            });
-        }
-        let Some((src, text)) = self.page.item(id).and_then(|item| Some((item.src.clone(), self.page.text(item)?.to_string()))) else { return };
-        let mut buffer = vibenote_core::text::Buffer::new(text);
-        if buffer.tick(at) {
-            self.keep_past(false);
-            self.page.texts.insert(src, buffer.text.into());
-            self.touch(cx);
-        }
-    }
-
-    pub fn follow_here(&self) -> Option<Target> {
-        let edit = self.edit.as_ref()?;
-        let laid = self.sheets.get(Self::sheet_key(&edit.place))?;
-        let caret = laid.sheet.caret(edit.buffer.head);
-        laid.sheet
-            .target(caret.origin + point(px(2.), caret.size.height / 2.))
-            .or_else(|| laid.sheet.target(caret.origin + point(px(-2.), caret.size.height / 2.)))
     }
 }
 

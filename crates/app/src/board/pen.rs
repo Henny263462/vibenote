@@ -57,6 +57,9 @@ impl Board {
     }
 
     pub fn pen(&mut self, sample: Sample, cx: &mut Context<Self>) {
+        if self.show.is_some() {
+            return self.show_pen(sample, cx);
+        }
         let spot = self.spot(sample.at);
         self.mouse = sample.at;
         match sample.phase {

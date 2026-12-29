@@ -68,7 +68,10 @@ pub fn rows(path: &Path) -> Option<Rows> {
 
 pub fn split(text: &str) -> Rows {
     let head = text.lines().next().unwrap_or_default();
-    let mark = ['\t', ';', ','].into_iter().max_by_key(|mark| (head.matches(*mark).count(), *mark == '\t')).unwrap_or(',');
+    split_by(text, ['\t', ';', ','].into_iter().max_by_key(|mark| (head.matches(*mark).count(), *mark == '\t')).unwrap_or(','))
+}
+
+pub fn split_by(text: &str, mark: char) -> Rows {
     let (mut rows, mut cell, mut quoted): (Rows, String, bool) = (vec![Vec::new()], String::new(), false);
     let mut letters = text.chars().filter(|letter| *letter != '\r').peekable();
     while let Some(letter) = letters.next() {

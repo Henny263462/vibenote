@@ -1,4 +1,5 @@
 mod acts;
+mod cells;
 mod context;
 mod found;
 pub mod graph;
@@ -14,6 +15,7 @@ mod picks;
 mod settings;
 mod shortcuts;
 mod side;
+mod stage;
 mod tabs;
 mod trash;
 mod tree;

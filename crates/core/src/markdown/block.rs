@@ -1,5 +1,7 @@
 use std::ops::Range;
 
+pub const TABLE_LOOK: &str = "<!-- sheet";
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Block {
     Text,
@@ -17,6 +19,7 @@ pub enum Block {
     TableHead,
     TableRule,
     TableRow,
+    TableLook,
     Embed,
     Front,
 }
@@ -34,7 +37,15 @@ impl Line {
     pub fn grouped(&self) -> bool {
         matches!(
             self.block,
-            Block::Fence { .. } | Block::Code | Block::MathFence | Block::Math | Block::TableHead | Block::TableRule | Block::TableRow | Block::Front
+            Block::Fence { .. }
+                | Block::Code
+                | Block::MathFence
+                | Block::Math
+                | Block::TableHead
+                | Block::TableRule
+                | Block::TableRow
+                | Block::TableLook
+                | Block::Front
         )
     }
 }
@@ -73,6 +84,10 @@ pub fn lines(text: &str) -> Vec<Line> {
                     if trimmed == "---" {
                         open = None;
                     }
+                }
+                Open::Table if trimmed.starts_with(TABLE_LOOK) && trimmed.ends_with("-->") => {
+                    push(Block::TableLook, 0, group, None);
+                    open = None;
                 }
                 Open::Table if line.contains('|') => push(Block::TableRow, 0, group, None),
                 Open::Table => open = None,

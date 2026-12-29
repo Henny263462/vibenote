@@ -1,10 +1,13 @@
 use super::lay::Lay;
 use super::shape::{Cast, Mode};
-use super::{Chunk, Deco, Shaped};
+use super::{Act, Chunk, Deco, Shaped};
+use crate::chart::Figure;
 use gpui::{Bounds, Pixels, point, px, size};
 use std::ops::Range;
 use std::rc::Rc;
+use vibenote_core::chart::{Data, Plan, charts, is_chart};
 use vibenote_core::markdown::{Align, Block, Line, aligns, cells};
+use vibenote_core::sheet::Table;
 use vibenote_lang::t;
 
 impl Lay<'_, '_> {
@@ -14,6 +17,7 @@ impl Lay<'_, '_> {
             Block::TableHead => self.table(lines),
             Block::MathFence if !self.active(&whole) => self.math(lines, whole),
             Block::Front => self.raw(lines, t("Properties"), self.active(&whole)),
+            Block::Fence { language } if is_chart(language) => self.chart(lines, whole),
             Block::Fence { language } => {
                 let language = language.clone();
                 self.raw(lines, &language, self.active(&whole));
@@ -30,6 +34,27 @@ impl Lay<'_, '_> {
         let high = self.y - start;
         self.y = start;
         self.widget(whole, high);
+    }
+
+    fn chart(&mut self, lines: &[Line], whole: Range<usize>) {
+        let found = charts(self.text);
+        let Some(nth) = found.iter().position(|chart| chart.whole.start == whole.start) else { return self.raw(lines, "", true) };
+        let plan = Plan::read(&self.text[found[nth].inner.clone()]);
+        let data = Data::grid(&plan, self.text, whole.start).map(|grid| Data::new(&plan, &grid));
+        let figure = Figure { plan, data, nth };
+        if self.active(&whole) {
+            self.raw(lines, "", true);
+        }
+        let top = self.y + self.desk.px(6.);
+        let high = self.desk.px(figure.high());
+        let area = Bounds::new(point(px(0.), top), size(self.width, high));
+        self.decos.push(Deco::Hot { area, act: Act::Chart(nth, whole.start) });
+        self.decos.push(Deco::Chart { area, figure: Rc::new(figure) });
+        if self.active(&whole) {
+            self.y = area.bottom() + self.desk.px(8.);
+        } else {
+            self.widget(whole, high + self.desk.px(14.));
+        }
     }
 
     fn raw(&mut self, lines: &[Line], label: &str, active: bool) {
@@ -63,6 +88,11 @@ impl Lay<'_, '_> {
     }
 
     fn table(&mut self, lines: &[Line]) {
+        if lines.last().is_some_and(|line| line.block == Block::TableLook)
+            && let Some(table) = Table::read(self.text, lines)
+        {
+            return self.sheet(table);
+        }
         let c = self.desk.colors;
         let rule = lines.iter().find(|line| line.block == Block::TableRule);
         let aligns = rule.map(|line| aligns(&self.text[line.range.clone()])).unwrap_or_default();
@@ -86,13 +116,7 @@ impl Lay<'_, '_> {
             }
         }
         let room = self.width - side * 2. * columns as f32;
-        let sum = wide.iter().fold(px(0.), |sum, one| sum + *one);
-        if sum > room {
-            let fair = room / columns as f32;
-            let spare = wide.iter().filter(|one| **one < fair).fold(px(0.), |spare, one| spare + fair - *one);
-            let needy = wide.iter().filter(|one| **one >= fair).fold(px(0.), |all, one| all + *one - fair).max(px(1.));
-            wide.iter_mut().filter(|one| **one >= fair).for_each(|one| *one = fair + spare * ((*one - fair) / needy));
-        }
+        squeeze(&mut wide, room);
         let total = wide.iter().fold(px(0.), |sum, one| sum + *one + side * 2.);
         self.y += self.desk.px(6.);
         let top = self.y;
@@ -136,4 +160,15 @@ impl Lay<'_, '_> {
         let mode = if self.active(cell) { Mode::Show } else { Mode::Hide };
         self.desk.shape(&self.text[cell.clone()], cast, width, mode)
     }
+}
+
+pub fn squeeze(wide: &mut [Pixels], room: Pixels) {
+    let sum = wide.iter().fold(px(0.), |sum, one| sum + *one);
+    if sum <= room || wide.is_empty() {
+        return;
+    }
+    let fair = room / wide.len() as f32;
+    let spare = wide.iter().filter(|one| **one < fair).fold(px(0.), |spare, one| spare + fair - *one);
+    let needy = wide.iter().filter(|one| **one >= fair).fold(px(0.), |all, one| all + *one - fair).max(px(1.));
+    wide.iter_mut().filter(|one| **one >= fair).for_each(|one| *one = fair + spare * ((*one - fair) / needy));
 }

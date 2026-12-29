@@ -70,6 +70,8 @@ impl Board {
                 cx.notify();
             }
             Act::File(name) | Act::Whole(name) => self.open_file(&name, cx),
+            Act::Widen(..) | Act::Column(_) | Act::Row(_) | Act::Grow(..) => self.act_table(id, act, event, cx),
+            Act::Chart(nth, at) => self.act_chart(id, nth, at, event, cx),
             Act::Page(_) => {
                 self.start(Place::Item(id.into()), self.index_at(&Place::Item(id.into()), event.position), cx);
             }
@@ -96,7 +98,15 @@ impl Board {
     }
 
     pub(super) fn aim_at(&mut self, id: &str, act: &Act, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (Act::Page(name) | Act::File(name) | Act::Whole(name) | Act::Turn(name, _)) = act;
+        let name = match act {
+            Act::Page(name) | Act::File(name) | Act::Whole(name) | Act::Turn(name, _) => name,
+            Act::Chart(_, at) => {
+                self.finish(cx);
+                self.picked.clear();
+                return self.charted = Some((id.into(), *at));
+            }
+            Act::Column(at) | Act::Row(at) | Act::Widen(at, ..) | Act::Grow(at, _) => return self.start(Place::Item(id.into()), *at, cx),
+        };
         self.finish(cx);
         self.picked.clear();
         let at = self.index_at(&Place::Item(id.into()), at);

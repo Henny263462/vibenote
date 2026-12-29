@@ -1,4 +1,5 @@
 pub mod calc;
+pub mod chart;
 pub mod export;
 pub mod files;
 pub mod ids;
@@ -11,6 +12,8 @@ pub mod names;
 pub mod page;
 pub mod refs;
 pub mod search;
+pub mod sheet;
+pub mod slides;
 pub mod templates;
 pub mod text;
 pub mod vault;

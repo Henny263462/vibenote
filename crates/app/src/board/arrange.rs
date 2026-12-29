@@ -25,6 +25,13 @@ impl Board {
             self.hold();
         }
         self.lay_all(window, cx);
+        if self.show.is_some() {
+            return self.arrange_show(window, cx);
+        }
+        if std::mem::take(&mut self.settle) {
+            self.center();
+            self.hold();
+        }
         if first {
             self.center();
             self.hold();
@@ -46,7 +53,8 @@ impl Board {
 
     fn jobs(&self, focused: bool) -> Vec<Job> {
         let cursor = |key: &str| {
-            let edit = self.edit.as_ref().filter(|edit| focused && self.maker.is_none() && Self::sheet_key(&edit.place) == key)?;
+            let edit =
+                self.edit.as_ref().filter(|edit| focused && self.maker.is_none() && self.charter.is_none() && Self::sheet_key(&edit.place) == key)?;
             Some(edit.buffer.head)
         };
         let title = match &self.edit {
@@ -58,7 +66,7 @@ impl Board {
         let seen = self.seen().grow(300.);
         for item in self.page.layout.items.iter().filter(|item| item.kind == Kind::Text) {
             let Some(text) = self.page.text(item) else { continue };
-            if self.sheets.contains_key(&item.id) && !seen.meets(&self.frame_of(item)) {
+            if self.show.is_none() && self.sheets.contains_key(&item.id) && !seen.meets(&self.frame_of(item)) {
                 continue;
             }
             jobs.push(Job { key: item.id.clone(), text: text.clone(), wide: self.width(item), cursor: cursor(&item.id), title: false });
@@ -66,7 +74,7 @@ impl Board {
         jobs
     }
 
-    fn lay_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn lay_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let c = colors(cx);
         let jobs = self.jobs(self.focus.is_focused(window));
         let page = &self.page;
@@ -77,7 +85,7 @@ impl Board {
         let zoom = self.view.zoom;
         for job in jobs {
             let mut hasher = DefaultHasher::new();
-            (&*job.text, job.wide.to_bits(), job.cursor, zoom.to_bits(), letters.to_bits(), c.dark, names).hash(&mut hasher);
+            (&*job.text, job.wide.to_bits(), job.cursor, zoom.to_bits(), letters.to_bits(), c.dark, names, self.show.is_some()).hash(&mut hasher);
             if job.text.contains("[[") {
                 (round, self.pictures.round, &self.turned).hash(&mut hasher);
             }
@@ -115,6 +123,7 @@ impl Board {
             file: &file,
             turned: &self.turned,
             deep: 0,
+            stage: self.show.is_some(),
         };
         let wide = px(job.wide * zoom);
         if job.title {

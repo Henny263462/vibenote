@@ -90,14 +90,19 @@ impl Render for Board {
         let c = colors(cx);
         self.look_for(cx);
         let canvas = super::canvas::Canvas(cx.entity());
-        div()
+        let shows = self.show.is_some();
+        let shell = div()
             .size_full()
             .flex()
             .flex_col()
             .key_context("Board")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(Self::key))
-            .on_key_up(cx.listener(Self::key_up))
+            .on_key_up(cx.listener(Self::key_up));
+        if shows {
+            return shell.child(div().relative().flex_1().min_h_0().overflow_hidden().child(canvas).children(self.show_bar(&c, cx)));
+        }
+        shell
             .on_drop(cx.listener(|board, paths: &ExternalPaths, window, cx| {
                 let spot = super::mouse::snap(board.spot(window.mouse_position()));
                 board.add_files(paths.paths().to_vec(), Some(spot), cx);
@@ -115,6 +120,7 @@ impl Render for Board {
                     .children(self.picked_card(&c, cx))
                     .children(self.hints(&c, cx))
                     .children(self.maker_card(&c, window, cx))
+                    .children(self.chart_card(&c, window, cx))
                     .children(self.find_bar(&c, cx)),
             )
     }

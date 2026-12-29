@@ -108,7 +108,7 @@ impl Canvas {
         });
         let (board, area) = (self.0.clone(), hitbox.clone());
         window.on_mouse_event(move |event: &PinchEvent, phase, window, cx| {
-            if phase == DispatchPhase::Bubble && area.is_hovered(window) {
+            if phase == DispatchPhase::Bubble && area.is_hovered(window) && board.read(cx).show.is_none() {
                 board.update(cx, |board, cx| board.zoom_to(board.view.zoom * (1. + event.delta), event.position, cx));
             }
         });
@@ -117,12 +117,23 @@ impl Canvas {
 
 impl Board {
     pub(super) fn has_mark(&self) -> bool {
+        if self.show.is_some() {
+            return self.show_hides();
+        }
         let own = matches!(self.tool, Tool::Pen | Tool::Rub) || crate::pointer::near() && self.tool != Tool::Hand;
         own && !self.space && !matches!(self.drag, Some(super::Drag::Pan { .. }))
     }
 
     fn cursor(&self) -> CursorStyle {
         use super::hover::Over;
+        if self.show.is_some() {
+            let on = match &self.over {
+                Over::Hot(id, crate::sheet::Act::Chart(nth, _)) => self.on_chart_button(id, *nth),
+                Over::Link(_) | Over::Hot(..) => true,
+                _ => false,
+            };
+            return if on { CursorStyle::PointingHand } else { CursorStyle::Arrow };
+        }
         match (&self.drag, self.tool) {
             (Some(super::Drag::Pan { .. }), _) => return CursorStyle::ClosedHand,
             (Some(super::Drag::Change(_)), _)
@@ -131,6 +142,7 @@ impl Board {
                 return CursorStyle::ClosedHand;
             }
             (Some(super::Drag::Marquee { .. }), _) => return CursorStyle::Crosshair,
+            (Some(super::Drag::Column { .. }), _) => return CursorStyle::ResizeLeftRight,
             _ if self.has_mark() => return CursorStyle::Arrow,
             (_, Tool::Hand) => return CursorStyle::OpenHand,
             _ if self.space => return CursorStyle::OpenHand,
@@ -139,7 +151,9 @@ impl Board {
         }
         match &self.over {
             Over::Nothing | Over::Text(_) | Over::Title => CursorStyle::IBeam,
+            Over::Hot(id, crate::sheet::Act::Chart(nth, _)) if !self.on_chart_button(id, *nth) => CursorStyle::Arrow,
             Over::Hot(_, crate::sheet::Act::Whole(_)) => CursorStyle::Arrow,
+            Over::Hot(_, crate::sheet::Act::Widen(..)) => CursorStyle::ResizeLeftRight,
             Over::Link(_) | Over::Hot(..) | Over::Math(_) | Over::Check(..) => CursorStyle::PointingHand,
             Over::Grip(_) | Over::Thing(_) | Over::Stroke(_) | Over::Picked => CursorStyle::OpenHand,
             Over::Edge(_) => CursorStyle::ResizeLeftRight,

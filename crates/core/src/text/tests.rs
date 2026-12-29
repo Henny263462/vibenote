@@ -101,7 +101,10 @@ fn walks_through_tables() {
     assert_eq!(buffer.text, format!("{table}\n|  |  |"));
     buffer.insert("neu");
     assert!(buffer.text.ends_with("\n| neu |  |"));
-    buffer.table(|rows, _, _, column| rows.iter_mut().for_each(|row| row.insert(column + 1, String::new())));
+    buffer.table(|grid, spot| {
+        grid.add_column(spot.column + 1);
+        spot
+    });
     assert!(buffer.text.starts_with("| a   |     | b   |\n| --- | --- | --- |"));
 }
 

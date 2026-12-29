@@ -26,6 +26,8 @@ pub const RIGHT: &[Item] = &[
     ("app.open", true),
     ("app.graph", true),
     ("app.look", false),
+    ("view.present", false),
+    ("view.full", false),
     ("app.import", false),
     ("app.trash", false),
     ("app.settings", true),
@@ -80,6 +82,8 @@ const INSERT: &[Item] = &[
     ("insert.file", true),
     (SPLIT, true),
     ("insert.table", true),
+    ("insert.sheet", true),
+    ("insert.chart", true),
     ("insert.math", true),
     ("insert.code", true),
     ("insert.callout", true),
@@ -92,6 +96,10 @@ const INSERT: &[Item] = &[
 ];
 
 const VIEW: &[Item] = &[
+    ("view.present", true),
+    ("view.present.here", false),
+    ("view.full", true),
+    (SPLIT, true),
     ("view.out", true),
     ("view.in", true),
     ("view.reset", true),

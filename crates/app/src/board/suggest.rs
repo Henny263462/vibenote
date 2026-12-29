@@ -37,6 +37,8 @@ const SLASH: &[(&str, &str, &str, Act)] = &[
     ("task", "Task", "todo checkbox", Act::Look(Look::Task)),
     ("quote", "Quote", "cite zitat", Act::Look(Look::Quote)),
     ("table", "Table", "grid raster", Act::Block("|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |", 2)),
+    ("sheet", "Advanced table", "excel sheet formula calc tabelle rechnen", Act::Block(super::run::SHEET, 2)),
+    ("chart", "Chart", "diagram graph plot diagramm säulen balken kreis linie", Act::Run("insert.chart")),
     ("codebox", "Code block", "source quelltext", Act::Block("```\n\n```", 4)),
     ("formula", "Formula", "math latex equation mathe gleichung", Act::Run("insert.math")),
     ("line", "Divider", "rule line linie strich", Act::Block("---\n", 4)),
@@ -65,6 +67,9 @@ impl Board {
         if let Some(open) = before.rfind("[[").filter(|open| !before[*open..].contains("]]")) {
             let query = &before[open + 2..];
             return (!query.contains('|')).then(|| Suggest { from: line.start + open + 2, list: self.page_hints(query, cx), at: 0 });
+        }
+        if let Some(found) = super::cells::functions(buffer) {
+            return Some(found);
         }
         let word = before.rfind(char::is_whitespace).map_or(0, |at| at + before[at..].chars().next().map_or(1, char::len_utf8));
         let part = &before[word..];

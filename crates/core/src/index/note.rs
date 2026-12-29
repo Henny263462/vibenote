@@ -132,7 +132,11 @@ impl Note {
                         list = front(content, list, &mut self.tags, &mut self.aliases);
                         continue;
                     }
-                    Block::Fence { .. } | Block::MathFence | Block::TableRule | Block::Rule => continue,
+                    Block::Fence { ref language } if crate::chart::is_chart(language) => {
+                        self.holds(Has::Chart);
+                        continue;
+                    }
+                    Block::Fence { .. } | Block::MathFence | Block::TableRule | Block::TableLook | Block::Rule => continue,
                     Block::Code | Block::Math => {
                         self.holds(if line.block == Block::Math { Has::Formula } else { Has::Code });
                         rows.push(Row { part: place, offset: line.content, look: Look::Text, text: content.into() });

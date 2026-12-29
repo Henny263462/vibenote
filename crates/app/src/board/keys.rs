@@ -6,6 +6,14 @@ impl Board {
         if event.prefer_character_input || !self.focus.is_focused(window) {
             return;
         }
+        if self.show.is_some() {
+            let (key, held) = (event.keystroke.key.as_str(), event.keystroke.modifiers);
+            if !(held.alt && key == "f4") {
+                self.show_key(if held.control || held.alt { "" } else { key }, cx);
+                cx.stop_propagation();
+            }
+            return;
+        }
         if self.maker_key(event, cx) {
             return cx.stop_propagation();
         }

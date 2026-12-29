@@ -75,6 +75,9 @@ impl Main {
                 theme::apply(window, cx);
             }
             "app.graph" => self.net(window, cx),
+            "view.full" => crate::ui::stage::flip(window),
+            "view.present" | "view.present.here" => self.present(id.ends_with("here"), window, cx),
+            "view.end" => self.end_present(window, cx),
             "page.new" => {
                 let folder = self.folder(cx);
                 self.new_page(&folder, None, false, window, cx);

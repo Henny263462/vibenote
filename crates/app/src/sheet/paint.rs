@@ -7,7 +7,10 @@ pub fn icon(name: &str, area: Bounds<Pixels>, color: gpui::Hsla, window: &mut Wi
     let _ = window.paint_svg(area, path, None, TransformationMatrix::unit(), color, cx);
 }
 
+pub type Drawn<'a> = dyn FnMut(&crate::chart::Figure, Bounds<Pixels>, &mut Window, &mut App) + 'a;
+
 impl Sheet {
+    #[allow(clippy::too_many_arguments)]
     pub fn paint(
         &self,
         origin: Point<Pixels>,
@@ -16,6 +19,7 @@ impl Sheet {
         c: &Colors,
         window: &mut Window,
         cx: &mut App,
+        chart: &mut Drawn,
     ) {
         let seen = |area: Bounds<Pixels>| area.origin.y + origin.y < clip.bottom() && area.bottom() + origin.y > clip.top();
         for deco in self.decos.iter().filter(|deco| seen(deco.area())) {
@@ -31,6 +35,7 @@ impl Sheet {
                     let _ = window.paint_image(area, area, Corners::all(px(4.)), image.clone(), 0, false);
                 }
                 Deco::Icon { name, color, .. } => icon(name, area, *color, window, cx),
+                Deco::Chart { figure, .. } => chart(figure, area, window, cx),
                 Deco::Hot { .. } => {}
             }
         }

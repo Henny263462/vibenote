@@ -1,7 +1,7 @@
 use super::edit::TITLE;
 use super::{Board, Place, Tool};
 use crate::sheet::{Act, Deco};
-use gpui::{Context, Pixels, Point, px};
+use gpui::{Context, Pixels, Point, point, px};
 use vibenote_core::ink::{Frame, Spot, frame, touches};
 use vibenote_core::markdown::Target;
 use vibenote_core::model::Kind;
@@ -33,7 +33,7 @@ impl Board {
             return;
         }
         let over = self.over_at(self.mouse, false);
-        if over != self.over {
+        if over != self.over || matches!(over, Over::Hot(_, Act::Chart(..))) {
             self.over = over;
             cx.notify();
         }
@@ -122,5 +122,29 @@ impl Board {
 
     pub fn strokes_in(&self, frame_: &Frame) -> Vec<String> {
         self.page.strokes.iter().filter(|stroke| frame_.covers(&frame(stroke))).map(|stroke| stroke.id.clone()).collect()
+    }
+    pub(super) fn tick(&mut self, id: &str, at: usize, cx: &mut Context<Self>) {
+        let place = Place::Item(id.to_string());
+        if self.edit.as_ref().is_some_and(|edit| edit.place == place) {
+            return self.alter(false, cx, |buffer| {
+                buffer.tick(at);
+            });
+        }
+        let Some((src, text)) = self.page.item(id).and_then(|item| Some((item.src.clone(), self.page.text(item)?.to_string()))) else { return };
+        let mut buffer = vibenote_core::text::Buffer::new(text);
+        if buffer.tick(at) {
+            self.keep_past(false);
+            self.page.texts.insert(src, buffer.text.into());
+            self.touch(cx);
+        }
+    }
+
+    pub fn follow_here(&self) -> Option<Target> {
+        let edit = self.edit.as_ref()?;
+        let laid = self.sheets.get(Self::sheet_key(&edit.place))?;
+        let caret = laid.sheet.caret(edit.buffer.head);
+        laid.sheet
+            .target(caret.origin + point(px(2.), caret.size.height / 2.))
+            .or_else(|| laid.sheet.target(caret.origin + point(px(-2.), caret.size.height / 2.)))
     }
 }

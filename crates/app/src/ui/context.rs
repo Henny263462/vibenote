@@ -69,8 +69,8 @@ impl Main {
         Menu { at, entries }
     }
 
-    pub(super) fn board_menu(&self, at: Point<Pixels>, board: &Entity<Board>, cx: &Context<Self>) -> Menu {
-        let board = board.read(cx);
+    pub(super) fn board_menu(&self, at: Point<Pixels>, entity: &Entity<Board>, cx: &Context<Self>) -> Menu {
+        let board = entity.read(cx);
         let mut ids: Vec<&'static str> = Vec::new();
         if board.aimed.is_some() {
             ids.extend(["file.open", "file.reveal"]);
@@ -79,6 +79,9 @@ impl Main {
             }
             ids.extend(["|", "file.remove"]);
             return Menu { at, entries: list(&ids, cx) };
+        }
+        if board.charted.is_some() {
+            return Menu { at, entries: list(&["chart.edit", "chart.text", "|", "chart.delete"], cx) };
         }
         if board.picked_file().is_some() {
             ids.extend(["file.open", "file.reveal", "|"]);
@@ -93,16 +96,7 @@ impl Main {
         if picked {
             ids.extend(["edit.twin", "|", "pick.front", "pick.back", "pick.lock", "|", "edit.delete"]);
         } else if writing && board.in_table() {
-            ids.extend(["|", "table.row.above", "table.row.below", "table.column.left", "table.column.right", "|"]);
-            ids.extend([
-                "table.align.left",
-                "table.align.center",
-                "table.align.right",
-                "|",
-                "table.row.delete",
-                "table.column.delete",
-                "table.delete",
-            ]);
+            return self.table_menu(at, entity, ids, cx);
         } else if some {
             ids.extend(["|", "text.bold", "text.italic", "text.marker", "text.link", "text.clear"]);
         } else {
@@ -171,7 +165,7 @@ impl Main {
     }
 }
 
-fn list(ids: &[&'static str], cx: &Context<Main>) -> Vec<Entry> {
+pub(super) fn list(ids: &[&'static str], cx: &Context<Main>) -> Vec<Entry> {
     ids.iter().map(|id| if *id == "|" { Entry::Split } else { Entry::of(id, cx) }).collect()
 }
 

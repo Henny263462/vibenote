@@ -2,6 +2,7 @@ use super::escape;
 use crate::markdown::{Block, Line, Piece, Target, cells, lines, pieces};
 
 pub fn render(text: &str) -> String {
+    let text = &crate::chart::without(&crate::sheet::flat(text));
     let (mut out, mut open): (String, Vec<&str>) = (String::new(), Vec::new());
     for line in lines(text) {
         let content = &text[line.content..line.range.end];
@@ -33,7 +34,7 @@ fn block(line: &Line, content: &str) -> (Vec<&'static str>, String) {
         }
         Block::Quote { .. } => (vec!["blockquote"], format!("<p>{}</p>", inline(content))),
         Block::Callout { kind } => (vec!["blockquote"], format!("<p><b>{}</b></p>", if content.is_empty() { escape(kind) } else { inline(content) })),
-        Block::Fence { .. } | Block::MathFence | Block::TableRule | Block::Front => (vec![], String::new()),
+        Block::Fence { .. } | Block::MathFence | Block::TableRule | Block::TableLook | Block::Front => (vec![], String::new()),
         Block::Code | Block::Math => (vec!["pre"], escape(content)),
         Block::Rule => (vec![], "<hr>".into()),
         Block::TableHead => (vec!["table"], row("th")),

@@ -12,6 +12,7 @@ pub enum Entry {
     Row { icon: &'static str, title: String, keys: String, bad: bool, act: Act },
     Check { icon: &'static str, title: String, on: bool, act: Act },
     Split,
+    Dots(Vec<(gpui::Hsla, bool, Act)>),
     Colors(String),
     Icons(String),
 }
@@ -92,6 +93,24 @@ impl Main {
                     })
                     .child(div().size(px(15.)).rounded_full().bg(color))
                     .on_click(cx.listener(move |main, _, _, cx| main.tint(&path, Some(*tint), None, cx)))
+            })),
+            Entry::Dots(dots) => row.flex().gap(px(3.)).px(px(7.)).py(px(5.)).children(dots.iter().enumerate().map(|(index, (color, on, act))| {
+                let (act, hover) = (act.clone(), c.hover);
+                div()
+                    .id(("dot", index))
+                    .size(px(27.))
+                    .rounded(px(7.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .when(*on, |dot| dot.bg(c.track))
+                    .hover(move |style| style.bg(hover))
+                    .child(div().size(px(17.)).rounded(px(5.)).bg(*color))
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        act(main, window, cx);
+                        cx.notify();
+                    }))
             })),
             Entry::Icons(path) => {
                 row.flex().flex_wrap().gap(px(3.)).px(px(7.)).pb(px(5.)).children(SYMBOLS.iter().enumerate().map(|(index, name)| {

@@ -2,6 +2,9 @@ mod arrange;
 mod attach;
 mod bars;
 mod canvas;
+mod cells;
+mod chartcard;
+mod charts;
 mod clip;
 mod edit;
 pub mod find;
@@ -17,6 +20,8 @@ mod pen;
 mod pens;
 mod pick;
 mod run;
+mod screen;
+mod show;
 mod signs;
 mod stage;
 mod strip;
@@ -92,6 +97,8 @@ pub struct Board {
     pub suggest: Option<Suggest>,
     pub pop: Option<strip::Pop>,
     pub maker: Option<maker::Maker>,
+    pub charter: Option<charts::Charter>,
+    pub charted: Option<(String, usize)>,
     pub over: hover::Over,
     pub sheets: HashMap<String, Laid>,
     pub inks: strokes::Inks,
@@ -108,8 +115,11 @@ pub struct Board {
     aim: Option<(String, usize)>,
     glance: Option<(String, usize)>,
     turned: BTreeMap<String, usize>,
+    pub charts: std::cell::RefCell<HashMap<(String, usize), crate::chart::Live>>,
     pub aimed: Option<attach::Aimed>,
     pub find: Option<find::Find>,
+    pub show: Option<show::Show>,
+    settle: bool,
     pulse: Option<Task<()>>,
     saving: Option<Task<()>>,
     holding: Option<Task<()>>,
@@ -154,6 +164,8 @@ impl Board {
             suggest: None,
             pop: None,
             maker: None,
+            charter: None,
+            charted: None,
             over: hover::Over::Nothing,
             sheets: HashMap::new(),
             inks: strokes::Inks::default(),
@@ -170,8 +182,11 @@ impl Board {
             aim: None,
             glance: None,
             turned: BTreeMap::new(),
+            charts: Default::default(),
             aimed: None,
             find: None,
+            show: None,
+            settle: false,
             pulse: None,
             saving: None,
             holding: None,

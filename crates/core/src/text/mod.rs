@@ -168,6 +168,13 @@ impl Buffer {
                 self.anchor = self.head;
                 return;
             }
+            if self.head < start && !spots::in_table(&self.text, old) && spots::in_table(&self.text, self.head) {
+                if self.line(old).is_empty() {
+                    self.text.remove(start - 1);
+                }
+                self.anchor = self.head;
+                return;
+            }
         }
         if !self.is_empty() {
             self.insert("");
@@ -184,6 +191,14 @@ impl Buffer {
             }
             if spots::in_table(&self.text, old) && self.head > spots::cell_end(&self.text, old) {
                 self.head = self.anchor;
+                return;
+            }
+            if !spots::in_table(&self.text, old) && spots::in_table(&self.text, self.head) {
+                let line = self.line(old);
+                if line.is_empty() {
+                    self.text.remove(line.start);
+                }
+                self.go(old, false);
                 return;
             }
         }

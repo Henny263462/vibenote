@@ -40,6 +40,9 @@ impl Board {
     pub fn column(&self) -> f32 {
         let room = self.area.size.width.as_f32() / self.view.zoom - 48.;
         let own = self.page.item(MAIN).and_then(|item| item.w).unwrap_or(DOC_WIDTH);
+        if self.show.is_some() && self.page.is_simple() {
+            return own.min(super::show::COLUMN);
+        }
         if self.page.is_simple() { own.min(room).max(200.) } else { own }
     }
 

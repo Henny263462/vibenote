@@ -26,6 +26,7 @@ enum Step {
     Scroll([f32; 4]),
     Zoom([f32; 3]),
     Files(Vec<String>),
+    Cells(String),
     Run(String),
     Obsidian(String),
     OneNote(Vec<String>),
@@ -168,6 +169,11 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
         Step::Run(id) => {
             let id = crate::commands::find(&id).expect("command").id;
             main.update(cx, |main, cx| main.act(id, window, cx));
+        }
+        Step::Cells(text) => {
+            if let Some(board) = main.read(cx).board() {
+                board.update(cx, |board, cx| _ = board.paste_cells(&text, cx));
+            }
         }
         Step::Files(paths) => {
             if let Some(board) = main.read(cx).board() {

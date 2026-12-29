@@ -49,6 +49,10 @@ impl fmt::Display for Fault {
     }
 }
 
+pub fn comma() -> bool {
+    vibenote_lang::code() == "de"
+}
+
 pub type Done = Result<Value, Fault>;
 
 pub trait Scope {
@@ -150,15 +154,15 @@ impl Node {
         }
     }
 
-    pub fn cells(&self, found: &mut Vec<Spot>) {
+    pub fn areas(&self, found: &mut Vec<(Spot, Spot)>) {
         match self {
-            Self::Cell(spot) => found.push(*spot),
-            Self::Area(from, to) => found.extend([*from, *to]),
-            Self::Call(_, parts) => parts.iter().for_each(|part| part.cells(found)),
-            Self::Minus(inner) | Self::Percent(inner) => inner.cells(found),
+            Self::Cell(spot) => found.push((*spot, *spot)),
+            Self::Area(from, to) => found.push((*from, *to)),
+            Self::Call(_, parts) => parts.iter().for_each(|part| part.areas(found)),
+            Self::Minus(inner) | Self::Percent(inner) => inner.areas(found),
             Self::Pair(_, left, right) => {
-                left.cells(found);
-                right.cells(found);
+                left.areas(found);
+                right.areas(found);
             }
             Self::Value(_) | Self::Name(_) => {}
         }

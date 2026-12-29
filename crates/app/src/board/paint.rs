@@ -1,7 +1,7 @@
 use super::edit::{DATE, TITLE};
 use super::hover::Over;
 use super::{Board, Drag, Tool};
-use crate::sheet::{badge, face, size_of};
+use crate::sheet::{Act, badge, face, size_of};
 use crate::theme::{Colors, colors};
 use gpui::{App, Bounds, Context, Corners, Pixels, Point, SharedString, TextAlign, TextRun, Window, fill, outline, point, px, size};
 use vibenote_core::ink::Frame;
@@ -10,6 +10,9 @@ use vibenote_lang::{t, tf};
 
 impl Board {
     pub(super) fn paint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.show.is_some() {
+            return self.paint_show(window, cx);
+        }
         let c = colors(cx);
         window.paint_quad(fill(self.area, c.panel));
         self.paint_paper(&c, window);
@@ -37,7 +40,7 @@ impl Board {
         Bounds::from_corners(self.dot([frame.left, frame.top]), self.dot([frame.right, frame.bottom]))
     }
 
-    fn paint_paper(&self, c: &Colors, window: &mut Window) {
+    pub(super) fn paint_paper(&self, c: &Colors, window: &mut Window) {
         let paper = self.page.layout.background;
         let mut step = 24.;
         while step * self.view.zoom < 13. {
@@ -72,11 +75,11 @@ impl Board {
         });
     }
 
-    fn paint_head(&self, c: &Colors, window: &mut Window, cx: &mut App) {
+    pub(super) fn paint_head(&self, c: &Colors, window: &mut Window, cx: &mut App) {
         let z = self.view.zoom;
         if let Some(laid) = self.sheets.get("title") {
             let marks = self.marks_for("title", c);
-            laid.sheet.paint(self.dot([0., TITLE]), self.area, &marks, c, window, cx);
+            laid.sheet.paint(self.dot([0., TITLE]), self.area, &marks, c, window, cx, &mut |_, _, _, _| {});
         }
         let created = self.page.layout.created.to_zoned(vibenote_core::zone());
         let day = vibenote_core::templates::long_day(&created);
@@ -87,7 +90,7 @@ impl Board {
         window.paint_quad(fill(line, c.line));
     }
 
-    fn paint_thing(&mut self, item: &Item, c: &Colors, window: &mut Window, cx: &mut App) {
+    pub(super) fn paint_thing(&mut self, item: &Item, c: &Colors, window: &mut Window, cx: &mut App) {
         let area = self.screen(&self.frame_of(item));
         let z = self.view.zoom;
         let path = self.book.read(cx).index.asset(&self.vault, &self.page, &item.src);
@@ -126,7 +129,7 @@ impl Board {
         }
     }
 
-    fn paint_text(&self, item: &Item, c: &Colors, window: &mut Window, cx: &mut App) {
+    pub(super) fn paint_text(&self, item: &Item, c: &Colors, window: &mut Window, cx: &mut App) {
         let Some(laid) = self.sheets.get(&item.id) else { return };
         let z = self.view.zoom;
         let editing = self.edit.as_ref().is_some_and(|edit| Self::sheet_key(&edit.place) == item.id);
@@ -145,7 +148,13 @@ impl Board {
             }
         }
         let marks = self.marks_for(&item.id, c);
-        laid.sheet.paint(self.dot([item.x, item.y]), self.area, &marks, c, window, cx);
+        let mut charts = self.charts.borrow_mut();
+        let mouse = matches!(&self.over, Over::Hot(id, Act::Chart(..)) if *id == item.id && self.inside && self.drag.is_none()).then_some(self.mouse);
+        laid.sheet.paint(self.dot([item.x, item.y]), self.area, &marks, c, window, cx, &mut |figure, area, window, cx| {
+            let live = charts.entry((item.id.clone(), figure.nth)).or_default();
+            live.stage = self.show.is_some();
+            figure.paint(area, live, mouse.filter(|mouse| area.contains(mouse)), z, c, window, cx);
+        });
     }
 
     fn marks_for(&self, key: &str, c: &Colors) -> Vec<(Bounds<Pixels>, gpui::Hsla)> {
@@ -202,7 +211,7 @@ impl Board {
         if !self.lit || self.maker.is_some() || !whole || !self.focus.is_focused(window) {
             return;
         }
-        let Some(caret) = self.caret() else { return };
+        let Some(caret) = self.caret().filter(|_| self.charter.is_none()) else { return };
         let shrink = caret.size.height * 0.1;
         let area = Bounds::new(caret.origin + point(px(-1.), shrink), size(px(2.), caret.size.height - shrink * 2.));
         window.paint_quad(fill(area, c.main).corner_radii(px(1.)));

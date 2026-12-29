@@ -4,6 +4,7 @@ mod assets;
 mod board;
 mod book;
 mod bring;
+mod chart;
 mod commands;
 #[cfg(feature = "drive")]
 mod drive;

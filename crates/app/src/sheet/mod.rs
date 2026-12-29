@@ -1,11 +1,13 @@
 mod code;
 mod files;
+mod grid;
 mod lay;
 mod paint;
 mod place;
 mod shape;
 mod table;
 
+use crate::chart::Figure;
 use crate::pictures::Pictures;
 use crate::theme::Colors;
 use gpui::{Bounds, Hsla, Pixels, Point, RenderImage, ShapedLine, Size, Window, WrappedLine, px};
@@ -52,6 +54,7 @@ pub enum Deco {
     Picture { area: Bounds<Pixels>, image: Arc<RenderImage> },
     Icon { area: Bounds<Pixels>, name: &'static str, color: Hsla },
     Hot { area: Bounds<Pixels>, act: Act },
+    Chart { area: Bounds<Pixels>, figure: Rc<Figure> },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -60,13 +63,18 @@ pub enum Act {
     File(String),
     Turn(String, usize),
     Whole(String),
+    Widen(usize, usize, f32),
+    Column(usize),
+    Row(usize),
+    Grow(usize, bool),
+    Chart(usize, usize),
 }
 
 impl Deco {
     pub fn moved(mut self, by: Point<Pixels>) -> Self {
         match &mut self {
             Self::Fill { area, .. } | Self::Frame { area, .. } | Self::Check { area, .. } => area.origin += by,
-            Self::Picture { area, .. } | Self::Icon { area, .. } | Self::Hot { area, .. } => area.origin += by,
+            Self::Picture { area, .. } | Self::Icon { area, .. } | Self::Hot { area, .. } | Self::Chart { area, .. } => area.origin += by,
             Self::Label { at, .. } => *at += by,
         }
         self
@@ -75,7 +83,7 @@ impl Deco {
     pub fn area(&self) -> Bounds<Pixels> {
         match self {
             Self::Fill { area, .. } | Self::Frame { area, .. } | Self::Check { area, .. } => *area,
-            Self::Picture { area, .. } | Self::Icon { area, .. } | Self::Hot { area, .. } => *area,
+            Self::Picture { area, .. } | Self::Icon { area, .. } | Self::Hot { area, .. } | Self::Chart { area, .. } => *area,
             Self::Label { line, at, high } => Bounds::new(*at, gpui::size(line.width(), *high)),
         }
     }
@@ -107,6 +115,7 @@ pub struct Desk<'a> {
     pub excerpt: &'a dyn Fn(&str) -> Option<(String, String)>,
     pub turned: &'a BTreeMap<String, usize>,
     pub deep: u8,
+    pub stage: bool,
     pub file: &'a dyn Fn(&str) -> std::path::PathBuf,
 }
 
@@ -117,5 +126,7 @@ impl Desk<'_> {
 }
 
 pub use files::{badge, is_shown, size_of, vibenote_picture};
+pub use grid::FILLS;
 pub use lay::{lay, lay_plain};
+pub use paint::icon;
 pub use shape::{Cast, Mode, face};

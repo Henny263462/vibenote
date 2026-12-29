@@ -3,7 +3,7 @@ use std::ops::Range;
 
 pub fn spots(text: &str, line: &Line) -> Vec<Range<usize>> {
     match line.block {
-        Block::TableRule => Vec::new(),
+        Block::TableRule | Block::TableLook => Vec::new(),
         Block::TableHead | Block::TableRow => {
             let start = line.range.start;
             cells(&text[line.range.clone()]).into_iter().map(|cell| start + cell.start..start + cell.end).collect()

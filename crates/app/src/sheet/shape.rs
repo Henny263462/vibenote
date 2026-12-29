@@ -68,8 +68,12 @@ impl Press {
 
 impl Desk<'_> {
     pub fn shape(&mut self, text: &str, cast: Cast, width: Option<Pixels>, mode: Mode) -> Rc<Shaped> {
+        self.stand_in(text, None, cast, width, mode)
+    }
+
+    pub fn stand_in(&mut self, text: &str, long: Option<usize>, cast: Cast, width: Option<Pixels>, mode: Mode) -> Rc<Shaped> {
         let mut hasher = DefaultHasher::new();
-        (text, cast.mono, cast.weight.to_bits(), cast.size.to_bits(), cast.struck, mode as u8).hash(&mut hasher);
+        (text, long, cast.mono, cast.weight.to_bits(), cast.size.to_bits(), cast.struck, mode as u8).hash(&mut hasher);
         (width.map(|width| width.as_f32().to_bits()), self.zoom.to_bits(), self.letters.to_bits(), self.colors.dark, self.names).hash(&mut hasher);
         [cast.color.h, cast.color.s, cast.color.l, cast.color.a].map(f32::to_bits).hash(&mut hasher);
         let key = hasher.finish();
@@ -77,7 +81,11 @@ impl Desk<'_> {
             self.shapes.now.insert(key, found.clone());
             return found;
         }
-        let shaped = Rc::new(self.press(text, cast, width, mode));
+        let mut shaped = self.press(text, cast, width, mode);
+        if let Some(long) = long {
+            shaped.parts = vec![Part { src: 0..long, shown: 0..shaped.line.len(), whole: true }];
+        }
+        let shaped = Rc::new(shaped);
         self.shapes.now.insert(key, shaped.clone());
         shaped
     }
@@ -123,6 +131,8 @@ impl Desk<'_> {
         }
         if mode == Mode::Raw && cast.mono {
             super::code::color(&press.text, &mut press.runs, &self.colors);
+        } else if mode == Mode::Raw && text.starts_with('=') {
+            super::grid::tint(&press.text, &mut press.runs, self.colors.dark);
         }
         let shown = SharedString::from(press.text);
         let mut lines = self.window.text_system().shape_text(shown, letters, &press.runs, width, None).unwrap_or_default();
