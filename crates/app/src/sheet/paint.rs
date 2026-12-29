@@ -72,5 +72,5 @@ fn check(area: Bounds<Pixels>, state: char, c: &Colors, window: &mut Window, cx:
     window.paint_quad(fill(area, color).corner_radii(round));
     let inner = area.size.width * 0.72;
     let gap = (area.size.width - inner) / 2.;
-    icon(name, Bounds::new(area.origin + point(gap, gap), size(inner, inner)), gpui::white(), window, cx);
+    icon(name, Bounds::new(area.origin + point(gap, gap), size(inner, inner)), c.on_main, window, cx);
 }

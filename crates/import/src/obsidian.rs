@@ -9,6 +9,7 @@ use vibenote_core::files;
 use vibenote_core::model::NOTEBOOK;
 use vibenote_core::names::{free, hidden};
 use vibenote_core::vault::{Vault, join, split};
+use vibenote_lang::{t, tf};
 
 const OWN: &str = ".canvas";
 
@@ -19,14 +20,14 @@ pub fn obsidian(vault: &Vault, from: &Path, count: &Count) -> Result<Report> {
 fn bring(vault: &Vault, from: &Path, count: &Count) -> Result<Report> {
     let (source, target) = (from.canonicalize()?, vault.root.canonicalize()?);
     if target.starts_with(&source) || source.starts_with(&target) {
-        bail!("Dieser Ordner gehört schon zu deinem Notizbuch");
+        bail!(t("This folder already belongs to your notebook"));
     }
     let stage = Stage::new(vault)?;
     let mut copy = Copy { stage: &stage.place, count, report: Report::default(), boards: Vec::new(), notes: Vec::new() };
     copy.folder(&source, "");
     let Copy { mut report, boards, notes, .. } = copy;
     if report.pages == 0 {
-        bail!("Darin sind keine Markdown-Dateien");
+        bail!(t("There are no Markdown files in it"));
     }
     let names: HashMap<String, String> = boards.iter().map(|(old, new)| (old.to_lowercase(), new.clone())).collect();
     for (old, new) in &boards {
@@ -61,7 +62,7 @@ struct Copy<'a> {
 impl Copy<'_> {
     fn folder(&mut self, from: &Path, path: &str) {
         let Ok(entries) = std::fs::read_dir(from) else {
-            return self.report.problems.push(format!("{path}: lässt sich nicht lesen"));
+            return self.report.problems.push(tf("{}: cannot be read", &[&path]));
         };
         let mut boards = Vec::new();
         for entry in entries.flatten() {
@@ -72,7 +73,7 @@ impl Copy<'_> {
             }
             let Ok(kind) = entry.file_type() else { continue };
             if kind.is_symlink() {
-                self.report.problems.push(format!("{inner}: Verknüpfungen werden nicht übernommen"));
+                self.report.problems.push(tf("{}: symbolic links are not taken over", &[&inner]));
             } else if kind.is_dir() {
                 self.folder(&entry.path(), &inner);
             } else if name.to_lowercase().ends_with(OWN) {

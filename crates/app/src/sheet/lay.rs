@@ -4,6 +4,7 @@ use gpui::{Bounds, Hsla, Pixels, Point, point, px, size};
 use std::ops::Range;
 use std::rc::Rc;
 use vibenote_core::markdown::{Block, Line, lines};
+use vibenote_lang::t;
 
 pub struct Lay<'a, 'b> {
     pub desk: &'a mut Desk<'b>,
@@ -180,7 +181,7 @@ impl Lay<'_, '_> {
         }
         let found = (self.desk.excerpt)(name);
         let missing = found.is_none() && !file.is_file();
-        let (title, body) = found.unwrap_or_else(|| (name.to_string(), if missing { "Nicht gefunden".into() } else { "Anhang".into() }));
+        let (title, body) = found.unwrap_or_else(|| (name.to_string(), if missing { t("Not found").into() } else { t("Attachment").into() }));
         let (pad, top) = (self.desk.px(14.), self.y + self.desk.px(4.));
         let head = self.desk.shape(&title, Cast { weight: 600., ..Cast::plain(c.text.into()) }, Some(room - pad * 2.), Mode::Raw);
         let body = self.desk.shape(&body, Cast { size: 13.5, high: 21., ..Cast::plain(c.mid.into()) }, Some(room - pad * 2.), Mode::Hide);
@@ -206,7 +207,7 @@ impl Lay<'_, '_> {
                 self.decos.push(Deco::Picture { area, image });
             }
             None => {
-                let line = self.desk.label("Formel unvollständig", Cast { size: 13., ..Cast::plain(c.danger.into()) });
+                let line = self.desk.label(t("Formula incomplete"), Cast { size: 13., ..Cast::plain(c.danger.into()) });
                 self.decos.push(Deco::Label { line: Box::new(line), at: point(px(0.), self.y), high: self.desk.px(24.) });
                 self.y += self.desk.px(24.);
             }
@@ -252,15 +253,15 @@ pub fn vibenote_picture(name: &str) -> bool {
 
 fn kind_of(kind: &str, c: &crate::theme::Colors) -> (Hsla, &'static str, &'static str) {
     match kind {
-        "tip" | "hint" | "tipp" => (c.ok.into(), "bulb", "Tipp"),
-        "success" | "check" | "done" => (c.ok.into(), "check", "Erledigt"),
-        "warning" | "attention" | "caution" | "achtung" => (c.number.into(), "warn", "Achtung"),
-        "danger" | "error" | "bug" | "fail" | "failure" => (c.danger.into(), "warn", "Gefahr"),
-        "question" | "help" | "faq" | "frage" => (c.number.into(), "help", "Frage"),
-        "quote" | "cite" | "zitat" => (c.mid.into(), "quote", "Zitat"),
-        "todo" => (c.info.into(), "task", "Aufgabe"),
-        "example" | "beispiel" => (c.word.into(), "list", "Beispiel"),
-        "important" | "wichtig" => (c.accent.into(), "fire", "Wichtig"),
-        _ => (c.info.into(), "info", "Notiz"),
+        "tip" | "hint" | "tipp" => (c.ok.into(), "bulb", t("Tip")),
+        "success" | "check" | "done" => (c.ok.into(), "check", t("Done")),
+        "warning" | "attention" | "caution" | "achtung" => (c.number.into(), "warn", t("Warning")),
+        "danger" | "error" | "bug" | "fail" | "failure" => (c.danger.into(), "warn", t("Danger")),
+        "question" | "help" | "faq" | "frage" => (c.number.into(), "help", t("Question")),
+        "quote" | "cite" | "zitat" => (c.mid.into(), "quote", t("Quote")),
+        "todo" => (c.info.into(), "task", t("Task")),
+        "example" | "beispiel" => (c.word.into(), "list", t("Example")),
+        "important" | "wichtig" => (c.accent.into(), "fire", t("Important")),
+        _ => (c.info.into(), "info", t("Note")),
     }
 }

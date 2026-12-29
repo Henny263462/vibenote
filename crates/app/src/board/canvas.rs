@@ -1,4 +1,5 @@
 use super::{Board, Tool};
+use crate::pointer::Aim;
 use gpui::{
     App, Bounds, ContentMask, CursorStyle, DispatchPhase, Element, ElementId, ElementInputHandler, Entity, GlobalElementId, Hitbox, HitboxBehavior,
     InspectorElementId, LayoutId, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, ScrollEvent, Style, Window, relative,
@@ -51,11 +52,16 @@ impl Element for Canvas {
         let focus = self.0.read(cx).focus.clone();
         window.handle_input(&focus, ElementInputHandler::new(bounds, self.0.clone()), cx);
         window.set_cursor_style(self.0.read(cx).cursor(), hitbox);
+        let inside = hitbox.is_hovered(window);
         window.with_content_mask(Some(ContentMask { bounds }), |window| {
-            self.0.update(cx, |board, cx| board.paint(window, cx));
+            self.0.update(cx, |board, cx| {
+                board.inside = inside;
+                board.paint(window, cx);
+            });
         });
-        let draws = !self.0.read(cx).is_doc() && self.0.read(cx).tool != Tool::Hand;
-        crate::pointer::aim(self.0.downgrade(), bounds, window.scale_factor(), draws);
+        let board = self.0.read(cx);
+        let (draws, hides) = (!board.is_doc() && board.tool != Tool::Hand, board.has_mark());
+        crate::pointer::aim(Aim { board: self.0.downgrade(), area: bounds, scale: window.scale_factor(), draws, hides });
         self.listen(hitbox, window);
         let entity = self.0.clone();
         self.0.update(cx, |board, cx| {
@@ -80,6 +86,11 @@ impl Canvas {
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             if phase == DispatchPhase::Bubble && (board.read(cx).drag.is_some() || area.is_hovered(window)) {
                 board.update(cx, |board, cx| board.moved(event, cx));
+            } else if board.read(cx).inside && !area.is_hovered(window) {
+                board.update(cx, |board, cx| {
+                    board.inside = false;
+                    cx.notify();
+                });
             }
         });
         let board = self.0.clone();
@@ -105,13 +116,25 @@ impl Canvas {
 }
 
 impl Board {
+    pub(super) fn has_mark(&self) -> bool {
+        let own = matches!(self.tool, Tool::Pen | Tool::Rub) || crate::pointer::near() && !self.is_doc() && self.tool != Tool::Hand;
+        own && !self.space && !matches!(self.drag, Some(super::Drag::Pan { .. }))
+    }
+
     fn cursor(&self) -> CursorStyle {
         use super::hover::Over;
         match (&self.drag, self.tool) {
             (Some(super::Drag::Pan { .. }), _) => return CursorStyle::ClosedHand,
+            (Some(super::Drag::Change(_)), _)
+                if matches!(self.over, Over::Nothing | Over::Picked | Over::Thing(_) | Over::Stroke(_) | Over::Grip(_)) =>
+            {
+                return CursorStyle::ClosedHand;
+            }
+            (Some(super::Drag::Marquee { .. }), _) => return CursorStyle::Crosshair,
+            _ if self.has_mark() => return CursorStyle::Arrow,
             (_, Tool::Hand) => return CursorStyle::OpenHand,
             _ if self.space => return CursorStyle::OpenHand,
-            (_, Tool::Pen | Tool::Rub | Tool::Lasso | Tool::Form(_)) => return CursorStyle::Crosshair,
+            (_, Tool::Lasso | Tool::Form(_)) => return CursorStyle::Crosshair,
             _ => {}
         }
         match &self.over {

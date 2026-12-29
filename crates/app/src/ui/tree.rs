@@ -9,6 +9,7 @@ use gpui::{
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use vibenote_core::vault::{Form, Node, split};
+use vibenote_lang::t;
 
 #[derive(Clone)]
 pub struct Row {
@@ -33,17 +34,19 @@ pub struct Lands {
 impl Render for Carried {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
-        div()
-            .px(px(12.))
-            .py(px(6.))
-            .rounded(px(8.))
-            .bg(c.panel)
-            .border_1()
-            .border_color(c.line)
-            .shadow_md()
-            .text_size(px(13.))
-            .text_color(c.text)
-            .child(self.1.clone())
+        div().pt(px(16.)).pl(px(26.)).child(
+            div()
+                .px(px(12.))
+                .py(px(6.))
+                .rounded(px(8.))
+                .bg(c.panel)
+                .border_1()
+                .border_color(c.line)
+                .shadow_md()
+                .text_size(px(13.))
+                .text_color(c.text)
+                .child(self.1.clone()),
+        )
     }
 }
 
@@ -163,7 +166,7 @@ impl Side {
                 side.lands = Some(Lands { path: String::new(), into: true });
                 side.drop_on(carried, cx);
             }))
-            .when(empty, |tree| tree.child(div().absolute().px(px(9.)).pt(px(6.)).text_size(px(12.5)).text_color(c.low).child("Noch keine Seiten")))
+            .when(empty, |tree| tree.child(div().absolute().px(px(9.)).pt(px(6.)).text_size(px(12.5)).text_color(c.low).child(t("No pages yet"))))
     }
 
     fn row(&self, index: usize, row: &Row, c: &Colors, cx: &mut Context<Self>) -> Stateful<gpui::Div> {
@@ -224,7 +227,10 @@ impl Side {
             .when(here, |row| row.bg(c.hover))
             .hover(move |style| style.bg(hover))
             .when(lands.is_some_and(|lands| lands.into), |row| row.bg(soft))
-            .when(lands.is_some_and(|lands| !lands.into), |row| row.border_t_2().border_color(main))
+            .relative()
+            .when(lands.is_some_and(|lands| !lands.into), |row| {
+                row.child(div().absolute().top(px(-1.)).left(px(4.)).right(px(4.)).h(px(2.)).bg(main))
+            })
             .child(div().id(("fold", index)).size(px(16.)).flex().flex_none().items_center().justify_center().when(folder, |arrow| {
                 arrow.child(icon(if row.open { "down" } else { "right" }, 12., c.low)).on_click(cx.listener(move |side, _, _, cx| {
                     cx.stop_propagation();

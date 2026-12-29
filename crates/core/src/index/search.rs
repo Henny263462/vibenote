@@ -40,14 +40,14 @@ fn terms(query: &str) -> Vec<(bool, Term)> {
         let part = |names: &[&str]| names.iter().find_map(|name| word.strip_prefix(name)).map(String::from);
         let term = if let Some(tag) = part(&["tag:#", "tag:", "#"]).filter(|tag| !tag.is_empty()) {
             Term::Tag(tag)
-        } else if let Some(title) = part(&["titel:", "title:"]) {
+        } else if let Some(title) = part(&["title:", "titel:"]) {
             Term::Title(title)
-        } else if let Some(folder) = part(&["ordner:", "path:"]) {
+        } else if let Some(folder) = part(&["path:", "folder:", "pfad:", "ordner:"]) {
             Term::Folder(folder)
         } else {
             match word.as_str() {
-                "ist:offen" => Term::Open,
-                "ist:erledigt" => Term::Done,
+                "is:open" | "task:open" | "ist:offen" | "aufgabe:offen" => Term::Open,
+                "is:done" | "task:done" | "ist:erledigt" | "aufgabe:erledigt" => Term::Done,
                 _ => Term::Word(word),
             }
         };

@@ -8,6 +8,7 @@ pub use onenote::{backup, onenote};
 
 use anyhow::{Result, anyhow};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use vibenote_lang::t;
 
 const STACK: usize = 64 << 20;
 
@@ -36,6 +37,6 @@ impl Count {
 fn roomy<T: Send>(work: impl FnOnce() -> Result<T> + Send) -> Result<T> {
     std::thread::scope(|scope| {
         let thread = std::thread::Builder::new().name("import".into()).stack_size(STACK).spawn_scoped(scope, work)?;
-        thread.join().map_err(|_| anyhow!("Der Import ist an einer unerwarteten Stelle abgebrochen"))?
+        thread.join().map_err(|_| anyhow!(t("The import stopped at an unexpected place")))?
     })
 }

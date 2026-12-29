@@ -7,6 +7,7 @@ use anyhow::{Context, Result};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use vibenote_lang::{every, t, tf};
 
 impl Page {
     pub fn save(&mut self, vault: &Vault) -> Result<Vec<String>> {
@@ -27,7 +28,7 @@ impl Page {
                 continue;
             }
             if let Some(other) = foreign(&file, self.disk.texts.get(src).map(|old| &**old), text) {
-                let name = free(&place, &format!("{} (Konflikt)", src.trim_end_matches(".md")), ".md");
+                let name = free(&place, &tf("{} (conflict)", &[&src.trim_end_matches(".md")]), ".md");
                 files::write(&place.join(&name), other.as_bytes())?;
                 clashes.push(name);
             }
@@ -53,8 +54,8 @@ impl Page {
         let file = vault.at(&self.path);
         let mut clashes = Vec::new();
         if let Some(other) = foreign(&file, self.disk.texts.get("").map(|old| &**old), &text) {
-            let folder = file.parent().context("Seite ohne Ordner")?;
-            let name = free(folder, &format!("{} (Konflikt)", crate::vault::title(&self.path)), ".md");
+            let folder = file.parent().context(t("Page without a folder"))?;
+            let name = free(folder, &tf("{} (conflict)", &[&crate::vault::title(&self.path)]), ".md");
             files::write(&folder.join(&name), other.as_bytes())?;
             clashes.push(name);
         }
@@ -128,7 +129,7 @@ impl Page {
         for src in live.difference(&self.disk.assets) {
             let (file, stored) = (place.join(src), attic.join(split(src).1));
             if !file.exists() && stored.is_file() {
-                fs::create_dir_all(file.parent().context("Anhang ohne Ordner")?)?;
+                fs::create_dir_all(file.parent().context(t("Attachment without a folder"))?)?;
                 files::rename(&stored, &file)?;
             }
         }
@@ -150,7 +151,8 @@ impl Page {
             return (vault.at(&self.path).join(ASSETS), "assets/".into());
         }
         let folder = vault.at(split(&self.path).0);
-        (folder.join("Anhänge"), "Anhänge/".into())
+        let name = every("Attachments").find(|name| folder.join(name).is_dir()).unwrap_or(t("Attachments"));
+        (folder.join(name), format!("{name}/"))
     }
 
     pub fn asset(&self, vault: &Vault, src: &str) -> PathBuf {

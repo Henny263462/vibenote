@@ -2,8 +2,11 @@ use super::menu::{Entry, Menu};
 use super::window::Main;
 use crate::board::Board;
 use crate::book::book;
+use crate::strips;
 use gpui::{Context, Entity, Pixels, Point};
+use std::rc::Rc;
 use vibenote_core::vault::Form;
+use vibenote_lang::t;
 
 impl Main {
     pub(super) fn page_menu(&self, at: Point<Pixels>, path: &str, cx: &Context<Self>) -> Menu {
@@ -14,22 +17,22 @@ impl Main {
         let mut entries = Vec::new();
         if matches!(form, Some(Form::Board | Form::Doc)) {
             let (open, sub, star, twin, copy) = (own(), own(), own(), own(), own());
-            entries.push(Entry::new("plus", "In neuem Tab öffnen", move |main, window, cx| drop(main.open(&open, true, window, cx))));
-            entries.push(Entry::new("star", if starred { "Lesezeichen entfernen" } else { "Lesezeichen setzen" }, move |_, _, cx| {
+            entries.push(Entry::new("plus", t("Open in new tab"), move |main, window, cx| drop(main.open(&open, true, window, cx))));
+            entries.push(Entry::new("star", if starred { t("Remove bookmark") } else { t("Add bookmark") }, move |_, _, cx| {
                 book(cx).update(cx, |book, cx| book.star(&star, cx));
             }));
             entries.push(Entry::Split);
-            entries.push(Entry::new("page", "Neue Unterseite", move |main, window, cx| {
+            entries.push(Entry::new("page", t("New subpage"), move |main, window, cx| {
                 let folder = vibenote_core::vault::split(&sub).0.to_string();
                 main.new_page(&folder, Some(&sub), true, window, cx);
             }));
-            entries.push(Entry::new("copy", "Duplizieren", move |main, window, cx| main.twin(&twin, window, cx)));
-            entries.push(Entry::new("link", "Link kopieren", move |main, _, cx| {
+            entries.push(Entry::new("copy", t("Duplicate"), move |main, window, cx| main.twin(&twin, window, cx)));
+            entries.push(Entry::new("link", t("Copy link"), move |main, _, cx| {
                 let name = book(cx).read(cx).index.name_for(&copy);
                 crate::pocket::text(format!("[[{name}]]"), cx);
-                main.say("Link kopiert", false, cx);
+                main.say(t("Link copied"), false, cx);
             }));
-            for (icon, title, deeper) in [("right", "Einrücken", true), ("left", "Ausrücken", false)] {
+            for (icon, title, deeper) in [("right", t("Indent"), true), ("left", t("Outdent"), false)] {
                 let path = own();
                 entries.push(Entry::new(icon, title, move |_, _, cx| {
                     book(cx).update(cx, |book, cx| book.change(cx, |vault| vault.indent(&path, deeper)));
@@ -37,13 +40,13 @@ impl Main {
             }
         } else {
             let (page, folder) = (own(), own());
-            entries.push(Entry::new("page", "Neue Seite", move |main, window, cx| main.new_inside(&page, window, cx)));
-            entries.push(Entry::new("folderplus", "Neuer Abschnitt", move |main, window, cx| main.new_folder(&folder, window, cx)));
+            entries.push(Entry::new("page", t("New page"), move |main, window, cx| main.new_inside(&page, window, cx)));
+            entries.push(Entry::new("folderplus", t("New section"), move |main, window, cx| main.new_folder(&folder, window, cx)));
         }
         if form.is_some() {
             let (rename, delete) = (own(), own());
             entries.push(Entry::Split);
-            entries.push(Entry::new("rename", "Umbenennen", move |main, window, cx| {
+            entries.push(Entry::new("rename", t("Rename"), move |main, window, cx| {
                 main.side.update(cx, |side, cx| side.start_rename(&rename, window, cx));
             }));
             if form == Some(Form::Folder) {
@@ -52,7 +55,7 @@ impl Main {
             }
             entries.push(reveal(own()));
             entries.push(Entry::Split);
-            entries.push(Entry::bad("trash", "In den Papierkorb", move |main, _, cx| main.delete(&delete, cx)));
+            entries.push(Entry::bad("trash", t("Move to trash"), move |main, _, cx| main.delete(&delete, cx)));
         } else {
             entries.push(Entry::Split);
             entries.push(reveal(own()));
@@ -94,6 +97,33 @@ impl Main {
         Menu { at, entries: list(&ids, cx) }
     }
 
+    pub(super) fn strip_menu(&self, at: Point<Pixels>, strip: &'static str, cx: &Context<Self>) -> Menu {
+        let saved = &book(cx).read(cx).saved;
+        let again = move |main: &mut Self, cx: &mut Context<Self>| main.menu = Some(main.strip_menu(at, strip, cx));
+        let mut entries: Vec<Entry> = Vec::new();
+        for item in strips::items(strip) {
+            let (icon, title) = strips::face(item.0);
+            entries.push(if item.0 == strips::SPLIT {
+                Entry::Split
+            } else {
+                Entry::Check {
+                    icon,
+                    title: title.into(),
+                    on: strips::shown(saved, strip, &item),
+                    act: Rc::new(move |main, _, cx| {
+                        book(cx).update(cx, |book, cx| book.set(cx, |saved| strips::flip(saved, strip, item.0)));
+                        again(main, cx);
+                    }),
+                }
+            });
+        }
+        entries.push(Entry::Split);
+        entries.push(Entry::new("restore", t("Restore defaults"), move |_, _, cx| {
+            book(cx).update(cx, |book, cx| book.set(cx, |saved| strips::reset(saved, strip)));
+        }));
+        Menu { at, entries }
+    }
+
     pub(super) fn more_menu(&self, at: Point<Pixels>, cx: &Context<Self>) -> Menu {
         let doc = self.board().is_some_and(|board| board.read(cx).is_doc());
         let mut ids = vec!["page.rename", "page.twin", "page.star", "page.link", "|"];
@@ -112,7 +142,7 @@ fn list(ids: &[&'static str], cx: &Context<Main>) -> Vec<Entry> {
 }
 
 fn reveal(path: String) -> Entry {
-    Entry::new("folder", "Im Explorer zeigen", move |_, _, cx| {
+    Entry::new("folder", t("Show in Explorer"), move |_, _, cx| {
         if let Some(vault) = book(cx).read(cx).vault.clone() {
             cx.reveal_path(&vault.at(&path));
         }

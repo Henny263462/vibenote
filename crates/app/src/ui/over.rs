@@ -1,7 +1,6 @@
 use super::Ask;
 use super::import::Import;
 use super::palette::Palette;
-use super::settings::Settings;
 use super::trash::Trash;
 use super::window::Main;
 use crate::book::book;
@@ -46,11 +45,6 @@ impl Main {
 
     pub fn palette(&mut self, build: fn(&mut Window, &mut Context<Palette>) -> Palette, window: &mut Window, cx: &mut Context<Self>) {
         let view = cx.new(|cx| build(window, cx));
-        self.lay_over(view, window, cx);
-    }
-
-    pub fn settings(&mut self, part: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let view = cx.new(|cx| Settings::new(part, window, cx));
         self.lay_over(view, window, cx);
     }
 

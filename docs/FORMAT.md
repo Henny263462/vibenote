@@ -15,7 +15,6 @@ Schule/
     Ableitungen.md           a Markdown page
     Anhänge/                 pictures of Markdown pages
   Vorlagen/                  templates
-  Tagebuch/2026-12-29.md     daily notes
   .vibenote/                 private: trash, history, removed attachments
 ```
 

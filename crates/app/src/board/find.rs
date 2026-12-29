@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use vibenote_core::model::Kind;
 use vibenote_core::text::{find, swap};
+use vibenote_lang::{t, tf};
 
 pub struct Find {
     query: Entity<InputState>,
@@ -21,8 +22,8 @@ impl Board {
     pub fn open_find(&mut self, swaps: bool, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = self.edit.as_ref().map(|edit| edit.buffer.selected().to_string()).filter(|text| !text.is_empty() && !text.contains('\n'));
         if self.find.is_none() {
-            let query = cx.new(|cx| InputState::new(window, cx).placeholder("Auf dieser Seite suchen"));
-            let new = cx.new(|cx| InputState::new(window, cx).placeholder("Ersetzen durch"));
+            let query = cx.new(|cx| InputState::new(window, cx).placeholder(t("Find on this page")));
+            let new = cx.new(|cx| InputState::new(window, cx).placeholder(t("Replace with")));
             let watch = cx.subscribe(&query, |board, _, event: &InputEvent, cx| {
                 if matches!(event, InputEvent::Change) {
                     board.look_for(cx);
@@ -135,8 +136,8 @@ impl Board {
         let search = self.find.as_ref()?;
         let count = match search.found.len() {
             0 if search.query.read(cx).value().is_empty() => String::new(),
-            0 => "Nichts gefunden".into(),
-            many => format!("{} von {many}", search.now + 1),
+            0 => t("Nothing found").into(),
+            many => tf("{} of {}", &[&(search.now + 1), &many]),
         };
         let field = |state: &Entity<InputState>| Input::new(state).appearance(false).bordered(false).focus_bordered(false).h(px(28.));
         let row = || div().h(px(34.)).flex().items_center().gap(px(4.));
@@ -146,15 +147,15 @@ impl Board {
             .child(div().flex_none().text_size(px(12.)).text_color(c.low).child(count))
             .child(
                 small_icon("find-up", "up", c)
-                    .tooltip(tip("Vorheriger Treffer", "Umschalt Enter"))
+                    .tooltip(tip(t("Previous match"), t("Shift Enter")))
                     .on_click(cx.listener(|board, _, _, cx| board.next_found(-1, cx))),
             )
             .child(
                 small_icon("find-down", "down", c)
-                    .tooltip(tip("Nächster Treffer", "Enter"))
+                    .tooltip(tip(t("Next match"), "Enter"))
                     .on_click(cx.listener(|board, _, _, cx| board.next_found(1, cx))),
             )
-            .child(small_icon("find-shut", "x", c).tooltip(tip("Schließen", "Esc")).on_click(cx.listener(|board, _, window, cx| {
+            .child(small_icon("find-shut", "x", c).tooltip(tip(t("Close"), "Esc")).on_click(cx.listener(|board, _, window, cx| {
                 board.close_find(cx);
                 window.focus(&board.focus.clone(), cx);
             })));
@@ -166,12 +167,12 @@ impl Board {
                 .child(div().flex_1().min_w_0().child(field(&search.new)))
                 .child(
                     small_icon("swap-one", "check", c)
-                        .tooltip(tip("Diesen ersetzen", "Enter"))
+                        .tooltip(tip(t("Replace this one"), "Enter"))
                         .on_click(cx.listener(|board, _, _, cx| board.swap_found(false, cx))),
                 )
                 .child(
                     small_icon("swap-all", "checks", c)
-                        .tooltip(tip("Alle ersetzen", ""))
+                        .tooltip(tip(t("Replace all"), ""))
                         .on_click(cx.listener(|board, _, _, cx| board.swap_found(true, cx))),
                 )
         });

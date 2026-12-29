@@ -10,6 +10,7 @@ use gpui::{
 use gpui_component::input::{Input, InputEvent, InputState};
 use std::path::PathBuf;
 use vibenote_core::index::fuzzy;
+use vibenote_lang::t;
 
 #[derive(Clone)]
 enum Pick {
@@ -63,19 +64,19 @@ impl Palette {
     }
 
     pub fn pages(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::new(Mode::Pages, "Seite suchen oder anlegen", window, cx)
+        Self::new(Mode::Pages, t("Find or create a page"), window, cx)
     }
 
     pub fn commands(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::new(Mode::Commands, "Befehl suchen", window, cx)
+        Self::new(Mode::Commands, t("Find a command"), window, cx)
     }
 
     pub fn templates(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::new(Mode::Templates, "Vorlage wählen", window, cx)
+        Self::new(Mode::Templates, t("Choose a template"), window, cx)
     }
 
     pub fn books(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        Self::new(Mode::Books, "Notizbuch wählen", window, cx)
+        Self::new(Mode::Books, t("Choose a notebook"), window, cx)
     }
 
     fn all(&self, cx: &Context<Self>) -> Vec<(Row, Vec<String>)> {
@@ -103,7 +104,7 @@ impl Palette {
                 .filter(|command| command.id != "app.commands")
                 .map(|command| {
                     let keys = spell(&keys_of(command, &shelf.saved.keys));
-                    (Row { icon: command.icon, title: command.title.into(), note: keys, pick: Pick::Run(command.id), glow: Vec::new() }, Vec::new())
+                    (Row { icon: command.icon, title: command.name().into(), note: keys, pick: Pick::Run(command.id), glow: Vec::new() }, Vec::new())
                 })
                 .collect(),
             Mode::Templates => vibenote_core::templates::list(&shelf.tree)
@@ -130,13 +131,7 @@ impl Palette {
                     })
                     .collect();
                 rows.push((
-                    Row {
-                        icon: "plus",
-                        title: "Anderes Notizbuch öffnen oder anlegen".into(),
-                        note: String::new(),
-                        pick: Pick::Shut,
-                        glow: Vec::new(),
-                    },
+                    Row { icon: "plus", title: t("Open or create another notebook").into(), note: String::new(), pick: Pick::Shut, glow: Vec::new() },
                     Vec::new(),
                 ));
                 rows
@@ -173,7 +168,7 @@ impl Palette {
             self.rows.push(Row {
                 icon: "plus",
                 title: query.clone(),
-                note: "neue Seite anlegen".into(),
+                note: t("create new page").into(),
                 pick: Pick::Create(query),
                 glow: Vec::new(),
             });
@@ -251,8 +246,8 @@ impl Render for Palette {
             })
             .collect();
         let empty = match self.mode {
-            Mode::Templates => "Leg Seiten im Abschnitt „Vorlagen“ an, dann stehen sie hier.",
-            _ => "Nichts gefunden",
+            Mode::Templates => t("Create pages in the section “Templates” and they show up here."),
+            _ => t("Nothing found"),
         };
         card(&c)
             .w(px(600.))

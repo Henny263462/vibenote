@@ -1,12 +1,15 @@
 use super::widgets::{icon, logo, small_icon, tip};
 use super::window::{Main, Tab};
 use crate::book::book;
+use crate::commands::{find, keys_of, spell};
 use crate::pointer::shield;
+use crate::strips::{self, LEFT, NEAR, RIGHT, TITLE};
 use crate::theme::{Colors, colors};
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, FontWeight, MouseButton, SharedString, Stateful, Window, WindowControlArea, deferred, div, prelude::*,
-    px,
+    AnyElement, App, ClickEvent, Context, Div, FontWeight, MouseButton, MouseDownEvent, SharedString, Stateful, Window, WindowControlArea, deferred,
+    div, prelude::*, px,
 };
+use vibenote_lang::t;
 
 #[derive(Clone)]
 struct Moved(usize, SharedString);
@@ -14,17 +17,19 @@ struct Moved(usize, SharedString);
 impl Render for Moved {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
-        div()
-            .px(px(12.))
-            .py(px(6.))
-            .rounded(px(8.))
-            .bg(c.panel)
-            .border_1()
-            .border_color(c.line)
-            .shadow_md()
-            .text_size(px(13.))
-            .text_color(c.text)
-            .child(self.1.clone())
+        div().pt(px(28.)).child(
+            div()
+                .px(px(12.))
+                .py(px(6.))
+                .rounded(px(8.))
+                .bg(c.panel)
+                .border_1()
+                .border_color(c.line)
+                .shadow_md()
+                .text_size(px(13.))
+                .text_color(c.text)
+                .child(self.1.clone()),
+        )
     }
 }
 
@@ -53,43 +58,52 @@ impl Main {
             .child(div().pl(px(16.)).pr(px(10.)).h_full().flex().items_center().window_control_area(WindowControlArea::Drag).child(logo(18., cx)))
             .when(ready, |header| {
                 header
-                    .child(small_icon("side", "side", &c).tooltip(tip("Seitenleiste", "Strg Umschalt E")).on_click(run("app.side", cx)))
-                    .child(
-                        small_icon("back", "back", &c)
-                            .when(self.step == 0, |button| button.opacity(0.4))
-                            .tooltip(tip("Zurück", "Alt ←"))
-                            .on_click(run("go.back", cx)),
-                    )
-                    .child(
-                        small_icon("on", "on", &c)
-                            .when(self.step + 1 >= self.trail.len(), |button| button.opacity(0.4))
-                            .tooltip(tip("Vorwärts", "Alt →"))
-                            .on_click(run("go.on", cx)),
-                    )
-                    .child(div().flex().min_w_0().overflow_hidden().children(tabs))
-                    .child(
-                        div().pl(px(4.)).child(small_icon("tab-new", "plus", &c).tooltip(tip("Neue Seite", "Strg N")).on_click(run("page.new", cx))),
-                    )
+                    .children(self.title_icons(LEFT, &c, cx))
+                    .child(div().flex().min_w_0().pr(px(4.)).overflow_hidden().children(tabs))
+                    .child(div().pl(px(4.)).flex().children(self.title_icons(NEAR, &c, cx)))
             })
             .child(div().flex_1().h_full().min_w(px(40.)).window_control_area(WindowControlArea::Drag))
             .children(self.update_chip(&c, cx))
-            .when(ready, |header| {
-                header
-                    .child(small_icon("search", "search", &c).tooltip(tip("Seite öffnen", "Strg O")).on_click(run("app.open", cx)))
-                    .child(small_icon("graph", "graph", &c).tooltip(tip("Netz", "Strg G")).on_click(run("app.graph", cx)))
-            })
-            .child(div().px(px(6.)).child(small_icon("gear", "gear", &c).tooltip(tip("Einstellungen", "Strg ,")).on_click(run("app.settings", cx))))
+            .when(ready, |header| header.child(div().pr(px(6.)).flex().children(self.title_icons(RIGHT, &c, cx))))
             .child(control("min", WindowControlArea::Min, &c))
             .child(control(if window.is_maximized() { "restore" } else { "max" }, WindowControlArea::Max, &c))
             .child(control("x", WindowControlArea::Close, &c))
     }
 
+    fn title_icons(&self, items: &[strips::Item], c: &Colors, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
+        let saved = book(cx).read(cx).saved.clone();
+        let shown = strips::visible(&saved, TITLE, items).into_iter().filter_map(find);
+        shown
+            .map(|command| {
+                let (id, icon) = (command.id, if command.id == "app.look" && !c.dark { "sun" } else { command.icon });
+                let dead = id == "go.back" && self.step == 0 || id == "go.on" && self.step + 1 >= self.trail.len();
+                small_icon(id, icon, c)
+                    .when(dead, |button| button.opacity(0.4))
+                    .tooltip(tip(command.name(), spell(&keys_of(command, &saved.keys))))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|main, event: &MouseDownEvent, _, cx| {
+                            main.menu = Some(main.strip_menu(event.position, TITLE, cx));
+                            cx.notify();
+                        }),
+                    )
+                    .on_click(run(id, cx))
+            })
+            .collect()
+    }
+
     fn tab(&self, index: usize, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
         let (label, symbol): (SharedString, &str) = match &self.tabs[index] {
             Tab::Page(board, _) => (board.read(cx).title(), if board.read(cx).is_doc() { "doc" } else { "page" }),
-            Tab::Net(..) => ("Netz".into(), "graph"),
+            Tab::Net(..) => (t("Graph").into(), "graph"),
         };
         let on = self.active == Some(index);
+        let gap = self.gap.filter(|_| cx.has_active_drag());
+        let edge = match gap {
+            Some(gap) if gap == index => Some(false),
+            Some(gap) if gap == index + 1 && gap == self.tabs.len() => Some(true),
+            _ => None,
+        };
         let (color, hover, line, main) = (if on { c.text } else { c.mid }, c.hover, c.line, c.main);
         div()
             .id(("tab", index))
@@ -99,7 +113,7 @@ impl Main {
             .pl(px(11.))
             .pr(px(7.))
             .flex()
-            .min_w(px(70.))
+            .min_w(px(102.))
             .max_w(px(210.))
             .items_center()
             .gap(px(8.))
@@ -111,7 +125,7 @@ impl Main {
             .when(on, |tab| tab.bg(c.hover))
             .hover(move |style| style.bg(hover))
             .child(icon(symbol, 15., if on { c.accent } else { c.low }))
-            .child(div().flex_1().min_w_0().truncate().child(label.clone()))
+            .child(div().flex_auto().min_w_0().truncate().child(label.clone()))
             .child(
                 div()
                     .id(("close", index))
@@ -132,11 +146,27 @@ impl Main {
             .on_click(cx.listener(move |main, _, window, cx| main.show(Some(index), window, cx)))
             .on_mouse_down(MouseButton::Middle, cx.listener(move |main, _, window, cx| main.close(index, window, cx)))
             .on_drag(Moved(index, label), |moved, _, _, cx| cx.new(|_| moved.clone()))
-            .drag_over::<Moved>(move |style, _, _, _| style.border_l_2().border_color(main))
+            .on_drag_move(cx.listener(move |main, event: &gpui::DragMoveEvent<Moved>, _, cx| {
+                let (area, x) = (event.bounds, event.event.position.x);
+                if area.contains(&event.event.position) {
+                    let gap = index + (x > area.center().x) as usize;
+                    if main.gap != Some(gap) {
+                        main.gap = Some(gap);
+                        cx.notify();
+                    }
+                }
+            }))
+            .relative()
+            .children(edge.map(|right| {
+                let line = div().absolute().top(px(3.)).bottom(px(3.)).w(px(2.)).bg(main);
+                if right { line.right(px(-3.)) } else { line.left(px(-3.)) }
+            }))
             .on_drop(cx.listener(move |main, moved: &Moved, window, cx| {
+                let gap = main.gap.take().unwrap_or(index);
                 let tab = main.tabs.remove(moved.0);
-                main.tabs.insert(index.min(main.tabs.len()), tab);
-                main.show(Some(index.min(main.tabs.len() - 1)), window, cx);
+                let to = (gap - (gap > moved.0) as usize).min(main.tabs.len());
+                main.tabs.insert(to, tab);
+                main.show(Some(to), window, cx);
             }))
     }
 

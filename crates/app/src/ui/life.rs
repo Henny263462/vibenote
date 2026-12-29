@@ -3,6 +3,7 @@ use super::window::{Main, Tab};
 use crate::book::{Book, Told, book};
 use crate::theme::Colors;
 use gpui::{Context, Div, Entity, Window, WindowBounds, div, prelude::*, px};
+use vibenote_lang::t;
 
 impl Main {
     pub(super) fn hear(&mut self, _: &Entity<Book>, told: &Told, window: &mut Window, cx: &mut Context<Self>) {
@@ -61,7 +62,7 @@ impl Main {
     }
 
     pub(super) fn blank(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
-        let new = main_button("blank-new", "Neue Seite", c).on_click(cx.listener(|main, _, window, cx| main.run("page.new", window, cx)));
+        let new = main_button("blank-new", t("New page"), c).on_click(cx.listener(|main, _, window, cx| main.run("page.new", window, cx)));
         div()
             .size_full()
             .flex()
@@ -70,7 +71,7 @@ impl Main {
             .justify_center()
             .gap(px(16.))
             .child(icon("logo", 44., c.track))
-            .child(div().text_color(c.low).child("Keine Seite offen"))
+            .child(div().text_color(c.low).child(t("No page open")))
             .child(new)
     }
 }

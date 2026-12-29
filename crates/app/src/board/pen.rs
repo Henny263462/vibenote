@@ -1,10 +1,12 @@
 use super::{Board, Drag, Tool};
 use crate::pointer::{Phase, Sample};
+use crate::strips::Mode;
 use gpui::Context;
 use std::sync::Arc;
 use std::time::Duration;
 use vibenote_core::ink::{Spot, far, guess, rub, shape, touches};
 use vibenote_core::model::{Nib, Shape, Stroke};
+use vibenote_lang::t;
 
 pub struct Draw {
     pub stroke: Stroke,
@@ -60,6 +62,7 @@ impl Board {
         self.mouse = sample.at;
         match sample.phase {
             Phase::Down => {
+                self.pop = None;
                 let inside = self.picked_frame().is_some_and(|frame| frame.holds(spot));
                 match self.tool {
                     _ if sample.eraser => self.begin_rub(spot, cx),
@@ -156,10 +159,14 @@ impl Board {
 
     pub fn choose(&mut self, tool: Tool, cx: &mut Context<Self>) {
         if self.is_doc() && !matches!(tool, Tool::Point | Tool::Hand) {
-            cx.emit(super::Said::Note("Zeichnen geht auf freien Seiten. Lege dafür eine neue Seite an.".into()));
+            cx.emit(super::Said::Note(t("Drawing works on free pages. Create a new page for it.").into()));
             return;
         }
         self.tool = tool;
+        self.pop = None;
+        if !matches!(tool, Tool::Point | Tool::Hand) {
+            self.mode = Mode::Draw;
+        }
         self.over = super::hover::Over::Nothing;
         if tool != Tool::Point {
             self.finish(cx);

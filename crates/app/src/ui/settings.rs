@@ -1,37 +1,46 @@
 use super::Ask;
-use super::widgets::{card, choice, choices, heading, icon, small_icon, tip};
+use super::tabs::control;
+use super::widgets::{heading, icon};
+use super::window::Main;
 use crate::book::book;
-use crate::commands::{COMMANDS, Command, keys_of, match_keys, pressed, spell};
 use crate::renew::{VERSION, renew};
-use crate::saved::Look;
-use crate::theme::{self, Colors, colors};
-use gpui::{Context, Div, EventEmitter, FocusHandle, FontWeight, KeyDownEvent, SharedString, Stateful, Subscription, Window, div, prelude::*, px};
-use vibenote_core::model::Paper;
+use crate::theme::{Colors, FONT, colors};
+use gpui::{
+    AnyWindowHandle, Bounds, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight, SharedString, Subscription, TitlebarOptions, Window,
+    WindowBounds, WindowControlArea, WindowOptions, div, prelude::*, px, size,
+};
+use gpui_component::Root;
+use vibenote_lang::t;
 
 const PARTS: &[(&str, &str)] = &[
-    ("palette", "Aussehen"),
-    ("keyboard", "Tastatur"),
+    ("palette", "Appearance"),
+    ("keyboard", "Keyboard"),
     ("download", "Updates"),
-    ("plug", "Erweiterungen"),
-    ("sync", "Abgleich"),
-    ("info", "Über VibeNote"),
+    ("plug", "Extensions"),
+    ("sync", "Sync"),
+    ("info", "About VibeNote"),
 ];
 
 pub struct Settings {
-    part: usize,
-    catch: Option<&'static str>,
-    clash: Option<(&'static str, String)>,
-    focus: FocusHandle,
+    pub(super) part: usize,
+    pub(super) catch: Option<&'static str>,
+    pub(super) clash: Option<(&'static str, String)>,
+    pub(super) focus: FocusHandle,
+    _watch: [Subscription; 2],
+}
+
+pub struct Desk {
+    view: Entity<Settings>,
+    window: Option<AnyWindowHandle>,
     _watch: Subscription,
 }
 
 impl EventEmitter<Ask> for Settings {}
 
 impl Settings {
-    pub fn new(part: usize, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let focus = cx.focus_handle();
-        window.focus(&focus, cx);
-        Self { part, catch: None, clash: None, focus, _watch: cx.observe(&renew(cx), |_, _, cx| cx.notify()) }
+    pub fn new(part: usize, cx: &mut Context<Self>) -> Self {
+        let watch = [cx.observe(&renew(cx), |_, _, cx| cx.notify()), cx.observe(&book(cx), |_, _, cx| cx.notify())];
+        Self { part, catch: None, clash: None, focus: cx.focus_handle(), _watch: watch }
     }
 
     pub(super) fn line(&self, title: impl Into<SharedString>, note: impl Into<SharedString>, c: &Colors, control: impl IntoElement) -> Div {
@@ -53,132 +62,6 @@ impl Settings {
             .child(control)
     }
 
-    fn look(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
-        let saved = book(cx).read(cx).saved.clone();
-        let looks = [("System", Look::System), ("Dunkel", Look::Dark), ("Hell", Look::Light)].map(|(label, look)| {
-            choice(label, saved.look == look, c).on_click(cx.listener(move |_, _, window, cx| {
-                book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.look = look));
-                theme::apply(look, window, cx);
-            }))
-        });
-        let sizes = [("Klein", 0.9), ("Normal", 1.), ("Groß", 1.12), ("Sehr groß", 1.27)].map(|(label, size)| {
-            choice(label, (saved.letters - size).abs() < 0.01, c)
-                .on_click(cx.listener(move |_, _, _, cx| book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.letters = size))))
-        });
-        let papers = [("Leer", Paper::Plain), ("Punkte", Paper::Dots), ("Karos", Paper::Grid), ("Linien", Paper::Lines)].map(|(label, paper)| {
-            choice(label, saved.paper == paper, c)
-                .on_click(cx.listener(move |_, _, _, cx| book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.paper = paper))))
-        });
-        div()
-            .child(self.line("Farben", "", c, choices(c).children(looks)))
-            .child(self.line("Schriftgröße im Text", "", c, choices(c).children(sizes)))
-            .child(self.line("Papier für neue Seiten", "Lässt sich auf jeder Seite einzeln ändern.", c, choices(c).children(papers)))
-    }
-
-    fn keys(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
-        let own = book(cx).read(cx).saved.keys.clone();
-        let rows: Vec<Stateful<Div>> = COMMANDS.iter().map(|command| self.key_row(command, &own, c, cx)).collect();
-        div()
-            .child(
-                div()
-                    .pb(px(8.))
-                    .text_size(px(12.5))
-                    .text_color(c.low)
-                    .child("Klick auf ein Kürzel und drück die neue Kombination. Entf nimmt es weg, Esc bricht ab."),
-            )
-            .children(rows)
-    }
-
-    fn key_row(
-        &self,
-        command: &'static Command,
-        own: &std::collections::BTreeMap<String, String>,
-        c: &Colors,
-        cx: &mut Context<Self>,
-    ) -> Stateful<Div> {
-        let (id, keys) = (command.id, keys_of(command, own));
-        let waits = self.catch == Some(id);
-        let clash = self.clash.as_ref().filter(|(other, _)| *other == id).map(|(_, text)| text.clone());
-        let label = match () {
-            _ if waits => "Taste drücken …".to_string(),
-            _ if keys.is_empty() => "keins".into(),
-            _ => spell(&keys),
-        };
-        let hover = c.track;
-        div()
-            .id(id)
-            .h(px(36.))
-            .flex()
-            .items_center()
-            .gap(px(10.))
-            .text_size(px(13.))
-            .child(icon(command.icon, 15., c.low))
-            .child(div().flex_1().min_w_0().truncate().child(command.title))
-            .children(clash.map(|text| div().text_size(px(12.)).text_color(c.danger).child(text)))
-            .when(own.contains_key(id), |row| {
-                row.child(
-                    small_icon(SharedString::from(format!("{id}-back")), "restore", c)
-                        .size(px(24.))
-                        .tooltip(tip("Standard wiederherstellen", ""))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            book(cx).update(cx, |book, cx| book.set(cx, |saved| drop(saved.keys.remove(id))));
-                            cx.notify();
-                        })),
-                )
-            })
-            .child(
-                div()
-                    .id(SharedString::from(format!("{id}-keys")))
-                    .h(px(26.))
-                    .px(px(9.))
-                    .flex()
-                    .items_center()
-                    .rounded(px(7.))
-                    .bg(if waits { c.soft } else { c.hover })
-                    .text_size(px(12.))
-                    .text_color(if waits {
-                        c.accent
-                    } else if keys.is_empty() {
-                        c.low
-                    } else {
-                        c.text
-                    })
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(hover))
-                    .child(label)
-                    .on_click(cx.listener(move |settings, _, window, cx| {
-                        let focus = settings.focus.clone();
-                        window.focus(&focus, cx);
-                        (settings.catch, settings.clash) = (Some(id), None);
-                        cx.notify();
-                    })),
-            )
-    }
-
-    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.catch else { return };
-        cx.stop_propagation();
-        let stroke = &event.keystroke;
-        let held = stroke.modifiers;
-        let new = match stroke.key.as_str() {
-            "control" | "shift" | "alt" | "platform" | "function" => return,
-            "escape" => {
-                self.catch = None;
-                return cx.notify();
-            }
-            "delete" | "backspace" if !held.modified() => String::new(),
-            key if !held.control && !held.alt && !(key.len() > 1 && key.starts_with('f')) => return,
-            _ => pressed(stroke),
-        };
-        self.catch = None;
-        let taken = match_keys(stroke, &book(cx).read(cx).saved.keys).filter(|other| *other != id && !new.is_empty());
-        self.clash = taken.and_then(crate::commands::find).map(|other| (id, format!("schon vergeben: {}", other.title)));
-        if self.clash.is_none() {
-            book(cx).update(cx, |book, cx| book.set(cx, |saved| drop(saved.keys.insert(id.into(), new))));
-        }
-        cx.notify();
-    }
-
     fn text(&self, lines: &[&str], c: &Colors) -> Div {
         div()
             .pt(px(6.))
@@ -198,29 +81,89 @@ impl Settings {
             2 => self.updates(c, cx),
             3 => self.text(
                 &[
-                    "Erweiterungen kommen in einer späteren Version.",
-                    "Geplant sind kleine WebAssembly-Module, die abgeschottet laufen und nur bekommen, was du ihnen erlaubst: eigene Befehle, Seitenansichten, Codeblöcke und Importe.",
-                    "Der Plan steht im Projekt unter docs/PLUGINS.md.",
+                    t("Extensions come in a later version."),
+                    t("The plan is small WebAssembly modules that run isolated and only get what you allow: their own commands, page views, code blocks and imports."),
+                    t("The plan is in the project under docs/PLUGINS.md."),
                 ],
                 c,
             ),
             4 => self.text(
                 &[
-                    "Der Abgleich zwischen Geräten kommt in einer späteren Version, mit einem eigenen Server zum Selbsthosten.",
-                    "Dein Notizbuch ist ein normaler Ordner. Bis dahin funktioniert jeder Dienst, der Ordner abgleicht. VibeNote bemerkt fremde Änderungen und überschreibt sie nicht.",
-                    "Der Plan steht im Projekt unter docs/SYNC.md.",
+                    t("Sync between devices comes in a later version, with a server you can host yourself."),
+                    t("Your notebook is a normal folder. Until then every service that syncs folders works. VibeNote notices outside changes and does not overwrite them."),
+                    t("The plan is in the project under docs/SYNC.md."),
                 ],
                 c,
             ),
             _ => self.text(
                 &[
                     &format!("VibeNote {VERSION}"),
-                    "Freie Software unter der AGPL 3.0, komplett in Rust geschrieben.",
-                    "Schriften: Inter und JetBrains Mono (SIL Open Font License). Symbole: Lucide (ISC).",
-                    "VibeNote fragt nur bei GitHub nach neuen Versionen. Das lässt sich unter Updates abschalten. Deine Notizen verlassen den Rechner nicht.",
+                    t("Free software under the AGPL 3.0, written entirely in Rust."),
+                    t("Fonts: Inter and JetBrains Mono (SIL Open Font License). Icons: Lucide (ISC)."),
+                    t("VibeNote only asks GitHub for new versions. You can turn that off under Updates. Your notes never leave this computer."),
                 ],
                 c,
             ),
+        }
+    }
+}
+
+impl Main {
+    pub fn settings(&mut self, part: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(desk) = &self.desk {
+            desk.view.update(cx, |view, cx| {
+                view.part = part;
+                cx.notify();
+            });
+            if let Some(handle) = desk.window {
+                let _ = handle.update(cx, |_, window, _| window.activate_window());
+            }
+            return;
+        }
+        let view = cx.new(|cx| Settings::new(part, cx));
+        let hear = cx.subscribe_in(&view, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx));
+        self.desk = Some(Desk { view: view.clone(), window: None, _watch: hear });
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(900.), px(660.)), cx))),
+            window_min_size: Some(size(px(720.), px(420.))),
+            titlebar: Some(TitlebarOptions { title: Some(t("Settings").into()), appears_transparent: true, traffic_light_position: None }),
+            show: std::env::var_os("VIBENOTE_DRIVE").is_none(),
+            ..Default::default()
+        };
+        let main = cx.weak_entity();
+        let opened = cx.open_window(options, move |window, cx| {
+            window.focus(&view.read(cx).focus.clone(), cx);
+            window.on_window_should_close(cx, move |_, cx| {
+                let _ = main.update(cx, |main, _| main.desk = None);
+                true
+            });
+            cx.new(|cx| Root::new(view, window, cx))
+        });
+        cx.spawn(async move |this, cx| {
+            let opened = opened.await;
+            let _ = this.update(cx, |main, cx| match opened {
+                Ok(handle) => {
+                    if let Some(desk) = &mut main.desk {
+                        desk.window = Some(handle.into());
+                    }
+                }
+                Err(error) => {
+                    main.desk = None;
+                    main.say(format!("{error:#}"), true, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    #[cfg(feature = "drive")]
+    pub fn desk_window(&self) -> Option<AnyWindowHandle> {
+        self.desk.as_ref()?.window
+    }
+
+    pub fn shut_desk(&mut self, cx: &mut Context<Self>) {
+        if let Some(handle) = self.desk.take().and_then(|desk| desk.window) {
+            let _ = handle.update(cx, |_, window, _| window.remove_window());
         }
     }
 }
@@ -248,18 +191,21 @@ impl Render for Settings {
                     .when(on, |row| row.bg(c.hover))
                     .hover(move |style| style.bg(hover))
                     .child(icon(name, 16., if on { c.accent } else { c.low }))
-                    .child(*label)
+                    .child(t(label))
                     .on_click(cx.listener(move |settings, _, _, cx| {
                         (settings.part, settings.catch) = (index, None);
                         cx.notify();
                     }))
             })
             .collect();
-        card(&c)
-            .w(px(860.))
-            .h(px(580.))
+        div()
+            .size_full()
             .flex()
-            .overflow_hidden()
+            .bg(c.bg)
+            .text_color(c.text)
+            .font_family(FONT)
+            .text_size(px(14.))
+            .line_height(px(20.))
             .track_focus(&self.focus)
             .capture_key_down(cx.listener(Self::key))
             .child(
@@ -268,9 +214,15 @@ impl Render for Settings {
                     .h_full()
                     .flex_none()
                     .p(px(12.))
-                    .border_r_1()
-                    .border_color(c.line)
-                    .child(div().px(px(11.)).pt(px(5.)).pb(px(10.)).child(heading("Einstellungen", &c)))
+                    .child(
+                        div()
+                            .h(px(38.))
+                            .px(px(11.))
+                            .flex()
+                            .items_center()
+                            .window_control_area(WindowControlArea::Drag)
+                            .child(heading(t("Settings"), &c)),
+                    )
                     .children(parts),
             )
             .child(
@@ -280,18 +232,37 @@ impl Render for Settings {
                     .h_full()
                     .flex()
                     .flex_col()
+                    .bg(c.panel)
+                    .border_l_1()
+                    .border_color(c.line)
                     .child(
                         div()
-                            .h(px(56.))
-                            .pl(px(26.))
-                            .pr(px(14.))
+                            .h(px(46.))
                             .flex()
                             .flex_none()
-                            .items_center()
-                            .child(div().flex_1().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).child(PARTS[self.part].1))
-                            .child(small_icon("settings-x", "x", &c).on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Close)))),
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .pl(px(26.))
+                                    .flex()
+                                    .items_center()
+                                    .window_control_area(WindowControlArea::Drag)
+                                    .text_size(px(16.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .child(t(PARTS[self.part].1)),
+                            )
+                            .child(control("min", WindowControlArea::Min, &c))
+                            .child(control("x", WindowControlArea::Close, &c)),
                     )
                     .child(div().id(("body", self.part)).flex_1().min_h_0().px(px(26.)).pb(px(20.)).overflow_y_scroll().child(self.part(&c, cx))),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn parts_are_translated() {
+        assert!(super::PARTS.iter().all(|(_, name)| vibenote_lang::known(name)));
     }
 }

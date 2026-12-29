@@ -18,7 +18,7 @@ pub fn zone() -> TimeZone {
 }
 
 pub fn day() -> String {
-    Zoned::now().strftime("%d.%m.%Y").to_string()
+    Zoned::now().strftime(vibenote_lang::t("%Y-%m-%d")).to_string()
 }
 
 pub fn clock() -> String {

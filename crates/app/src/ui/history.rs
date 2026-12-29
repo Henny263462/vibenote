@@ -4,6 +4,7 @@ use crate::board::Board;
 use crate::theme::colors;
 use gpui::{Context, Entity, EventEmitter, FontWeight, SharedString, Window, div, prelude::*, px};
 use vibenote_core::page::Version;
+use vibenote_lang::t;
 
 pub struct History {
     board: Entity<Board>,
@@ -47,8 +48,8 @@ impl Render for History {
                     .cursor_pointer()
                     .when(index == self.at, |row| row.bg(c.hover))
                     .hover(move |style| style.bg(hover))
-                    .child(div().text_size(px(13.)).child(when.strftime("%d.%m.%Y").to_string()))
-                    .child(div().text_size(px(12.)).line_height(px(16.)).text_color(c.low).child(when.strftime("%H:%M Uhr").to_string()))
+                    .child(div().text_size(px(13.)).child(when.strftime(t("%Y-%m-%d")).to_string()))
+                    .child(div().text_size(px(12.)).line_height(px(16.)).text_color(c.low).child(when.strftime(t("%H:%M")).to_string()))
                     .on_click(cx.listener(move |history, _, _, cx| {
                         history.at = index;
                         cx.notify();
@@ -71,7 +72,7 @@ impl Render for History {
                     .flex_col()
                     .border_r_1()
                     .border_color(c.line)
-                    .child(div().p(px(16.)).text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child("Versionen"))
+                    .child(div().p(px(16.)).text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(t("Versions")))
                     .child(div().id("versions").flex_1().min_h_0().px(px(8.)).pb(px(8.)).overflow_y_scroll().children(rows)),
             )
             .child(
@@ -83,18 +84,15 @@ impl Render for History {
                     .flex_col()
                     .child(div().id("old").flex_1().min_h_0().p(px(20.)).overflow_y_scroll().text_size(px(13.5)).line_height(px(21.)).child(
                         if empty {
-                            SharedString::from("VibeNote merkt sich beim Schreiben regelmäßig alte Fassungen. Für diese Seite gibt es noch keine.")
+                            SharedString::from(t("VibeNote regularly keeps old versions while you write. There are none for this page yet."))
                         } else {
                             text.into()
                         },
                     ))
                     .when(!empty, |side| {
-                        side.child(
-                            div().p(px(14.)).flex().justify_end().border_t_1().border_color(c.line).child(
-                                main_button("return", "Diese Fassung wiederherstellen", &c)
-                                    .on_click(cx.listener(|history, _, _, cx| history.restore(cx))),
-                            ),
-                        )
+                        side.child(div().p(px(14.)).flex().justify_end().border_t_1().border_color(c.line).child(
+                            main_button("return", t("Restore this version"), &c).on_click(cx.listener(|history, _, _, cx| history.restore(cx))),
+                        ))
                     }),
             )
     }

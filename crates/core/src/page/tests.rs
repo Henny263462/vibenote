@@ -75,7 +75,7 @@ fn keeps_both_sides_of_a_conflict() {
     other.save(&vault).unwrap();
     page.texts.insert(src, "Anfang\ndieser Rechner".into());
     page.strokes = Arc::new(vec![stroke("a"), stroke("eigen")]);
-    assert_eq!(page.save(&vault).unwrap(), ["anfang (Konflikt).md"]);
+    assert_eq!(page.save(&vault).unwrap(), ["anfang (conflict).md"]);
     let merged = Page::load(&vault, &page.path).unwrap();
     assert_eq!(merged.strokes.len(), 3);
     assert_eq!(merged.texts.len(), 2);

@@ -15,7 +15,9 @@ mod pointer;
 mod renew;
 mod saved;
 mod sheet;
+mod strips;
 mod theme;
+mod tones;
 mod ui;
 
 use book::{Book, book};
@@ -60,12 +62,15 @@ fn open(cx: &mut App) {
         ..Default::default()
     };
     let opened = cx.open_window(options, move |window, cx| {
-        theme::apply(saved.look, window, cx);
+        theme::apply(window, cx);
         pointer::install(window, cx);
         let main = cx.new(|cx| Main::new(window, cx));
         let closing = main.clone();
         window.on_window_should_close(cx, move |window, cx| {
-            closing.update(cx, |main, cx| main.leave_all(window, cx));
+            closing.update(cx, |main, cx| {
+                main.leave_all(window, cx);
+                main.shut_desk(cx);
+            });
             true
         });
         #[cfg(feature = "drive")]

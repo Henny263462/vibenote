@@ -12,17 +12,12 @@ use std::path::PathBuf;
 use vibenote_core::markdown::Target;
 use vibenote_core::vault::split;
 use vibenote_core::{export, templates};
+use vibenote_lang::{t, tf};
 
 impl Main {
     pub(super) fn ask(&mut self, ask: &Ask, window: &mut Window, cx: &mut Context<Self>) {
         match ask.clone() {
             Ask::Open(path, fresh) => drop(self.open(&path, fresh, window, cx)),
-            Ask::Go(path, src, offset) => {
-                if let Some(board) = self.open(&path, false, window, cx) {
-                    board.update(cx, |board, cx| board.go_to(&src, offset, cx));
-                }
-            }
-            Ask::Tick(path, src, offset) => self.tick(&path, &src, offset, window, cx),
             Ask::Run(id) => self.run(id, window, cx),
             Ask::Menu(at, path) => self.menu = Some(self.page_menu(at, &path, cx)),
             Ask::Seek(query) => {
@@ -45,7 +40,7 @@ impl Main {
 
     pub(super) fn folder(&self, cx: &Context<Self>) -> String {
         let here = self.here(cx).map(|path| split(&path).0.to_string()).unwrap_or_default();
-        if here == templates::DIARY || here == templates::FOLDER { String::new() } else { here }
+        if vibenote_lang::every(templates::FOLDER).any(|name| name == here) { String::new() } else { here }
     }
 
     pub(super) fn run(&mut self, id: &'static str, window: &mut Window, cx: &mut Context<Self>) {
@@ -63,11 +58,10 @@ impl Main {
             "app.import" => self.import(window, cx),
             "app.trash" => self.trash(window, cx),
             "app.side" => book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.side = !saved.side)),
-            "app.panel" => book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.panel = !saved.panel)),
             "app.look" => {
                 let look = if theme::colors(cx).dark { Look::Light } else { Look::Dark };
                 book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.look = look));
-                theme::apply(look, window, cx);
+                theme::apply(window, cx);
             }
             "app.graph" => self.net(window, cx),
             "page.new" => {
@@ -80,7 +74,6 @@ impl Main {
                 }
             }
             "page.folder" => self.new_folder("", window, cx),
-            "page.today" => self.today(window, cx),
             "page.template" => self.palette(Palette::templates, window, cx),
             "page.random" => {
                 let pages: Vec<String> = book(cx).read(cx).tree.pages().into_iter().map(|page| page.path.clone()).collect();
@@ -141,12 +134,12 @@ impl Main {
             "page.markdown" => {
                 let text = board.read(cx).page.plain();
                 crate::pocket::text(text, cx);
-                self.say("Seite als Markdown kopiert", false, cx);
+                self.say(t("Page copied as Markdown"), false, cx);
             }
             "page.link" => {
                 let name = book(cx).read(cx).index.name_for(here);
                 crate::pocket::text(format!("[[{name}]]"), cx);
-                self.say("Link kopiert", false, cx);
+                self.say(t("Link copied"), false, cx);
             }
             "page.reveal" => cx.reveal_path(&board.read(cx).vault.at(here)),
             "page.html" => self.export(cx),
@@ -234,8 +227,8 @@ impl Main {
             let path: PathBuf = if path.extension().is_some() { path } else { path.with_extension("html") };
             let done = vibenote_core::files::write(&path, export::to_html(&vault, &page).as_bytes());
             let _ = this.update(cx, |main, cx| match done {
-                Ok(()) => main.say(format!("Exportiert nach {}", path.display()), false, cx),
-                Err(error) => main.say(format!("Export fehlgeschlagen: {error:#}"), true, cx),
+                Ok(()) => main.say(tf("Exported to {}", &[&path.display()]), false, cx),
+                Err(error) => main.say(tf("Export failed: {}", &[&format!("{error:#}")]), true, cx),
             });
         })
         .detach();

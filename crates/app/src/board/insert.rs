@@ -4,6 +4,7 @@ use gpui::{Context, PathPromptOptions};
 use std::path::PathBuf;
 use vibenote_core::ink::{Frame, Spot, frame};
 use vibenote_core::model::{Item, Kind};
+use vibenote_lang::{t, tf};
 
 struct Got {
     src: String,
@@ -41,7 +42,7 @@ impl Board {
     }
 
     pub fn ask_files(&mut self, cx: &mut Context<Self>) {
-        let options = PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some("Einfügen".into()) };
+        let options = PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some(t("Paste").into()) };
         let asked = cx.prompt_for_paths(options);
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(paths))) = asked.await else { return };
@@ -87,7 +88,7 @@ impl Board {
             let got = work.await;
             let _ = this.update(cx, |board, cx| match got {
                 Ok(got) => board.put_files(got, spot, cx),
-                Err(error) => cx.emit(Said::Problem(format!("Einfügen fehlgeschlagen: {error:#}"))),
+                Err(error) => cx.emit(Said::Problem(tf("Pasting failed: {}", &[&format!("{error:#}")]))),
             });
         })
         .detach();

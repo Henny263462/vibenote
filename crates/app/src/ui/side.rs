@@ -10,6 +10,7 @@ use gpui::{
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use vibenote_core::index::Hit;
+use vibenote_lang::{many, t};
 
 pub struct Side {
     search: Entity<InputState>,
@@ -25,7 +26,7 @@ impl EventEmitter<Ask> for Side {}
 
 impl Side {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Suchen"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder(t("Search")));
         let shelf = book(cx);
         let watch = vec![
             cx.observe(&shelf, |_, _, cx| cx.notify()),
@@ -91,10 +92,9 @@ impl Side {
     fn hits(&self, hits: &[Hit], c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
         let hover = c.hover;
         let count = match hits.len() {
-            0 => "Nichts gefunden".to_string(),
-            1 => "1 Seite".into(),
-            80 => "Die ersten 80 Seiten".into(),
-            count => format!("{count} Seiten"),
+            0 => t("Nothing found").to_string(),
+            80 => t("The first 80 pages").into(),
+            count => many(count, "1 page", "{} pages"),
         };
         let rows: Vec<_> = hits
             .iter()
@@ -127,7 +127,7 @@ impl Side {
                         .text_size(px(12.))
                         .line_height(px(18.))
                         .text_color(c.low)
-                        .child("Filter: tag:mathe, pfad:schule, titel:plan, aufgabe:offen, \"genauer Satz\", -ohne"),
+                        .child(t("Filters: tag:maths, path:school, title:plan, task:open, \"exact words\", -without")),
                 )
             },
         )
@@ -167,27 +167,7 @@ impl Side {
                     )
             })
             .collect();
-        Some(div().flex_none().pb(px(10.)).child(div().px(px(9.)).pb(px(3.)).child(heading("Lesezeichen", c))).children(rows))
-    }
-
-    fn quick(&self, id: &'static str, name: &'static str, label: &'static str, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
-        let hover = c.hover;
-        div()
-            .id(id)
-            .h(px(28.))
-            .px(px(9.))
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(8.))
-            .rounded(px(7.))
-            .cursor_pointer()
-            .text_size(px(13.))
-            .text_color(c.mid)
-            .hover(move |style| style.bg(hover))
-            .child(icon(name, 15., c.low))
-            .child(label)
-            .on_click(cx.listener(move |_, _, _, cx| cx.emit(Ask::Run(id))))
+        Some(div().flex_none().pb(px(10.)).child(div().px(px(9.)).pb(px(3.)).child(heading(t("Bookmarks"), c))).children(rows))
     }
 }
 
@@ -223,17 +203,17 @@ impl Render for Side {
                     .flex()
                     .flex_none()
                     .items_center()
-                    .child(div().flex_1().child(heading("Seiten", &c)))
+                    .child(div().flex_1().child(heading(t("Pages"), &c)))
                     .child(
                         small_icon("new-folder", "folderplus", &c)
                             .size(px(26.))
-                            .tooltip(tip("Neuer Abschnitt", ""))
+                            .tooltip(tip(t("New section"), ""))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Run("page.folder")))),
                     )
                     .child(
                         small_icon("new-page", "plus", &c)
                             .size(px(26.))
-                            .tooltip(tip("Neue Seite", "Strg N"))
+                            .tooltip(tip(t("New page"), t("Ctrl N")))
                             .on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Run("page.new")))),
                     );
                 div()
@@ -241,8 +221,6 @@ impl Render for Side {
                     .min_h_0()
                     .flex()
                     .flex_col()
-                    .child(self.quick("page.today", "calendar", "Tagesnotiz", &c, cx))
-                    .child(div().h(px(10.)).flex_none())
                     .children(self.stars(&c, cx))
                     .child(head)
                     .child(self.tree(&c, window, cx))
@@ -270,14 +248,12 @@ impl Render for Side {
                     .text_size(px(13.))
                     .font_weight(FontWeight::MEDIUM)
                     .hover(move |style| style.bg(hover))
-                    .tooltip(tip("Notizbuch wechseln", ""))
+                    .tooltip(tip(t("Switch notebook"), ""))
                     .child(icon("book", 15., c.accent))
                     .child(div().min_w_0().truncate().child(name))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Run("app.book")))),
             )
-            .child(
-                small_icon("trash", "trash", &c).tooltip(tip("Papierkorb", "")).on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Run("app.trash")))),
-            );
+            .child(small_icon("trash", "trash", &c).tooltip(tip(t("Trash"), "")).on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Run("app.trash")))));
         div().size_full().flex().flex_col().pl(px(8.)).pb(px(2.)).child(field).child(list).child(foot)
     }
 }

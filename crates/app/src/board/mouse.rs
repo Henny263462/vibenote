@@ -23,7 +23,7 @@ impl Board {
         let focus = self.focus.clone();
         window.focus(&focus, cx);
         self.mouse = event.position;
-        self.suggest = None;
+        (self.suggest, self.pop) = (None, None);
         let spot = self.spot(event.position);
         match event.button {
             MouseButton::Middle => return self.pan(event.position),
@@ -177,7 +177,12 @@ impl Board {
         let spot = self.spot(event.position);
         let shift = event.modifiers.shift;
         match &mut self.drag {
-            None => self.feel(cx),
+            None => {
+                self.feel(cx);
+                if self.has_mark() {
+                    cx.notify();
+                }
+            }
             Some(Drag::Pan { from, at }) => {
                 let (by, z) = (event.position - *from, self.view.zoom);
                 self.view.at = [at[0] - by.x.as_f32() / z, at[1] - by.y.as_f32() / z];
@@ -267,12 +272,6 @@ impl Board {
             self.keep_past(false);
             self.page.texts.insert(src, buffer.text.into());
             self.touch(cx);
-        }
-    }
-
-    pub fn tick_at(&mut self, src: &str, at: usize, cx: &mut Context<Self>) {
-        if let Some(id) = self.page.layout.items.iter().find(|item| item.src == src).map(|item| item.id.clone()) {
-            self.tick(&id, at, cx);
         }
     }
 

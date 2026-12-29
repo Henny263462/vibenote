@@ -1,6 +1,7 @@
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use vibenote_lang::t;
 
 const DAY: Duration = Duration::from_secs(24 * 3600);
 
@@ -12,10 +13,10 @@ pub fn beside(exe: &Path, mark: &str) -> PathBuf {
 
 pub fn swap(exe: &Path, new: &Path) -> Result<()> {
     let old = beside(exe, "old");
-    std::fs::rename(exe, &old).context("Die alte Version lässt sich nicht ersetzen")?;
+    std::fs::rename(exe, &old).context(t("The old version cannot be replaced"))?;
     if let Err(error) = std::fs::rename(new, exe) {
-        std::fs::rename(&old, exe).context("Die alte Version ließ sich nicht zurückholen")?;
-        return Err(error).context("Die neue Version lässt sich nicht einsetzen");
+        std::fs::rename(&old, exe).context(t("The old version could not be brought back"))?;
+        return Err(error).context(t("The new version cannot be put in place"));
     }
     Ok(())
 }

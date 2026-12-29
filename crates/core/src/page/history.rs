@@ -33,7 +33,7 @@ impl Version {
         let texts: Vec<&str> = stored.texts.values().map(|text| text.trim()).filter(|text| !text.is_empty()).collect();
         let ink = match stored.strokes.len() {
             0 => String::new(),
-            count => format!("\n\n({count} Striche)"),
+            count => format!("\n\n({count} strokes)"),
         };
         texts.join("\n\n") + &ink
     }

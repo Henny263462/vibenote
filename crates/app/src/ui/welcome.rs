@@ -4,6 +4,7 @@ use crate::book::book;
 use crate::theme::colors;
 use gpui::{Context, EventEmitter, FontWeight, PathPromptOptions, SharedString, Subscription, Window, div, prelude::*, px};
 use std::path::PathBuf;
+use vibenote_lang::t;
 
 pub struct Welcome {
     _shelf: Subscription,
@@ -32,7 +33,7 @@ impl Welcome {
     }
 
     fn choose(&mut self, cx: &mut Context<Self>) {
-        let options = PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Öffnen".into()) };
+        let options = PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some(t("Open").into()) };
         let asked = cx.prompt_for_paths(options);
         cx.spawn(async move |_, cx| {
             let Ok(Ok(Some(paths))) = asked.await else { return };
@@ -86,31 +87,23 @@ impl Render for Welcome {
                 .child(
                     div().pt(px(20.)).flex().justify_center().text_size(px(25.)).line_height(px(32.)).font_weight(FontWeight::BOLD).child("VibeNote"),
                 )
+                .child(div().pt(px(5.)).pb(px(26.)).flex().justify_center().text_color(c.mid).child(t("Your notebook: a folder with plain files.")))
                 .child(
-                    div()
-                        .pt(px(5.))
-                        .pb(px(26.))
-                        .flex()
-                        .justify_center()
-                        .text_color(c.mid)
-                        .child("Dein Notizbuch: ein Ordner mit ganz normalen Dateien."),
-                )
-                .child(
-                    main_button("start", if exists { "Mein Notizbuch öffnen" } else { "Neues Notizbuch anlegen" }, &c)
+                    main_button("start", if exists { t("Open my notebook") } else { t("Create a new notebook") }, &c)
                         .on_click(cx.listener(|welcome, _, _, cx| welcome.start(cx))),
                 )
                 .child(div().h(px(9.)))
                 .child(
-                    quiet_button("choose", "Ordner öffnen, auch von Obsidian oder Blatt", &c)
+                    quiet_button("choose", t("Open a folder, also from Obsidian or Blatt"), &c)
                         .on_click(cx.listener(|welcome, _, _, cx| welcome.choose(cx))),
                 )
                 .child(
                     div().pt(px(16.)).flex().justify_center().child(
-                        link("import", "Aus Obsidian oder OneNote importieren", &c).on_click(cx.listener(|welcome, _, _, cx| welcome.import(cx))),
+                        link("import", t("Import from Obsidian or OneNote"), &c).on_click(cx.listener(|welcome, _, _, cx| welcome.import(cx))),
                     ),
                 )
                 .when(!books.is_empty(), |page| {
-                    page.child(div().pt(px(24.)).pb(px(5.)).px(px(13.)).child(super::widgets::heading("Zuletzt", &c))).children(books)
+                    page.child(div().pt(px(24.)).pb(px(5.)).px(px(13.)).child(super::widgets::heading(t("Recent"), &c))).children(books)
                 }),
         )
     }

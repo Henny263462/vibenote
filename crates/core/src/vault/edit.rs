@@ -5,6 +5,7 @@ use crate::model::{LAYOUT, Layout, PageRef};
 use crate::names::{clean, free};
 use anyhow::{Result, bail};
 use std::fs;
+use vibenote_lang::{t, tf};
 
 impl Vault {
     pub fn form(&self, path: &str) -> Option<Form> {
@@ -95,10 +96,10 @@ impl Vault {
     pub fn place(&self, path: &str, folder: &str, before: Option<&str>) -> Result<String> {
         let form = self.form(path);
         if folder == path || folder.starts_with(&format!("{path}/")) {
-            bail!("Ein Ordner passt nicht in sich selbst");
+            bail!(t("A folder does not fit into itself"));
         }
         if !folder.is_empty() && self.form(folder) != Some(Form::Folder) {
-            bail!("Das Ziel ist kein Ordner");
+            bail!(t("The target is not a folder"));
         }
         let before = before.map(|path| split(path).1.to_string());
         if form == Some(Form::Folder) {
@@ -116,7 +117,7 @@ impl Vault {
             let index = pages.iter().position(|page| page.dir == name)?;
             Some(pages.drain(index..index + family(pages, index)).collect::<Vec<_>>())
         })?;
-        let Some(moved) = moved.as_mut().filter(|moved| !moved.is_empty()) else { bail!("Die Seite gibt es nicht mehr") };
+        let Some(moved) = moved.as_mut().filter(|moved| !moved.is_empty()) else { bail!(t("This page no longer exists")) };
         let lowest = moved[0].level;
         for page in moved.iter_mut() {
             page.level -= lowest;
@@ -145,9 +146,9 @@ impl Vault {
     }
 
     pub fn duplicate(&self, path: &str) -> Result<String> {
-        let Some(form) = self.form(path).filter(|form| *form != Form::Folder) else { bail!("Nur Seiten lassen sich duplizieren") };
+        let Some(form) = self.form(path).filter(|form| *form != Form::Folder) else { bail!(t("Only pages can be duplicated")) };
         let folder = split(path).0;
-        let new = self.new_page(folder, &format!("{} Kopie", super::title(path)), form, Some(path), false)?;
+        let new = self.new_page(folder, &tf("{} copy", &[&super::title(path)]), form, Some(path), false)?;
         files::copy_all(&self.at(path), &self.at(&new))?;
         if form == Form::Board {
             let file = self.at(&new).join(LAYOUT);

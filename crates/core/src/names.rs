@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 use std::path::Path;
 use unicode_normalization::UnicodeNormalization;
+use vibenote_lang::t;
 
 const FORBIDDEN: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 const DEVICES: &[&str] = &["con", "prn", "aux", "nul"];
@@ -15,7 +16,7 @@ pub fn clean(name: &str) -> String {
     let stem = name.split('.').next().unwrap_or_default().to_lowercase();
     let numbered = (stem.starts_with("com") || stem.starts_with("lpt")) && stem.len() == 4 && stem.ends_with(|letter: char| letter.is_ascii_digit());
     if name.is_empty() {
-        "Ohne Titel".into()
+        t("Untitled").into()
     } else if DEVICES.contains(&stem.as_str()) || numbered {
         format!("{name}_")
     } else {
@@ -95,7 +96,7 @@ mod tests {
         assert_eq!(clean("  Mathe: Teil 1/2?  "), "Mathe Teil 1 2");
         assert_eq!(clean("CON"), "CON_");
         assert_eq!(clean("com1.txt"), "com1.txt_");
-        assert_eq!(clean("...."), "Ohne Titel");
+        assert_eq!(clean("...."), t("Untitled"));
         assert_eq!(clean(".geheim"), "geheim");
         assert_eq!(clean("Übung ä"), "Übung ä");
     }

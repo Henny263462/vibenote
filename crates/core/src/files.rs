@@ -2,6 +2,7 @@ use anyhow::{Context, Result};
 use serde::{Serialize, de::DeserializeOwned};
 use std::fs;
 use std::path::Path;
+use vibenote_lang::{t, tf};
 
 pub const PARTIAL: &str = ".vibenote-tmp";
 
@@ -9,12 +10,12 @@ pub fn write(path: &Path, data: &[u8]) -> Result<()> {
     if fs::read(path).is_ok_and(|old| old == data) {
         return Ok(());
     }
-    let folder = path.parent().context("Datei ohne Ordner")?;
-    let name = path.file_name().context("Datei ohne Namen")?.to_string_lossy();
+    let folder = path.parent().context(t("File without a folder"))?;
+    let name = path.file_name().context(t("File without a name"))?.to_string_lossy();
     fs::create_dir_all(folder)?;
     let partial = folder.join(format!(".{name}{PARTIAL}"));
-    fs::write(&partial, data).with_context(|| format!("{} lässt sich nicht schreiben", path.display()))?;
-    rename(&partial, path).with_context(|| format!("{} lässt sich nicht ersetzen", path.display()))
+    fs::write(&partial, data).with_context(|| tf("{} cannot be written", &[&path.display()]))?;
+    rename(&partial, path).with_context(|| tf("{} cannot be replaced", &[&path.display()]))
 }
 
 pub fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -36,13 +37,13 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> Result<()> {
 }
 
 pub fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T> {
-    let data = fs::read(path).with_context(|| format!("{} lässt sich nicht lesen", path.display()))?;
+    let data = fs::read(path).with_context(|| tf("{} cannot be read", &[&path.display()]))?;
     let data = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data);
-    serde_json::from_slice(data).with_context(|| format!("{} ist beschädigt", path.display()))
+    serde_json::from_slice(data).with_context(|| tf("{} is damaged", &[&path.display()]))
 }
 
 pub fn read_text(path: &Path) -> Result<String> {
-    let data = fs::read(path).with_context(|| format!("{} lässt sich nicht lesen", path.display()))?;
+    let data = fs::read(path).with_context(|| tf("{} cannot be read", &[&path.display()]))?;
     let text = String::from_utf8_lossy(data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data));
     Ok(text.replace("\r\n", "\n"))
 }

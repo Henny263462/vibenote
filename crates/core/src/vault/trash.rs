@@ -6,6 +6,7 @@ use anyhow::{Context, Result, bail};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use vibenote_lang::t;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Gone {
@@ -21,7 +22,7 @@ impl Vault {
     pub fn delete(&self, path: &str) -> Result<()> {
         let (folder, name) = split(path);
         if path.is_empty() || self.form(path).is_none() {
-            bail!("Hier gibt es nichts zu löschen");
+            bail!(t("There is nothing to delete here"));
         }
         let node = self.tree();
         let level = node.find(path).map_or(0, |node| node.level);
@@ -33,7 +34,7 @@ impl Vault {
         if let Err(error) = files::rename(&self.at(path), &place.join(name)) {
             let _ = fs::remove_file(place.join("info.json"));
             let _ = fs::remove_dir(&place);
-            return Err(error).context("Löschen ging nicht, vielleicht ist die Datei noch geöffnet");
+            return Err(error).context(t("Could not delete it, maybe the file is still open"));
         }
         if let Some(mut refs) = refs {
             refs.retain(|page| page.dir != name);
@@ -78,7 +79,7 @@ impl Vault {
 
     pub fn purge(&self, gone: &Gone) -> Result<()> {
         if gone.id.is_empty() || gone.id.contains(['/', '\\', '.']) {
-            bail!("Unbekannter Eintrag im Papierkorb");
+            bail!(t("Unknown entry in the trash"));
         }
         Ok(fs::remove_dir_all(self.private("trash").join(&gone.id))?)
     }

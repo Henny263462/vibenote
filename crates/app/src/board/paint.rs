@@ -1,11 +1,12 @@
 use super::edit::{DATE, TITLE};
 use super::hover::Over;
-use super::{Board, Drag};
+use super::{Board, Drag, Tool};
 use crate::sheet::{face, icon};
 use crate::theme::{Colors, colors};
 use gpui::{App, Bounds, Context, Corners, Pixels, Point, SharedString, TextAlign, TextRun, Window, fill, outline, point, px, size};
 use vibenote_core::ink::Frame;
 use vibenote_core::model::{Item, Kind, Nib, Paper};
+use vibenote_lang::tf;
 
 impl Board {
     pub(super) fn paint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -29,6 +30,7 @@ impl Board {
         }
         self.paint_strokes(Nib::Pen, &c, window);
         self.paint_drag(&c, window);
+        self.paint_mark(&c, window, cx);
         self.paint_picked(&c, window);
         self.paint_caret(&c, window);
     }
@@ -109,7 +111,7 @@ impl Board {
             None => {
                 window.paint_quad(fill(area, c.bg).corner_radii(px(8. * z)));
                 if self.pictures.is_broken(&path) {
-                    let text = format!("Nicht lesbar: {}", item.src);
+                    let text = tf("Not readable: {}", &[&item.src]);
                     write(&text, 13. * z, c.low, area.origin + point(px(14. * z), px(12. * z)), px(20. * z), window, cx);
                 }
             }
@@ -165,14 +167,29 @@ impl Board {
                 window.paint_quad(outline(area, c.main, gpui::BorderStyle::Solid).corner_radii(px(3.)));
             }
             Some(Drag::Lasso(spots)) => self.paint_line(spots, c.main.into(), window),
-            Some(Drag::Rub { at, .. }) => {
-                let side = px(self.rub_reach() * 2. * self.view.zoom);
-                let area = Bounds::centered_at(self.dot(*at), size(side, side));
-                window.paint_quad(outline(area, c.mid, gpui::BorderStyle::Solid).corner_radii(side / 2.));
-            }
             Some(Drag::Change(change)) => change.strokes.iter().for_each(|stroke| self.paint_stroke(stroke, c, window)),
             _ => {}
         }
+    }
+
+    fn paint_mark(&self, c: &Colors, window: &mut Window, cx: &App) {
+        let rubs = self.tool == Tool::Rub || matches!(self.drag, Some(Drag::Rub { .. }));
+        if !(self.inside && self.has_mark() || matches!(self.drag, Some(Drag::Rub { .. }))) {
+            return;
+        }
+        let round = |side: f32| Bounds::centered_at(self.mouse, size(px(side), px(side)));
+        if rubs {
+            let side = self.rub_reach() * 2. * self.view.zoom;
+            window.paint_quad(fill(round(side), c.panel.opacity(0.4)).corner_radii(px(side / 2.)));
+            return window.paint_quad(outline(round(side), c.mid, gpui::BorderStyle::Solid).corner_radii(px(side / 2.)));
+        }
+        let saved = &self.book.read(cx).saved;
+        let Some(quill) = saved.quills.get(saved.quill) else { return };
+        let side = (quill.width * self.view.zoom).max(5.);
+        let color = super::strokes::color_of(&quill.color, c);
+        let color = if quill.nib == vibenote_core::model::Nib::Marker { color.opacity(0.45) } else { color.opacity(1.) };
+        window.paint_quad(fill(round(side + 2.), c.panel).corner_radii(px(side / 2. + 1.)));
+        window.paint_quad(fill(round(side), color).corner_radii(px(side / 2.)));
     }
 
     fn paint_caret(&self, c: &Colors, window: &mut Window) {

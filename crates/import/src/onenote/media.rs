@@ -5,6 +5,7 @@ use std::path::Path;
 use vibenote_core::files;
 use vibenote_core::model::ASSETS;
 use vibenote_core::names::{clean, free};
+use vibenote_lang::{t, tf};
 
 const SHOWN: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 
@@ -24,9 +25,9 @@ pub fn image(image: &Image, place: &Path) -> Result<String> {
         }
     }
     if data.is_empty() {
-        bail!("Ein Bild fehlt in der OneNote-Datei");
+        bail!(t("A picture is missing in the OneNote file"));
     }
-    let named = image.image_filename().map(clean).unwrap_or_else(|| "Bild".into());
+    let named = image.image_filename().map(clean).unwrap_or_else(|| t("Picture").into());
     let (stem, ending) = named.rsplit_once('.').filter(|(_, ending)| ending.len() < 5).unwrap_or((&named, "bin"));
     let own = image.extension().map(|ending| ending.trim_start_matches('.').to_lowercase()).filter(|ending| !ending.is_empty());
     let ending = kind.map(Into::into).or(own).unwrap_or_else(|| ending.to_lowercase());
@@ -37,7 +38,7 @@ pub fn file(file: &EmbeddedFile, place: &Path) -> Result<String> {
     let mut data = Vec::new();
     file.read().read_to_end(&mut data)?;
     if data.is_empty() && file.size() == 0 {
-        bail!("Die Datei {} fehlt in der OneNote-Datei", file.filename());
+        bail!(tf("The file {} is missing in the OneNote file", &[&file.filename()]));
     }
     let name = clean(file.filename());
     let (stem, ending) = name.rsplit_once('.').unwrap_or((&name, "bin"));

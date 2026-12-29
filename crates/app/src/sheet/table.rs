@@ -5,6 +5,7 @@ use gpui::{Bounds, Pixels, point, px, size};
 use std::ops::Range;
 use std::rc::Rc;
 use vibenote_core::markdown::{Align, Block, Line, aligns, cells};
+use vibenote_lang::t;
 
 impl Lay<'_, '_> {
     pub fn group(&mut self, lines: &[Line]) {
@@ -12,12 +13,12 @@ impl Lay<'_, '_> {
         match &lines[0].block {
             Block::TableHead => self.table(lines),
             Block::MathFence if !self.active(&whole) => self.math(lines, whole),
-            Block::Front => self.raw(lines, "Eigenschaften", self.active(&whole)),
+            Block::Front => self.raw(lines, t("Properties"), self.active(&whole)),
             Block::Fence { language } => {
                 let language = language.clone();
                 self.raw(lines, &language, self.active(&whole));
             }
-            _ => self.raw(lines, "Formel", true),
+            _ => self.raw(lines, t("Formula"), true),
         }
     }
 
@@ -75,7 +76,7 @@ impl Lay<'_, '_> {
             .collect();
         let columns = parts.iter().map(Vec::len).max().unwrap_or(0);
         if columns == 0 {
-            return self.raw(lines, "Tabelle", true);
+            return self.raw(lines, t("Table"), true);
         }
         let (side, edge) = (self.desk.px(12.), self.desk.px(6.));
         let mut wide = vec![self.desk.px(40.); columns];

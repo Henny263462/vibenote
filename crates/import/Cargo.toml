@@ -5,6 +5,7 @@ license.workspace = true
 edition = "2024"
 
 [dependencies]
+vibenote-lang = { path = "../lang" }
 anyhow = "1"
 jiff = "0.2"
 onenote_parser = { version = "2.1.1", features = ["onepkg"] }

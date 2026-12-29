@@ -2,7 +2,6 @@ mod arrange;
 mod bars;
 mod canvas;
 mod clip;
-mod dock;
 mod edit;
 pub mod find;
 mod handles;
@@ -12,10 +11,13 @@ mod keys;
 mod mouse;
 mod paint;
 mod pen;
+mod pens;
 mod pick;
 mod run;
+mod strip;
 mod strokes;
 mod suggest;
+mod touch;
 mod typing;
 mod undo;
 mod view;
@@ -29,6 +31,7 @@ pub use view::View;
 use crate::book::{Book, Told, book};
 use crate::pictures::Pictures;
 use crate::sheet::{Shapes, Sheet};
+use crate::strips::Mode;
 use gpui::{App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Pixels, Point, SharedString, Subscription, Task, TaskExt, Window};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -38,6 +41,7 @@ use vibenote_core::markdown::Target;
 use vibenote_core::model::Shape;
 use vibenote_core::page::Page;
 use vibenote_core::vault::{Form, Vault};
+use vibenote_lang::tf;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Tool {
@@ -55,6 +59,7 @@ pub enum Said {
     Rename(String),
     Menu(Point<Pixels>),
     More(Point<Pixels>),
+    Strip(Point<Pixels>, &'static str),
     Problem(String),
     Note(String),
 }
@@ -73,11 +78,12 @@ pub struct Board {
     pub view: View,
     pub area: Bounds<Pixels>,
     pub tool: Tool,
+    pub mode: Mode,
     pub edit: Option<Edit>,
     pub picked: Picked,
     pub drag: Option<Drag>,
     pub suggest: Option<Suggest>,
-    pub pop: Option<dock::Pop>,
+    pub pop: Option<strip::Pop>,
     pub over: hover::Over,
     pub sheets: HashMap<String, Laid>,
     pub inks: strokes::Inks,
@@ -85,6 +91,8 @@ pub struct Board {
     pictures: Pictures,
     past: undo::Past,
     mouse: Point<Pixels>,
+    inside: bool,
+    touch: touch::Touch,
     space: bool,
     lit: bool,
     reveal: bool,
@@ -129,6 +137,7 @@ impl Board {
             view: View::default(),
             area: Bounds::default(),
             tool: Tool::Point,
+            mode: Mode::Text,
             edit: None,
             picked: Picked::default(),
             drag: None,
@@ -141,6 +150,8 @@ impl Board {
             pictures: Pictures::default(),
             past: undo::Past::default(),
             mouse: Point::default(),
+            inside: false,
+            touch: touch::Touch::default(),
             space: false,
             lit: true,
             reveal: false,
@@ -239,8 +250,8 @@ impl Board {
         cx.background_executor().spawn(async move { page.remember(&vault) }).detach_and_log_err(cx);
         match self.page.save(&self.vault) {
             Ok(both) if both.is_empty() => {}
-            Ok(both) => cx.emit(Said::Note(format!("Außerhalb geändert, beide Fassungen behalten: {}", both.join(", ")))),
-            Err(error) => cx.emit(Said::Problem(format!("Speichern fehlgeschlagen: {error:#}"))),
+            Ok(both) => cx.emit(Said::Note(tf("Changed elsewhere, both versions kept: {}", &[&both.join(", ")]))),
+            Err(error) => cx.emit(Said::Problem(tf("Saving failed: {}", &[&format!("{error:#}")]))),
         }
         self.book.update(cx, |book, cx| book.read(cx));
     }

@@ -1,6 +1,6 @@
 use crate::book::book;
 use crate::bring::From;
-use crate::pointer::{Phase, Sample};
+use crate::pointer::{Finger, Phase, Sample};
 use crate::ui::window::Main;
 use gpui::{
     AnyWindowHandle, App, AsyncApp, Entity, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
@@ -22,6 +22,7 @@ enum Step {
     Hold(Vec<[f32; 2]>),
     Lift([f32; 2]),
     Pen(Vec<[f32; 3]>),
+    Touch(Vec<(String, u32, f32, f32)>),
     Scroll([f32; 4]),
     Zoom([f32; 3]),
     Files(Vec<String>),
@@ -30,6 +31,7 @@ enum Step {
     OneNote(Vec<String>),
     Open(String),
     Shot(String),
+    Desk(Option<[f32; 2]>, String),
     Wait(u64),
     Bench(usize),
 }
@@ -149,6 +151,18 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
                 board.update(cx, |board, cx| board.pen(sample, cx));
             }
         }
+        Step::Touch(fingers) => {
+            let Some(board) = main.read(cx).board() else { return };
+            for (phase, id, x, y) in fingers {
+                let phase = match phase.as_str() {
+                    "down" => Phase::Down,
+                    "up" => Phase::Up,
+                    _ => Phase::Move,
+                };
+                board.update(cx, |board, cx| board.finger(Finger { phase, id, at: at([x, y]) }, window, cx));
+                draw(window, cx);
+            }
+        }
         Step::Scroll([x, y, right, down]) => scroll([x, y], [-right, -down], false, window, cx),
         Step::Zoom([x, y, by]) => scroll([x, y], [0., by], true, window, cx),
         Step::Run(id) => {
@@ -168,6 +182,22 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
             Err(error) => eprintln!("shot: {error:#}"),
         },
         Step::Wait(_) => {}
+        Step::Desk(spot, path) => {
+            let Some(handle) = main.read(cx).desk_window() else { return eprintln!("no settings window") };
+            let _ = handle.update(cx, |_, window, cx| {
+                draw(window, cx);
+                if let Some(spot) = spot {
+                    go(spot, false, window, cx);
+                    draw(window, cx);
+                    press(spot, MouseButton::Left, 1, window, cx);
+                    lift(spot, MouseButton::Left, 1, window, cx);
+                    draw(window, cx);
+                }
+                if !path.is_empty() {
+                    window.render_to_image().expect("image").save(path).expect("shot");
+                }
+            });
+        }
         Step::Bench(count) => {
             let start = Instant::now();
             for index in 0..count {

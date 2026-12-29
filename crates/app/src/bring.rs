@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use vibenote_core::vault::Vault;
 use vibenote_import::{Count, Report, obsidian, onenote};
+use vibenote_lang::{many, tf};
 
 pub enum From {
     Obsidian(PathBuf),
@@ -56,20 +57,16 @@ impl Book {
     }
 }
 
-fn many(count: usize, one: &str, more: &str) -> String {
-    if count == 1 { format!("1 {one}") } else { format!("{count} {more}") }
-}
-
 pub fn told(report: &Report) -> String {
-    let pages = many(report.pages, "Seite", "Seiten");
-    let files = if report.files > 0 { format!(" und {}", many(report.files, "Datei", "Dateien")) } else { String::new() };
-    format!("{pages}{files} importiert")
+    let pages = many(report.pages, "1 page", "{} pages");
+    let files = if report.files > 0 { tf(" and {}", &[&many(report.files, "1 file", "{} files")]) } else { String::new() };
+    tf("Imported {}{}", &[&pages, &files])
 }
 
 pub fn summary(book: &Book) -> String {
     match book.job.as_ref().and_then(|job| job.done.as_ref()) {
-        Some(Ok(report)) => format!("{} nach „{}“", told(report), report.home),
-        Some(Err(error)) => format!("Import fehlgeschlagen: {error}"),
+        Some(Ok(report)) => tf("{} into “{}”", &[&told(report), &report.home]),
+        Some(Err(error)) => tf("Import failed: {}", &[&error]),
         None => String::new(),
     }
 }

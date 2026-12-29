@@ -6,19 +6,37 @@ use gpui::{
     SharedString, TextAlign, TextRun, Window, canvas, div, fill, font, point, prelude::*, px, size,
 };
 use std::collections::HashSet;
+use std::time::{Duration, Instant};
 use vibenote_core::index::Graph;
+use vibenote_lang::tf;
+
+const AHEAD: Duration = Duration::from_millis(220);
+const NAMES: usize = 220;
+const LONGEST: usize = 34;
 
 type Pull = (Point<Pixels>, [f32; 2], Option<usize>, bool);
 
 pub struct Net {
     graph: Graph,
+    order: Vec<usize>,
     round: u64,
     at: [f32; 2],
     zoom: f32,
     area: Bounds<Pixels>,
     drag: Option<Pull>,
     over: Option<usize>,
-    fitted: bool,
+    own: bool,
+}
+
+fn settle(graph: &mut Graph) {
+    let start = Instant::now();
+    while start.elapsed() < AHEAD && graph.step() {}
+}
+
+fn ranked(graph: &Graph) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..graph.dots.len()).collect();
+    order.sort_by_key(|index| std::cmp::Reverse(graph.dots[*index].links));
+    order
 }
 
 impl EventEmitter<Ask> for Net {}
@@ -30,23 +48,27 @@ impl Net {
             let (round, index) = (shelf.read(cx).names, shelf.read(cx).index.clone());
             if net.round != round {
                 net.round = round;
+                let first = net.graph.dots.is_empty();
                 net.graph = Graph::new(&index, &net.graph);
+                if first {
+                    settle(&mut net.graph);
+                }
+                net.order = ranked(&net.graph);
             }
             cx.notify();
         })
         .detach();
         let mut graph = Graph::new(&shelf.read(cx).index, &Graph::default());
-        for _ in 0..(20_000 / graph.dots.len().max(1)).clamp(3, 120) {
-            graph.step();
-        }
-        Self { graph, round: shelf.read(cx).names, at: [0., 0.], zoom: 1., area: Bounds::default(), drag: None, over: None, fitted: false }
+        settle(&mut graph);
+        let order = ranked(&graph);
+        Self { graph, order, round: shelf.read(cx).names, at: [0., 0.], zoom: 1., area: Bounds::default(), drag: None, over: None, own: false }
     }
 
     fn fit(&mut self) {
         let frame = vibenote_core::ink::bounds(self.graph.dots.iter().map(|dot| dot.at)).grow(60.);
         if !self.graph.dots.is_empty() {
             let (wide, high) = (self.area.size.width.as_f32(), self.area.size.height.as_f32());
-            self.zoom = (wide / frame.wide()).min(high / frame.high()).clamp(0.1, 1.6);
+            self.zoom = (wide / frame.wide()).min(high / frame.high()).clamp(0.04, 1.6);
             self.at = frame.middle();
         }
     }
@@ -60,13 +82,9 @@ impl Net {
         [by.x.as_f32() / self.zoom + self.at[0], by.y.as_f32() / self.zoom + self.at[1]]
     }
 
-    fn reach(&self, index: usize) -> f32 {
-        (4. + (self.graph.dots[index].links as f32).sqrt() * 2.4).min(18.)
-    }
-
     fn hit(&self, at: Point<Pixels>) -> Option<usize> {
         let spot = self.spot(at);
-        (0..self.graph.dots.len()).find(|index| vibenote_core::ink::far(self.graph.dots[*index].at, spot) < self.reach(*index) + 5. / self.zoom)
+        (0..self.graph.dots.len()).find(|index| vibenote_core::ink::far(self.graph.dots[*index].at, spot) < self.graph.reach(*index) + 5. / self.zoom)
     }
 
     fn down(&mut self, event: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -93,7 +111,10 @@ impl Net {
                 self.graph.dots[*index].at = [start[0] + by[0], start[1] + by[1]];
                 self.graph.heat = self.graph.heat.max(0.25);
             }
-            None => self.at = [start[0] - by[0], start[1] - by[1]],
+            None => {
+                self.at = [start[0] - by[0], start[1] - by[1]];
+                self.own = true;
+            }
         }
         cx.notify();
     }
@@ -107,7 +128,8 @@ impl Net {
 
     fn wheel(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let keep = self.spot(event.position);
-        self.zoom = (self.zoom * (event.delta.pixel_delta(px(56.)).y.as_f32() * 0.0022).exp()).clamp(0.08, 5.);
+        self.own = true;
+        self.zoom = (self.zoom * (event.delta.pixel_delta(px(56.)).y.as_f32() * 0.0022).exp()).clamp(0.03, 5.);
         let now = self.spot(event.position);
         self.at = [self.at[0] + keep[0] - now[0], self.at[1] + keep[1] - now[1]];
         cx.notify();
@@ -115,10 +137,10 @@ impl Net {
 
     fn paint(&mut self, area: Bounds<Pixels>, window: &mut Window, cx: &mut App) -> bool {
         self.area = area;
-        if !std::mem::replace(&mut self.fitted, true) {
+        let moving = self.graph.step();
+        if !self.own && self.drag.is_none() {
             self.fit();
         }
-        let moving = self.graph.step();
         let c = colors(cx);
         let mut close: HashSet<usize> = self.over.into_iter().collect();
         for (from, to) in &self.graph.edges {
@@ -148,14 +170,10 @@ impl Net {
                 self.paint_dot(*index, if self.over == Some(*index) { c.main } else { self.tint(*index, &c) }, &shown, window);
             }
         });
-        let named = |index: &usize| close.contains(index) || self.over.is_none() && self.zoom > 0.55;
         window.paint_layer(|window| {
-            for index in (0..self.graph.dots.len()).filter(named) {
-                let (at, side) = self.dot(index);
-                if shown.contains(&at) {
-                    let color = if self.over == Some(index) { c.text } else { c.mid };
-                    self.paint_name(index, at + point(px(0.), side / 2. + px(3.)), color, window, cx);
-                }
+            for (index, at) in self.names(&close, &shown) {
+                let color = if self.over == Some(index) { c.text } else { c.mid };
+                self.paint_name(index, at, color, window, cx);
             }
         });
         moving || self.graph.heat > 0.02
@@ -163,9 +181,36 @@ impl Net {
 }
 
 impl Net {
+    fn names(&self, close: &HashSet<usize>, shown: &Bounds<Pixels>) -> Vec<(usize, Point<Pixels>)> {
+        let big = self.order.iter().take(NAMES).map(|index| self.dot(*index)).filter(|(_, side)| *side > px(11.));
+        let mut taken: Vec<Bounds<Pixels>> = big.map(|(at, side)| Bounds::centered_at(at, size(side, side))).collect();
+        let mut out = Vec::new();
+        let least = if self.zoom > 0.6 { 0 } else { (0.9 / self.zoom) as usize };
+        let known = |index: &usize| self.over.is_none() && self.graph.dots[*index].links >= least || close.contains(index);
+        let wanted = self.order.iter().copied().filter(known);
+        for index in self.over.into_iter().chain(wanted.filter(|index| Some(*index) != self.over)) {
+            let (at, side) = self.dot(index);
+            if !shown.contains(&at) {
+                continue;
+            }
+            let top = at + point(px(0.), side / 2. + px(3.));
+            let wide = px(self.graph.dots[index].title.chars().count().min(LONGEST) as f32 * 6.4 + 10.);
+            let area = Bounds::new(top - point(wide / 2., px(1.)), size(wide, px(18.)));
+            if taken.iter().any(|other| other.intersects(&area)) {
+                continue;
+            }
+            taken.push(area);
+            out.push((index, top));
+            if out.len() == NAMES {
+                break;
+            }
+        }
+        out
+    }
+
     fn dot(&self, index: usize) -> (Point<Pixels>, Pixels) {
         let least = (300. / self.graph.dots.len().max(1) as f32).clamp(0.2, 0.5);
-        (self.place(self.graph.dots[index].at), px(self.reach(index) * 2. * self.zoom.clamp(least, 1.6)))
+        (self.place(self.graph.dots[index].at), px(self.graph.reach(index) * 2. * self.zoom.clamp(least, 1.6)))
     }
 
     fn tint(&self, index: usize, c: &Colors) -> Rgba {
@@ -184,9 +229,12 @@ impl Net {
         let mut any = false;
         for (from, to) in &self.graph.edges {
             if self.over.is_some_and(|over| over == *from || over == *to) == lit {
-                builder.move_to(self.place(self.graph.dots[*from].at));
-                builder.line_to(self.place(self.graph.dots[*to].at));
-                any = true;
+                let (from, to) = (self.place(self.graph.dots[*from].at), self.place(self.graph.dots[*to].at));
+                if Bounds::from_corners(from.min(&to), from.max(&to)).intersects(&self.area) {
+                    builder.move_to(from);
+                    builder.line_to(to);
+                    any = true;
+                }
             }
         }
         if let Some(path) = builder.build().ok().filter(|_| any) {
@@ -196,8 +244,9 @@ impl Net {
 
     fn paint_name(&self, index: usize, at: Point<Pixels>, color: Rgba, window: &mut Window, cx: &mut App) {
         let title = &self.graph.dots[index].title;
+        let title: String = if title.chars().count() > LONGEST { title.chars().take(LONGEST - 1).chain(['…']).collect() } else { title.clone() };
         let run = TextRun { len: title.len(), font: font(FONT), color: color.into(), background_color: None, underline: None, strikethrough: None };
-        let line = window.text_system().shape_line(SharedString::from(title.clone()), px(11.5), &[run], None);
+        let line = window.text_system().shape_line(SharedString::from(title), px(11.5), &[run], None);
         let _ = line.paint(at - point(line.width() / 2., px(0.)), px(16.), TextAlign::Left, None, window, cx);
     }
 }
@@ -206,7 +255,7 @@ impl Render for Net {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
         let entity = cx.entity();
-        let count = format!("{} Seiten, {} Verbindungen", self.graph.dots.len(), self.graph.edges.len());
+        let count = tf("{} pages, {} links", &[&self.graph.dots.len(), &self.graph.edges.len()]);
         div()
             .size_full()
             .relative()

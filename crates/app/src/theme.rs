@@ -1,10 +1,11 @@
+use crate::book::book;
 use crate::saved::Look;
-use gpui::{App, Global, Rgba, Window, WindowAppearance, rgb, rgba};
+use crate::tones::{Shade, accent_of, tone_of};
+use gpui::{App, Global, Hsla, Rgba, Window, WindowAppearance, rgb, rgba};
 use gpui_component::{Theme, ThemeMode};
 
 pub const FONT: &str = "Inter Variable Text";
 pub const MONO: &str = "JetBrains Mono";
-pub const MAIN: u32 = 0xd9501c;
 
 #[derive(Clone, Copy)]
 pub struct Colors {
@@ -22,6 +23,7 @@ pub struct Colors {
     pub accent: Rgba,
     pub main: Rgba,
     pub main_hover: Rgba,
+    pub on_main: Hsla,
     pub danger: Rgba,
     pub info: Rgba,
     pub chip: Rgba,
@@ -54,8 +56,9 @@ impl Colors {
             track: rgb(0x3f444b),
             soft: rgba(0xd9501c26),
             accent: rgb(0xff8a5c),
-            main: rgb(MAIN),
+            main: rgb(0xd9501c),
             main_hover: rgb(0xe4622f),
+            on_main: gpui::white(),
             danger: rgb(0xff7b72),
             info: rgb(0x76b7ff),
             chip: rgb(0x2b2f33),
@@ -86,8 +89,9 @@ impl Colors {
             track: rgb(0xc9c9c9),
             soft: rgba(0xd9501c1a),
             accent: rgb(0xc2410c),
-            main: rgb(MAIN),
+            main: rgb(0xd9501c),
             main_hover: rgb(0xc24516),
+            on_main: gpui::white(),
             danger: rgb(0xc81e1e),
             info: rgb(0x1a56c4),
             chip: rgb(0xececec),
@@ -105,17 +109,39 @@ impl Colors {
     }
 }
 
+impl Colors {
+    fn shaded(mut self, shade: &Shade) -> Self {
+        for color in [&mut self.bg, &mut self.panel, &mut self.line, &mut self.hover, &mut self.track, &mut self.chip, &mut self.code, &mut self.grid]
+        {
+            *color = shade.apply(*color, self.dark);
+        }
+        self
+    }
+
+    fn accented(mut self, main: Rgba) -> Self {
+        let (accent, hover) = accent_of(main, self.dark, self.panel);
+        (self.main, self.main_hover, self.accent) = (main, hover, accent);
+        self.on_main = if crate::tones::light(main) > 0.4 { gpui::black().opacity(0.85) } else { gpui::white() };
+        self.soft = Rgba { a: if self.dark { 0.17 } else { 0.12 }, ..main };
+        self.pick = Rgba { a: if self.dark { 0.36 } else { 0.25 }, ..main };
+        self.accent_line = Rgba { a: 0.4, ..accent };
+        self
+    }
+}
+
 pub fn colors(cx: &App) -> Colors {
     *cx.global::<Colors>()
 }
 
-pub fn apply(look: Look, window: &mut Window, cx: &mut App) {
-    let dark = match look {
+pub fn apply(window: &mut Window, cx: &mut App) {
+    let saved = &book(cx).read(cx).saved;
+    let dark = match saved.look {
         Look::Dark => true,
         Look::Light => false,
         Look::System => matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark),
     };
-    let colors = if dark { Colors::dark() } else { Colors::light() };
+    let base = if dark { Colors::dark() } else { Colors::light() }.shaded(tone_of(&saved.tone));
+    let colors = Rgba::try_from(saved.accent.as_str()).map_or(base, |main| base.accented(main));
     cx.set_global(colors);
     Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, Some(window), cx);
     let theme = Theme::global_mut(cx);
@@ -127,4 +153,5 @@ pub fn apply(look: Look, window: &mut Window, cx: &mut App) {
     theme.colors.selection = colors.pick.into();
     theme.colors.ring = colors.main.into();
     window.refresh();
+    cx.refresh_windows();
 }

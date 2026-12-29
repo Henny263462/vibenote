@@ -1,3 +1,4 @@
+mod crowd;
 mod graph;
 mod note;
 mod relink;

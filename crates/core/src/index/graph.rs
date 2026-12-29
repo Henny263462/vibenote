@@ -1,8 +1,11 @@
 use super::Index;
+use super::crowd::Crowd;
 use std::collections::{BTreeMap, HashMap};
 
-const MANY: usize = 600;
-const CELL: f32 = 240.;
+const CELL: f32 = 60.;
+const GAP: f32 = 7.;
+const PULL: f32 = 0.05;
+const COLD: f32 = 0.012;
 
 #[derive(Clone, Debug)]
 pub struct Dot {
@@ -45,51 +48,66 @@ impl Graph {
         Self { dots, edges, heat: 1. }
     }
 
-    fn pairs(&self) -> Vec<(usize, usize)> {
-        let count = self.dots.len();
-        if count <= MANY {
-            return (0..count).flat_map(|a| (a + 1..count).map(move |b| (a, b))).collect();
-        }
+    pub fn reach(&self, index: usize) -> f32 {
+        (4. + (self.dots[index].links as f32).sqrt() * 2.).min(22.)
+    }
+
+    fn apart(&mut self) {
         let cell = |at: [f32; 2]| ((at[0] / CELL).floor() as i32, (at[1] / CELL).floor() as i32);
         let mut cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
         self.dots.iter().enumerate().for_each(|(index, dot)| cells.entry(cell(dot.at)).or_default().push(index));
-        let mut pairs = Vec::new();
-        for (a, dot) in self.dots.iter().enumerate() {
-            let (x, y) = cell(dot.at);
+        for a in 0..self.dots.len() {
+            let (x, y) = cell(self.dots[a].at);
             for spot in (-1..=1).flat_map(|right| (-1..=1).map(move |down| (x + right, y + down))) {
-                pairs.extend(cells.get(&spot).into_iter().flatten().filter(|b| **b > a).map(|b| (a, *b)));
+                for b in cells.get(&spot).into_iter().flatten().copied().filter(|b| *b > a) {
+                    let least = self.reach(a) + self.reach(b) + GAP;
+                    let (x, y) = (self.dots[a].at[0] - self.dots[b].at[0], self.dots[a].at[1] - self.dots[b].at[1]);
+                    let far = x.hypot(y);
+                    if far < least {
+                        let by = (least - far) / far.max(0.5) * 0.35;
+                        let (x, y) = if far < 0.01 { (1., 0.4) } else { (x, y) };
+                        self.dots[a].at = [self.dots[a].at[0] + x * by, self.dots[a].at[1] + y * by];
+                        self.dots[b].at = [self.dots[b].at[0] - x * by, self.dots[b].at[1] - y * by];
+                    }
+                }
             }
         }
-        pairs
     }
 
     pub fn step(&mut self) -> bool {
-        if self.heat < 0.01 {
+        if self.heat < COLD || self.dots.is_empty() {
             return false;
         }
-        let mut push = vec![[0f32; 2]; self.dots.len()];
-        for (a, b) in self.pairs() {
-            let (x, y) = (self.dots[a].at[0] - self.dots[b].at[0], self.dots[a].at[1] - self.dots[b].at[1]);
-            let far = (x * x + y * y).max(16.);
-            let force = 1800. / far / far.sqrt().max(1.);
-            (push[a][0], push[a][1]) = (push[a][0] + x * force, push[a][1] + y * force);
-            (push[b][0], push[b][1]) = (push[b][0] - x * force, push[b][1] - y * force);
+        let weight = |dot: &Dot| 90. + 70. * (dot.links as f32).sqrt().min(7.);
+        let crowd = Crowd::new(self.dots.iter().map(|dot| (dot.at, weight(dot))));
+        let heat = self.heat;
+        for dot in &mut self.dots {
+            let push = crowd.push(dot.at);
+            for axis in 0..2 {
+                dot.speed[axis] += (push[axis] - dot.at[axis] * PULL) * heat;
+            }
         }
         for (a, b) in &self.edges {
-            let (x, y) = (self.dots[*b].at[0] - self.dots[*a].at[0], self.dots[*b].at[1] - self.dots[*a].at[1]);
-            let long = (x * x + y * y).sqrt().max(1.);
-            let force = (long - 90.) * 0.06 / long;
-            (push[*a][0], push[*a][1]) = (push[*a][0] + x * force, push[*a][1] + y * force);
-            (push[*b][0], push[*b][1]) = (push[*b][0] - x * force, push[*b][1] - y * force);
+            let (from, to) = (&self.dots[*a], &self.dots[*b]);
+            let by = [0, 1].map(|axis| to.at[axis] + to.speed[axis] - from.at[axis] - from.speed[axis]);
+            let long = by[0].hypot(by[1]).max(1.);
+            let (one, two) = (from.links as f32, to.links as f32);
+            let wanted = 46. + 9. * (one.sqrt() + two.sqrt()).min(16.);
+            let force = (long - wanted) / long * heat / one.min(two).max(1.);
+            let share = one / (one + two);
+            for (axis, by) in by.into_iter().enumerate() {
+                self.dots[*b].speed[axis] -= by * force * share;
+                self.dots[*a].speed[axis] += by * force * (1. - share);
+            }
         }
-        for (dot, push) in self.dots.iter_mut().zip(push) {
+        for dot in &mut self.dots {
             for axis in 0..2 {
-                let pull = push[axis] - dot.at[axis] * 0.012;
-                dot.speed[axis] = (dot.speed[axis] * 0.6 + pull * self.heat).clamp(-30., 30.);
+                dot.speed[axis] = (dot.speed[axis] * 0.6).clamp(-120., 120.);
                 dot.at[axis] += dot.speed[axis];
             }
         }
-        self.heat *= 0.985;
+        self.apart();
+        self.heat *= 0.98;
         true
     }
 }

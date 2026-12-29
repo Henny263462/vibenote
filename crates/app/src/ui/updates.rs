@@ -7,21 +7,22 @@ use crate::renew::{Renew, State, VERSION, renew};
 use crate::theme::Colors;
 use gpui::{Context, Div, Stateful, Window, div, prelude::*, px};
 use std::sync::atomic::Ordering;
+use vibenote_lang::{t, tf};
 use vibenote_update::Channel;
 
 fn told(renew: &Renew, channel: Channel) -> String {
     let early = VERSION.contains('-');
     match (&renew.state, renew.ready()) {
-        _ if !Renew::official() => "Selbst gebaut. Updates gibt es nur für die Datei von GitHub.".into(),
-        (State::Looking, _) => "Sucht nach einer neuen Version …".into(),
+        _ if !Renew::official() => t("Built by yourself. Updates only exist for the file from GitHub.").into(),
+        (State::Looking, _) => t("Looking for a new version …").into(),
         (State::Loading(offer, count), _) => {
             let part = count.bytes.load(Ordering::Relaxed) * 100 / offer.size.max(1);
-            format!("{} wird geladen, {part} %", offer.version)
+            tf("Downloading {}, {} %", &[&offer.version, &part])
         }
-        (State::Failed(error), _) => format!("Update fehlgeschlagen: {error}"),
-        (_, Some(version)) => format!("{version} ist geladen und startet beim nächsten Öffnen."),
-        (State::Current, _) if early && channel == Channel::Release => "Du behältst diese Dev-Version, bis ein neueres Release erscheint.".into(),
-        (State::Current, _) => "Du hast die neueste Version.".into(),
+        (State::Failed(error), _) => tf("Update failed: {}", &[&error]),
+        (_, Some(version)) => tf("{} is downloaded and starts the next time you open VibeNote.", &[&version]),
+        (State::Current, _) if early && channel == Channel::Release => t("You keep this dev version until a newer release appears.").into(),
+        (State::Current, _) => t("You have the newest version.").into(),
         (State::Quiet, _) => String::new(),
     }
 }
@@ -34,12 +35,12 @@ impl Settings {
         let now = shelf.read(cx);
         let (note, ready, busy, page) = (told(now, channel), now.ready().is_some(), now.busy(), now.page.clone());
         let button = match ready {
-            true => main_button("update-go", "Neu starten", c).on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Run("app.restart")))),
-            false => quiet_button("update-look", "Jetzt suchen", c)
+            true => main_button("update-go", t("Restart"), c).on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Run("app.restart")))),
+            false => quiet_button("update-look", t("Check now"), c)
                 .when(busy, |button| button.opacity(0.5))
                 .when(!busy, |button| button.on_click(|_, _, cx| renew(cx).update(cx, |renew, cx| renew.look(cx)))),
         };
-        let auto = [("An", true), ("Aus", false)].map(|(label, on)| {
+        let auto = [(t("On"), true), (t("Off"), false)].map(|(label, on)| {
             choice(label, saved.updates == on, c)
                 .on_click(cx.listener(move |_, _, _, cx| book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.updates = on))))
         });
@@ -52,18 +53,20 @@ impl Settings {
         let first = self.line(format!("VibeNote {VERSION}"), note, c, div().flex_none().when(Renew::official(), |side| side.child(button)));
         div().child(first).when(Renew::official(), |body| {
             body.child(self.line(
-                "Automatisch aktualisieren",
-                "Sucht beim Start und jede Stunde und lädt im Hintergrund.",
+                t("Update automatically"),
+                t("Checks at the start and every hour and downloads in the background."),
                 c,
                 choices(c).children(auto),
             ))
             .child(self.line(
-                "Kanal",
-                "Release bekommt fertige Versionen. Dev bekommt jede Änderung sofort und kann Fehler haben.",
+                t("Channel"),
+                t("Release gets finished versions. Dev gets every change right away and can have bugs."),
                 c,
                 choices(c).children(channels),
             ))
-            .children(page.map(|page| div().pt(px(14.)).child(link("update-page", "Was ist neu?", c).on_click(move |_, _, cx| cx.open_url(&page)))))
+            .children(
+                page.map(|page| div().pt(px(14.)).child(link("update-page", t("What is new?"), c).on_click(move |_, _, cx| cx.open_url(&page)))),
+            )
         })
     }
 }
@@ -80,15 +83,15 @@ impl Main {
 
     pub(super) fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if book(cx).read(cx).job.as_ref().is_some_and(|job| job.done.is_none()) {
-            return self.say("Der Import läuft noch. Starte danach neu.", false, cx);
+            return self.say(t("The import is still running. Restart when it is done."), false, cx);
         }
         self.leave_all(window, cx);
         if self.unsaved(cx) {
-            return self.say("Eine Seite ließ sich nicht speichern. VibeNote bleibt deshalb offen.", true, cx);
+            return self.say(t("A page could not be saved. VibeNote stays open because of that."), true, cx);
         }
         match renew(cx).read(cx).start() {
             Ok(()) => cx.quit(),
-            Err(error) => self.say(format!("VibeNote ließ sich nicht neu starten: {error}"), true, cx),
+            Err(error) => self.say(tf("VibeNote could not restart: {}", &[&error]), true, cx),
         }
     }
 
@@ -113,8 +116,8 @@ impl Main {
                 .cursor_pointer()
                 .hover(move |style| style.bg(hover))
                 .child(super::widgets::icon("sync", 14., c.accent))
-                .child("Neu starten")
-                .tooltip(super::widgets::tip(format!("VibeNote {version} ist geladen"), ""))
+                .child(t("Restart"))
+                .tooltip(super::widgets::tip(tf("VibeNote {} is downloaded", &[&version]), ""))
                 .on_click(cx.listener(|main, _, window, cx| main.restart(window, cx))),
         )
     }

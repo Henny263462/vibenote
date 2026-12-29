@@ -1,7 +1,6 @@
 use super::Ask;
 use super::graph::Net;
 use super::menu::Menu;
-use super::panel::Panel;
 use super::side::Side;
 use super::welcome::Welcome;
 use crate::board::{Board, Said, View};
@@ -10,6 +9,7 @@ use crate::theme::{self, FONT, colors};
 use gpui::{AnyView, Context, Entity, FocusHandle, SharedString, Subscription, Task, Window, div, prelude::*, px};
 use std::collections::HashMap;
 use vibenote_core::page::Page;
+use vibenote_lang::tf;
 
 pub enum Tab {
     Page(Entity<Board>, #[allow(dead_code)] Subscription),
@@ -19,13 +19,14 @@ pub enum Tab {
 pub struct Main {
     pub(super) focus: FocusHandle,
     pub(super) side: Entity<Side>,
-    pub(super) panel: Entity<Panel>,
     welcome: Entity<Welcome>,
     pub(super) tabs: Vec<Tab>,
     pub(super) active: Option<usize>,
     pub(super) menu: Option<Menu>,
     pub(super) over: Option<(AnyView, Subscription)>,
+    pub(super) desk: Option<super::settings::Desk>,
     pub(super) toast: Option<(SharedString, bool, Task<()>)>,
+    pub(super) gap: Option<usize>,
     pub(super) shut: Vec<String>,
     pub(super) trail: Vec<String>,
     pub(super) step: usize,
@@ -35,7 +36,7 @@ pub struct Main {
 
 impl Main {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let (side, panel, welcome) = (cx.new(|cx| Side::new(window, cx)), cx.new(Panel::new), cx.new(|cx| Welcome::new(window, cx)));
+        let (side, welcome) = (cx.new(|cx| Side::new(window, cx)), cx.new(|cx| Welcome::new(window, cx)));
         let shelf = book(cx);
         let watch = vec![
             cx.subscribe_in(&shelf, window, Self::hear),
@@ -43,10 +44,8 @@ impl Main {
             cx.subscribe(&crate::renew::renew(cx), |_, _, _, cx| cx.notify()),
             cx.subscribe_in(&side, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),
             cx.subscribe_in(&welcome, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),
-            cx.subscribe_in(&panel, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),
             cx.observe_window_appearance(window, |_, window, cx| {
-                let look = book(cx).read(cx).saved.look;
-                theme::apply(look, window, cx);
+                theme::apply(window, cx);
             }),
             cx.observe_window_activation(window, |main, window, cx| {
                 if !window.is_window_active() {
@@ -57,13 +56,14 @@ impl Main {
         let mut main = Self {
             focus: cx.focus_handle(),
             side,
-            panel,
             welcome,
             tabs: Vec::new(),
             active: None,
             menu: None,
             over: None,
+            desk: None,
             toast: None,
+            gap: None,
             shut: Vec::new(),
             trail: Vec::new(),
             step: 0,
@@ -113,7 +113,7 @@ impl Main {
         let page = match Page::load(&vault, path) {
             Ok(page) => page,
             Err(error) => {
-                self.say(format!("„{path}“ lässt sich nicht öffnen: {error:#}"), true, cx);
+                self.say(tf("“{}” cannot be opened: {}", &[&path, &format!("{error:#}")]), true, cx);
                 return None;
             }
         };
@@ -173,7 +173,6 @@ impl Main {
         if here.is_none() || self.side.read(cx).renames() != here.as_deref() {
             window.focus(&focus, cx);
         }
-        self.panel.update(cx, |panel, cx| panel.follow(board.clone(), cx));
         self.side.update(cx, |side, cx| side.follow(board, cx));
         self.remember(cx);
         cx.notify();
@@ -226,6 +225,7 @@ impl Main {
                 self.rename(&path, name, cx);
             }
             Said::Menu(at) => self.menu = Some(self.board_menu(*at, board, cx)),
+            Said::Strip(at, strip) => self.menu = Some(self.strip_menu(*at, strip, cx)),
             Said::More(at) => self.menu = Some(self.more_menu(*at, cx)),
             Said::Problem(text) => self.say(text.clone(), true, cx),
             Said::Note(text) => self.say(text.clone(), false, cx),
@@ -238,7 +238,7 @@ impl Render for Main {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
         let saved = &book(cx).read(cx).saved;
-        let (side, panel, wide) = (saved.side, saved.panel, saved.side_width);
+        let (side, wide) = (saved.side, saved.side_width);
         let ready = book(cx).read(cx).vault.is_some();
         let content = match self.active.and_then(|index| self.tabs.get(index)) {
             Some(Tab::Page(board, _)) => board.clone().into_any_element(),
@@ -254,8 +254,7 @@ impl Render for Main {
             .pr(px(8.))
             .when(!side, |body| body.pl(px(8.)))
             .when(side, |body| body.child(div().w(px(wide)).h_full().flex_none().child(self.side.clone())).child(self.grip(cx)))
-            .child(middle)
-            .when(panel, |body| body.child(div().w(px(272.)).h_full().flex_none().pl(px(8.)).child(self.panel.clone())));
+            .child(middle);
         div()
             .size_full()
             .relative()

@@ -7,6 +7,7 @@ use gpui::{Context, Div, EventEmitter, FontWeight, PathPromptOptions, SharedStri
 use std::path::PathBuf;
 use std::time::Duration;
 use vibenote_import::{Report, backup};
+use vibenote_lang::{t, tf};
 
 const SHOWN: usize = 60;
 
@@ -30,7 +31,7 @@ impl Import {
     }
 
     fn choose(&mut self, files: bool, multiple: bool, build: fn(Vec<PathBuf>) -> Option<From>, cx: &mut Context<Self>) {
-        let options = PathPromptOptions { files, directories: !files, multiple, prompt: Some("Importieren".into()) };
+        let options = PathPromptOptions { files, directories: !files, multiple, prompt: Some(t("Import").into()) };
         let asked = cx.prompt_for_paths(options);
         cx.spawn(async move |_, cx| {
             let Ok(Ok(Some(paths))) = asked.await else { return };
@@ -58,28 +59,25 @@ impl Import {
 
     fn sources(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
         let small = |id: &'static str, label: &'static str| quiet_button(id, label, c).h(px(34.)).text_size(px(13.));
-        let vault = small("vault", "Vault wählen")
+        let vault = small("vault", t("Choose vault"))
             .on_click(cx.listener(|import, _, _, cx| import.choose(false, false, |paths| paths.into_iter().next().map(From::Obsidian), cx)));
-        let files = small("files", "Dateien wählen")
+        let files = small("files", t("Choose files"))
             .on_click(cx.listener(|import, _, _, cx| import.choose(true, true, |paths| Some(From::OneNote(paths)), cx)));
-        let folder = small("folder", "Ordner wählen")
+        let folder = small("folder", t("Choose folder"))
             .on_click(cx.listener(|import, _, _, cx| import.choose(false, true, |paths| Some(From::OneNote(paths)), cx)));
         let saved = self.backup.clone().map(|path| {
-            small("backup", "Sicherung dieses PCs")
+            small("backup", t("Backup on this PC"))
                 .on_click(cx.listener(move |_, _, _, cx| book(cx).update(cx, |book, cx| book.bring(From::OneNote(vec![path.clone()]), cx))))
         });
         div()
             .flex()
             .flex_col()
             .gap(px(12.))
-            .child(div().pb(px(4.)).text_color(c.mid).child("VibeNote kopiert deine Notizen hierher. Das Original bleibt unverändert."))
-            .child(source("folder", "Obsidian", "Seiten, Ordner, Anhänge, Canvas und Lesezeichen.", c).child(buttons().child(vault)))
+            .child(div().pb(px(4.)).text_color(c.mid).child(t("VibeNote copies your notes here. The original stays untouched.")))
+            .child(source("folder", "Obsidian", t("Pages, folders, attachments, canvases and bookmarks."), c).child(buttons().child(vault)))
             .child(
-                source("book", "OneNote", "Text, Handschrift, Bilder, Dateien, Tabellen und Formeln.", c)
-                    .child(note(
-                        "In OneNote für Windows: Datei, Exportieren, Notizbuch, OneNote-Paket (.onepkg). Einzelne Abschnitte (.one) gehen auch.",
-                        c,
-                    ))
+                source("book", "OneNote", t("Text, handwriting, pictures, files, tables and formulas."), c)
+                    .child(note(t("In OneNote for Windows: File, Export, Notebook, OneNote Package (.onepkg). Single sections (.one) work too."), c))
                     .child(buttons().child(files).child(folder).children(saved)),
             )
     }
@@ -93,23 +91,23 @@ impl Import {
             .justify_center()
             .gap(px(9.))
             .child(icon("import", 30., c.main))
-            .child(div().font_weight(FontWeight::SEMIBOLD).child("Wird importiert"))
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(t("Importing")))
             .child(div().text_size(px(13.)).text_color(c.mid).child(match count {
-                0 => SharedString::from("Dateien werden gelesen"),
-                count => SharedString::from(format!("{count} Seiten und Dateien bisher")),
+                0 => SharedString::from(t("Reading files")),
+                count => SharedString::from(tf("{} pages and files so far", &[&count])),
             }))
-            .child(div().text_size(px(12.5)).text_color(c.low).child("Du kannst dieses Fenster schließen und weiterschreiben."))
+            .child(div().text_size(px(12.5)).text_color(c.low).child(t("You can close this window and keep writing.")))
     }
 
     fn ready(&self, done: &Result<Report, String>, c: &Colors, cx: &mut Context<Self>) -> Div {
         let (name, tint, head, text) = match done {
-            Ok(report) => ("check", c.main, told(report), format!("Du findest alles im Ordner „{}“.", report.home)),
-            Err(error) => ("warn", c.danger, "Das hat nicht geklappt".to_string(), error.clone()),
+            Ok(report) => ("check", c.main, told(report), tf("You will find everything in the folder “{}”.", &[&report.home])),
+            Err(error) => ("warn", c.danger, t("That did not work").to_string(), error.clone()),
         };
         let problems = done.as_ref().map(|report| report.problems.clone()).unwrap_or_default();
         let more = problems.len().saturating_sub(SHOWN);
-        let again = quiet_button("again", "Weiteres importieren", c).on_click(cx.listener(|import, _, _, cx| import.again(cx)));
-        let open = main_button("open", "Ansehen", c).on_click(cx.listener(|import, _, _, cx| import.show(cx)));
+        let again = quiet_button("again", t("Import more"), c).on_click(cx.listener(|import, _, _, cx| import.again(cx)));
+        let open = main_button("open", t("Show"), c).on_click(cx.listener(|import, _, _, cx| import.show(cx)));
         div()
             .flex()
             .flex_col()
@@ -124,7 +122,7 @@ impl Import {
             )
             .when(!problems.is_empty(), |page| {
                 let rows = problems.into_iter().take(SHOWN).map(|line| div().py(px(2.)).child(line));
-                page.child(div().pt(px(14.)).pb(px(5.)).child(super::widgets::heading("Nicht übernommen", c))).child(
+                page.child(div().pt(px(14.)).pb(px(5.)).child(super::widgets::heading(t("Not taken over"), c))).child(
                     div()
                         .id("problems")
                         .max_h(px(150.))
@@ -135,7 +133,7 @@ impl Import {
                         .text_size(px(12.5))
                         .text_color(c.mid)
                         .children(rows)
-                        .when(more > 0, |list| list.child(format!("und {more} weitere"))),
+                        .when(more > 0, |list| list.child(tf("and {} more", &[&more]))),
                 )
             })
             .child(div().pt(px(20.)).flex().justify_end().gap(px(9.)).child(again).when(done.is_ok(), |row| row.child(open)))
@@ -170,6 +168,6 @@ impl Render for Import {
             Some((count, None)) => self.running(*count, &c),
             Some((_, Some(done))) => self.ready(done, &c, cx),
         };
-        card(&c).w(px(560.)).p(px(20.)).child(div().pb(px(10.)).text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child("Importieren")).child(body)
+        card(&c).w(px(560.)).p(px(20.)).child(div().pb(px(10.)).text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(t("Import"))).child(body)
     }
 }

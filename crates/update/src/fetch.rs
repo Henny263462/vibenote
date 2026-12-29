@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+use vibenote_lang::t;
 
 const CHUNK: usize = 1 << 17;
 
@@ -36,8 +37,8 @@ pub fn look(home: &str, channel: Channel, now: &Version) -> Result<Option<Offer>
     let mut answer = match agent(&url).get(&url).header("Accept", "application/vnd.github+json").call() {
         Ok(answer) => answer,
         Err(ureq::Error::StatusCode(404)) => return Ok(None),
-        Err(ureq::Error::StatusCode(403 | 429)) => bail!("GitHub nimmt gerade keine weiteren Anfragen an. Versuch es in einer Stunde noch einmal."),
-        Err(error) => return Err(error).context("GitHub ist nicht erreichbar"),
+        Err(ureq::Error::StatusCode(403 | 429)) => bail!(t("GitHub accepts no more requests right now. Try again in an hour.")),
+        Err(error) => return Err(error).context(t("GitHub cannot be reached")),
     };
     let list = match channel {
         Channel::Release => vec![answer.body_mut().read_json::<Listed>()?],
@@ -55,13 +56,13 @@ pub fn fetch(offer: &Offer, target: &Path, count: &Count) -> Result<()> {
 }
 
 fn load(offer: &Offer, target: &Path, count: &Count) -> Result<()> {
-    let mut file = File::create(target).context("In den Ordner von VibeNote lässt sich nichts schreiben")?;
-    let answer = agent(&offer.url).get(&offer.url).call().context("Der Download ließ sich nicht starten")?;
+    let mut file = File::create(target).context(t("Nothing can be written into the folder of VibeNote"))?;
+    let answer = agent(&offer.url).get(&offer.url).call().context(t("The download could not be started"))?;
     let mut body = answer.into_body().into_reader().take(offer.size + 1);
     let (mut hash, mut chunk) = (Sha256::new(), vec![0; CHUNK]);
     loop {
-        ensure!(!count.stop.load(Ordering::Relaxed), "Abgebrochen");
-        let size = body.read(&mut chunk).context("Der Download ist abgebrochen")?;
+        ensure!(!count.stop.load(Ordering::Relaxed), t("Cancelled"));
+        let size = body.read(&mut chunk).context(t("The download was interrupted"))?;
         if size == 0 {
             break;
         }
@@ -71,6 +72,6 @@ fn load(offer: &Offer, target: &Path, count: &Count) -> Result<()> {
     }
     file.sync_all()?;
     let found: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
-    ensure!(found == offer.hash, "Die geladene Datei ist beschädigt und wurde verworfen");
+    ensure!(found == offer.hash, t("The downloaded file is damaged and was thrown away"));
     Ok(())
 }

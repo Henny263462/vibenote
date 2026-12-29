@@ -2,6 +2,7 @@ use super::{Board, Place};
 use gpui::Context;
 use vibenote_core::index::fuzzy;
 use vibenote_core::text::Look;
+use vibenote_lang::t;
 
 const MOST: usize = 9;
 
@@ -28,27 +29,27 @@ pub struct Suggest {
 }
 
 const SLASH: &[(&str, &str, &str, Act)] = &[
-    ("heading", "Überschrift 1", "titel h1", Act::Look(Look::Heading(1))),
-    ("heading", "Überschrift 2", "titel h2", Act::Look(Look::Heading(2))),
-    ("heading", "Überschrift 3", "titel h3", Act::Look(Look::Heading(3))),
-    ("list", "Liste", "punkte bullet", Act::Look(Look::Bullet)),
-    ("numbers", "Nummerierte Liste", "zahlen", Act::Look(Look::Number)),
-    ("task", "Aufgabe", "todo checkbox", Act::Look(Look::Task)),
-    ("quote", "Zitat", "quote", Act::Look(Look::Quote)),
-    ("table", "Tabelle", "table", Act::Block("|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |", 2)),
-    ("codebox", "Codeblock", "code quelltext", Act::Block("```\n\n```", 4)),
-    ("formula", "Formel", "mathe latex gleichung", Act::Block("$$\n\n$$", 3)),
-    ("line", "Trennlinie", "linie strich", Act::Block("---\n", 4)),
-    ("info", "Hinweis", "callout notiz info", Act::Block("> [!info] ", 10)),
-    ("bulb", "Tipp", "callout tip", Act::Block("> [!tip] ", 9)),
-    ("warn", "Achtung", "callout warnung", Act::Block("> [!warning] ", 13)),
-    ("help", "Frage", "callout frage", Act::Block("> [!question] ", 14)),
-    ("fire", "Wichtig", "callout wichtig", Act::Block("> [!important] ", 15)),
-    ("link", "Seite verlinken", "link wiki", Act::Put(String::new())),
-    ("image", "Bild oder Datei", "foto anhang pdf", Act::Run("insert.file")),
-    ("calendar", "Datum", "heute tag", Act::Run("insert.date")),
-    ("clock", "Uhrzeit", "jetzt zeit", Act::Run("insert.time")),
-    ("template", "Vorlage", "template", Act::Run("page.template")),
+    ("heading", "Heading 1", "title titel h1", Act::Look(Look::Heading(1))),
+    ("heading", "Heading 2", "title titel h2", Act::Look(Look::Heading(2))),
+    ("heading", "Heading 3", "title titel h3", Act::Look(Look::Heading(3))),
+    ("list", "List", "bullets punkte", Act::Look(Look::Bullet)),
+    ("numbers", "Numbered list", "numbers zahlen", Act::Look(Look::Number)),
+    ("task", "Task", "todo checkbox", Act::Look(Look::Task)),
+    ("quote", "Quote", "cite zitat", Act::Look(Look::Quote)),
+    ("table", "Table", "grid raster", Act::Block("|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |", 2)),
+    ("codebox", "Code block", "source quelltext", Act::Block("```\n\n```", 4)),
+    ("formula", "Formula", "math latex equation mathe gleichung", Act::Block("$$\n\n$$", 3)),
+    ("line", "Divider", "rule line linie strich", Act::Block("---\n", 4)),
+    ("info", "Note box", "callout note info notiz", Act::Block("> [!info] ", 10)),
+    ("bulb", "Tip", "callout hint", Act::Block("> [!tip] ", 9)),
+    ("warn", "Warning", "callout caution achtung warnung", Act::Block("> [!warning] ", 13)),
+    ("help", "Question", "callout help hilfe", Act::Block("> [!question] ", 14)),
+    ("fire", "Important", "callout wichtig", Act::Block("> [!important] ", 15)),
+    ("link", "Link a page", "link wiki", Act::Put(String::new())),
+    ("image", "Picture or file", "photo attachment pdf foto anhang", Act::Run("insert.file")),
+    ("calendar", "Date", "today day heute tag", Act::Run("insert.date")),
+    ("clock", "Time", "now clock jetzt zeit", Act::Run("insert.time")),
+    ("template", "Template", "pattern muster", Act::Run("page.template")),
 ];
 
 impl Board {
@@ -85,7 +86,7 @@ impl Board {
             .iter()
             .enumerate()
             .filter_map(|(index, hint)| {
-                let title = fuzzy(query, hint.1).map(|found| found.0 + 20);
+                let title = fuzzy(query, t(hint.1)).map(|found| found.0 + 20);
                 Some((title.or_else(|| fuzzy(query, hint.2).map(|found| found.0))?, index, hint))
             })
             .collect();
@@ -94,7 +95,7 @@ impl Board {
         }
         let list = found.into_iter().take(MOST + 3).map(|(_, _, (icon, title, _, act))| Hint {
             icon,
-            title: title.to_string(),
+            title: t(title).into(),
             note: String::new(),
             act: act.clone(),
         });
@@ -115,7 +116,7 @@ impl Board {
         let known = found.iter().any(|(_, hint)| hint.title.to_lowercase() == query.trim().to_lowercase());
         let mut list: Vec<Hint> = found.into_iter().take(MOST).map(|(_, hint)| hint).collect();
         if !known && !query.trim().is_empty() {
-            list.push(Hint { icon: "plus", title: query.trim().into(), note: "neue Seite".into(), act: Act::Put(format!("{}]]", query.trim())) });
+            list.push(Hint { icon: "plus", title: query.trim().into(), note: t("new page").into(), act: Act::Put(format!("{}]]", query.trim())) });
         }
         list
     }

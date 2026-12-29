@@ -1,94 +1,12 @@
 use super::suggest::Hint;
-use super::{Board, Said, Tool};
-use crate::commands::{find, keys_of, spell};
+use super::{Board, Tool};
 use crate::pointer::shield;
 use crate::theme::{Colors, colors};
-use crate::ui::widgets::{card, icon, split, tip, tool_button};
+use crate::ui::widgets::{card, icon, tip};
 use gpui::{Context, Div, ExternalPaths, Render, SharedString, Stateful, Window, div, prelude::*, px};
-use vibenote_core::text::Look;
-
-const MARKS: &[&str] = &["text.bold", "text.italic", "text.under", "text.strike", "text.marker", "text.code", "text.clear"];
-const LISTS: &[&str] = &["text.list", "text.numbers", "text.task", "text.quote"];
-const THINGS: &[&str] = &["text.link", "insert.file", "insert.table", "insert.math", "insert.callout", "insert.code"];
+use vibenote_lang::{many, t};
 
 impl Board {
-    fn button(&self, id: &'static str, on: bool, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
-        let Some(command) = find(id) else { return div().id(id) };
-        let keys = spell(&keys_of(command, &self.book.read(cx).saved.keys));
-        tool_button(id, command.icon, on, c).tooltip(tip(command.title, keys)).on_click(cx.listener(move |board, _, window, cx| {
-            let focus = board.focus.clone();
-            window.focus(&focus, cx);
-            if !board.run(id, window, cx) {
-                cx.emit(Said::Run(id));
-            }
-        }))
-    }
-
-    fn top(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
-        let look = self.edit.as_ref().filter(|_| self.is_writing()).map(|edit| edit.buffer.look());
-        let starred = self.book.read(cx).saved.desk_now().starred.contains(&self.page.path);
-        let panel = self.book.read(cx).saved.panel;
-        let on = |id: &str| match id {
-            "text.list" => look == Some(Look::Bullet),
-            "text.numbers" => look == Some(Look::Number),
-            "text.task" => look == Some(Look::Task),
-            "text.quote" => look == Some(Look::Quote),
-            _ => false,
-        };
-        let heads = [("text.h1", "H1", 1), ("text.h2", "H2", 2), ("text.h3", "H3", 3)].map(|(id, label, level)| {
-            let on = look == Some(Look::Heading(level));
-            let (hover, color) = (if on { c.soft } else { c.hover }, if on { c.accent } else { c.mid });
-            let keys = find(id).map(|command| spell(&keys_of(command, &self.book.read(cx).saved.keys))).unwrap_or_default();
-            div()
-                .id(id)
-                .size(px(30.))
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .text_size(px(12.5))
-                .font_weight(gpui::FontWeight::SEMIBOLD)
-                .text_color(color)
-                .cursor_pointer()
-                .when(on, |button| button.bg(c.soft))
-                .hover(move |style| style.bg(hover))
-                .tooltip(tip(format!("Überschrift {level}"), keys))
-                .child(label)
-                .on_click(cx.listener(move |board, _, window, cx| {
-                    let focus = board.focus.clone();
-                    window.focus(&focus, cx);
-                    board.run(id, window, cx);
-                }))
-        });
-        let group = |ids: &'static [&'static str], cx: &mut Context<Self>| ids.iter().map(|id| self.button(id, on(id), c, cx)).collect::<Vec<_>>();
-        div()
-            .h(px(42.))
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(1.))
-            .px(px(8.))
-            .overflow_hidden()
-            .border_b_1()
-            .border_color(c.line)
-            .bg(c.panel)
-            .children(heads)
-            .child(split(c))
-            .children(group(MARKS, cx))
-            .child(split(c))
-            .children(group(LISTS, cx))
-            .child(split(c))
-            .children(group(THINGS, cx))
-            .child(div().flex_1().min_w(px(12.)))
-            .child(self.button("page.star", starred, c, cx))
-            .child(self.button("app.panel", panel, c, cx))
-            .child(
-                tool_button("more", "more", false, c)
-                    .on_click(cx.listener(|_, event: &gpui::ClickEvent, _, cx| cx.emit(Said::More(event.position())))),
-            )
-    }
-
     fn hints(&self, c: &Colors, cx: &mut Context<Self>) -> Option<Div> {
         let suggest = self.suggest.as_ref()?;
         let (at, under) = self.low_caret()?;
@@ -147,7 +65,7 @@ impl Board {
             .text_size(px(12.))
             .text_color(c.mid)
             .hover(move |style| style.bg(hover))
-            .tooltip(tip("Auf 100 % zurücksetzen", ""))
+            .tooltip(tip(t("Reset to 100 %"), ""))
             .child(shield())
             .child(format!("{} %", (self.view.zoom * 100.).round()))
             .on_click(cx.listener(|board, _, window, cx| {
@@ -162,7 +80,7 @@ impl Board {
             .values()
             .map(|text| text.split_whitespace().filter(|word| word.chars().any(char::is_alphanumeric)).count())
             .sum::<usize>();
-        let label = if text == 1 { "1 Wort".to_string() } else { format!("{text} Wörter") };
+        let label = many(text, "1 word", "{} words");
         div().absolute().left(px(18.)).bottom(px(22.)).text_size(px(12.)).text_color(c.low).child(label)
     }
 }
@@ -184,7 +102,7 @@ impl Render for Board {
                 let spot = super::mouse::snap(board.spot(window.mouse_position()));
                 board.add_files(paths.paths().to_vec(), Some(spot), cx);
             }))
-            .child(self.top(&c, cx))
+            .child(self.strip(&c, cx))
             .child(
                 div()
                     .relative()
@@ -194,7 +112,7 @@ impl Render for Board {
                     .child(canvas)
                     .child(self.count(&c))
                     .child(self.chip(&c, cx))
-                    .when(!self.is_doc(), |page| page.child(self.dock(&c, cx)))
+                    .children(self.picked_card(&c, cx))
                     .children(self.hints(&c, cx))
                     .children(self.find_bar(&c, cx)),
             )

@@ -5,10 +5,11 @@ use gpui::{Context, Window};
 use vibenote_core::page::{DOC_WIDTH, Page};
 use vibenote_core::templates;
 use vibenote_core::vault::{Form, split};
+use vibenote_lang::{t, tf};
 
 impl Main {
     pub(super) fn new_page(&mut self, folder: &str, after: Option<&str>, deeper: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.make("Neue Seite", folder, after, deeper, true, window, cx);
+        self.make(t("New page"), folder, after, deeper, true, window, cx);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -46,7 +47,7 @@ impl Main {
     pub(super) fn new_folder(&mut self, parent: &str, window: &mut Window, cx: &mut Context<Self>) {
         let made = book(cx).update(cx, |book, cx| {
             book.set(cx, |saved| saved.side = true);
-            book.change(cx, |vault| vault.new_folder(parent, "Neuer Abschnitt", None))
+            book.change(cx, |vault| vault.new_folder(parent, t("New section"), None))
         });
         if let Some(path) = made {
             self.side.update(cx, |side, cx| side.start_rename(&path, window, cx));
@@ -59,13 +60,6 @@ impl Main {
         let folder = if folder.is_empty() { self.folder(cx) } else { folder.to_string() };
         let known = book(cx).read(cx).tree.find(&folder).is_some_and(|node| node.form == Form::Folder);
         self.make(title, if known { &folder } else { "" }, None, false, false, window, cx);
-    }
-
-    pub(super) fn today(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let made = book(cx).update(cx, |book, cx| book.change(cx, |vault| templates::today(vault, &vibenote_core::now())));
-        if let Some(path) = made {
-            self.open(&path, false, window, cx);
-        }
     }
 
     pub(super) fn template(&mut self, template: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -119,38 +113,11 @@ impl Main {
         self.save_boards(cx);
         let path = path.to_string();
         book(cx).update(cx, |book, cx| book.delete(&path, cx));
-        self.say(format!("„{}“ liegt jetzt im Papierkorb", vibenote_core::vault::title(&path)), false, cx);
-    }
-
-    pub(super) fn tick(&mut self, path: &str, src: &str, offset: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let open = self.tabs.iter().find_map(|tab| match tab {
-            Tab::Page(board, _) if board.read(cx).page.path == path => Some(board.clone()),
-            _ => None,
-        });
-        if let Some(board) = open {
-            board.update(cx, |board, cx| board.tick_at(src, offset, cx));
-            return;
-        }
-        let done = book(cx).update(cx, |book, cx| {
-            book.change(cx, |vault| {
-                let mut page = Page::load(vault, path)?;
-                if let Some(text) = page.texts.get(src) {
-                    let mut buffer = vibenote_core::text::Buffer::new(text.to_string());
-                    if buffer.tick(offset) {
-                        page.texts.insert(src.into(), buffer.text.into());
-                        page.save(vault)?;
-                    }
-                }
-                Ok(())
-            })
-        });
-        if done.is_none() {
-            window.refresh();
-        }
+        self.say(tf("“{}” is in the trash now", &[&vibenote_core::vault::title(&path)]), false, cx);
     }
 
     pub(super) fn free(&mut self, here: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(board) = self.board().filter(|board| board.read(cx).is_doc()) else { return self.say("Das ist schon eine freie Seite.", false, cx) };
+        let Some(board) = self.board().filter(|board| board.read(cx).is_doc()) else { return self.say(t("This already is a free page."), false, cx) };
         board.update(cx, |board, cx| {
             board.finish(cx);
             board.save(cx);

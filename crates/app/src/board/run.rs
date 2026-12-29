@@ -3,6 +3,7 @@ use gpui::{Context, Window, px};
 use vibenote_core::markdown::Align;
 use vibenote_core::model::{Paper, Shape};
 use vibenote_core::text::Look;
+use vibenote_lang::t;
 
 impl Board {
     pub fn run(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -32,6 +33,7 @@ impl Board {
             "tool.rub" => self.choose(Tool::Rub, cx),
             "tool.lasso" => self.choose(Tool::Lasso, cx),
             "tool.hand" => self.choose(Tool::Hand, cx),
+            "tool.finger" => self.book.update(cx, |book, cx| book.set(cx, |saved| saved.finger = !saved.finger)),
             "tool.line" => self.choose(Tool::Form(Shape::Line), cx),
             "tool.arrow" => self.choose(Tool::Form(Shape::Arrow), cx),
             "tool.rect" => self.choose(Tool::Form(Shape::Rect), cx),
@@ -57,7 +59,7 @@ impl Board {
 
     fn paper(&mut self, paper: Paper, cx: &mut Context<Self>) {
         if self.is_doc() {
-            return cx.emit(Said::Note("Papier gibt es nur auf freien Seiten.".into()));
+            return cx.emit(Said::Note(t("Paper is only available on free pages.").into()));
         }
         self.keep_past(false);
         self.page.layout.background = paper;

@@ -17,6 +17,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use vibenote_core::files;
 use vibenote_core::vault::{Vault, split};
+use vibenote_lang::t;
 use walk::Walk;
 
 const SCALE: f32 = 1.2;
@@ -40,7 +41,7 @@ pub fn onenote(vault: &Vault, paths: &[PathBuf], count: &Count) -> Result<Report
 fn bring(vault: &Vault, paths: &[PathBuf], count: &Count) -> Result<Report> {
     let sources = find(paths);
     if sources.is_empty() {
-        bail!("Darin sind keine OneNote-Abschnitte (.one, .onepkg oder .onetoc2)");
+        bail!(t("There are no OneNote sections in it (.one, .onepkg or .onetoc2)"));
     }
     let stage = Stage::new(vault)?;
     let mut walk = Walk { report: Report::default(), places: HashMap::new(), linked: Vec::new(), root: &stage.place, count };
@@ -56,7 +57,7 @@ fn bring(vault: &Vault, paths: &[PathBuf], count: &Count) -> Result<Report> {
     };
     let Walk { mut report, places, linked, .. } = walk;
     if report.pages == 0 {
-        bail!("{}", report.problems.first().cloned().unwrap_or_else(|| "Darin sind keine Seiten".into()));
+        bail!("{}", report.problems.first().cloned().unwrap_or_else(|| t("There are no pages in it").into()));
     }
     for path in linked {
         let text = files::read_text(&path)?;

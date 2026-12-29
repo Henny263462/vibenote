@@ -96,6 +96,6 @@ fn opens_an_obsidian_folder_without_touching_it() {
 fn duplicates_pages() {
     let (_keep, vault) = vault();
     pages(&vault, &[("A", 0), ("B", 0)]);
-    assert_eq!(vault.duplicate("Uni/A").unwrap(), "Uni/A Kopie");
-    assert_eq!(list(&vault, "Uni"), [("A".into(), 0), ("A Kopie".into(), 0), ("B".into(), 0)]);
+    assert_eq!(vault.duplicate("Uni/A").unwrap(), "Uni/A copy");
+    assert_eq!(list(&vault, "Uni"), [("A".into(), 0), ("A copy".into(), 0), ("B".into(), 0)]);
 }

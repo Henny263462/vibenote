@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use vibenote_core::model::{Nib, Paper};
 use vibenote_update::Channel;
@@ -42,19 +42,22 @@ pub struct Desk {
 #[serde(default)]
 pub struct Saved {
     pub look: Look,
+    pub accent: String,
+    pub tone: String,
+    pub language: Option<String>,
     pub letters: f32,
     pub paper: Paper,
     pub book: Option<PathBuf>,
     pub books: Vec<PathBuf>,
     pub desks: BTreeMap<PathBuf, Desk>,
     pub keys: BTreeMap<String, String>,
+    pub flipped: BTreeSet<String>,
     pub quills: Vec<Quill>,
     pub quill: usize,
     pub rub_parts: bool,
+    pub finger: bool,
     pub side: bool,
     pub side_width: f32,
-    pub panel: bool,
-    pub panel_view: usize,
     pub place: Option<[f32; 4]>,
     pub full: bool,
     pub updates: bool,
@@ -66,12 +69,16 @@ impl Default for Saved {
         let quill = |nib, color: &str, width| Quill { nib, color: color.into(), width };
         Self {
             look: Look::System,
+            accent: "#d9501c".into(),
+            tone: "Slate".into(),
+            language: None,
             letters: 1.,
             paper: Paper::Dots,
             book: None,
             books: Vec::new(),
             desks: BTreeMap::new(),
             keys: BTreeMap::new(),
+            flipped: BTreeSet::new(),
             quills: vec![
                 quill(Nib::Pen, "auto", 2.5),
                 quill(Nib::Pen, "#d9501c", 2.5),
@@ -80,10 +87,9 @@ impl Default for Saved {
             ],
             quill: 0,
             rub_parts: false,
+            finger: false,
             side: true,
             side_width: 264.,
-            panel: false,
-            panel_view: 0,
             place: None,
             full: false,
             updates: true,

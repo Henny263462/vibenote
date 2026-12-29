@@ -4,6 +4,7 @@ use crate::book::book;
 use crate::theme::colors;
 use gpui::{Context, EventEmitter, FontWeight, SharedString, Window, div, prelude::*, px};
 use vibenote_core::vault::Gone;
+use vibenote_lang::{t, tf};
 
 pub struct Trash {
     gone: Vec<Gone>,
@@ -49,8 +50,8 @@ impl Render for Trash {
             .enumerate()
             .map(|(index, gone)| {
                 let (folder, _) = vibenote_core::vault::split(&gone.path);
-                let when = gone.when.to_zoned(vibenote_core::zone()).strftime("%d.%m.%Y %H:%M").to_string();
-                let from = if folder.is_empty() { when } else { format!("{when}, aus {folder}") };
+                let when = gone.when.to_zoned(vibenote_core::zone()).strftime(t("%Y-%m-%d %H:%M")).to_string();
+                let from = if folder.is_empty() { when } else { tf("{}, from {}", &[&when, &folder]) };
                 div()
                     .id(("gone", index))
                     .px(px(12.))
@@ -72,7 +73,7 @@ impl Render for Trash {
                     )
                     .child(
                         small_icon(("back", index), "undo", &c)
-                            .tooltip(tip("Wiederherstellen", ""))
+                            .tooltip(tip(t("Restore"), ""))
                             .on_click(cx.listener(move |trash, _, _, cx| trash.restore(index, cx))),
                     )
             })
@@ -91,9 +92,9 @@ impl Render for Trash {
                     .flex()
                     .flex_none()
                     .items_center()
-                    .child(div().flex_1().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child("Papierkorb"))
+                    .child(div().flex_1().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(t("Trash")))
                     .when(!empty, |head| {
-                        let label = if self.sure { "Wirklich endgültig löschen?" } else { "Leeren" };
+                        let label = if self.sure { t("Really delete for good?") } else { t("Empty") };
                         head.child(
                             quiet_button("clear", label, &c)
                                 .h(px(30.))
@@ -111,7 +112,7 @@ impl Render for Trash {
                     .px(px(8.))
                     .pb(px(8.))
                     .overflow_y_scroll()
-                    .when(empty, |list| list.child(div().p(px(12.)).text_size(px(13.)).text_color(c.low).child("Der Papierkorb ist leer.")))
+                    .when(empty, |list| list.child(div().p(px(12.)).text_size(px(13.)).text_color(c.low).child(t("The trash is empty."))))
                     .children(rows),
             )
     }

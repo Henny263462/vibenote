@@ -5,6 +5,7 @@ use vibenote_core::model::{FolderMeta, GROUP, SECTION};
 use vibenote_core::names::{clean, free};
 use vibenote_core::vault::Vault;
 use vibenote_core::{files, ids};
+use vibenote_lang::t;
 
 const FRONT: &str = "import-";
 const OLD: Duration = Duration::from_secs(24 * 60 * 60);
@@ -17,7 +18,7 @@ impl Stage {
     pub fn new(vault: &Vault) -> Result<Self> {
         sweep(vault);
         let place = vault.private(&format!("{FRONT}{}", ids::fresh().to_lowercase()));
-        std::fs::create_dir_all(&place).context("Der Ordner für den Import lässt sich nicht anlegen")?;
+        std::fs::create_dir_all(&place).context(t("The folder for the import cannot be created"))?;
         Ok(Self { place })
     }
 
@@ -26,7 +27,7 @@ impl Stage {
             files::write_json(&self.place.join(GROUP), &meta("group"))?;
         }
         let home = free(&vault.root, &clean(name), "");
-        files::rename(&self.place, &vault.root.join(&home)).context("Die importierten Notizen lassen sich nicht einsortieren")?;
+        files::rename(&self.place, &vault.root.join(&home)).context(t("The imported notes cannot be moved into place"))?;
         Ok(home)
     }
 }

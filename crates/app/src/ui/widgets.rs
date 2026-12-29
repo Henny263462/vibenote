@@ -11,7 +11,7 @@ pub fn logo(size: f32, cx: &App) -> Svg {
 
 pub fn main_button(id: impl Into<ElementId>, label: impl Into<SharedString>, c: &Colors) -> Stateful<Div> {
     let hover = c.main_hover;
-    plate(id, label).bg(c.main).text_color(gpui::white()).hover(move |style| style.bg(hover))
+    plate(id, label).bg(c.main).text_color(c.on_main).hover(move |style| style.bg(hover))
 }
 
 pub fn quiet_button(id: impl Into<ElementId>, label: impl Into<SharedString>, c: &Colors) -> Stateful<Div> {

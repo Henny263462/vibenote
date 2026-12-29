@@ -14,6 +14,7 @@ use typed_path::TypedPath;
 use vibenote_core::files;
 use vibenote_core::model::{GROUP, PageRef, SECTION};
 use vibenote_core::names::{clean, free};
+use vibenote_lang::{many, t};
 
 const DEEPEST: u8 = 4;
 
@@ -29,7 +30,7 @@ fn careful<T>(path: &Path, read: impl FnOnce(TypedPath) -> onenote_parser::error
     let name = path.to_string_lossy();
     let typed = if cfg!(windows) { TypedPath::windows(name.as_ref()) } else { TypedPath::unix(name.as_ref()) };
     let done = catch_unwind(AssertUnwindSafe(|| read(typed)));
-    done.map_err(|_| anyhow!("die Datei ist beschädigt"))?.map_err(|error| anyhow!("{error}"))
+    done.map_err(|_| anyhow!(t("the file is damaged")))?.map_err(|error| anyhow!("{error}"))
 }
 
 impl Walk<'_> {
@@ -124,7 +125,7 @@ impl Walk<'_> {
                 Ok(done) => self.done(done?, page, &title, &folder),
                 Err(_) => {
                     let _ = std::fs::remove_dir_all(&folder);
-                    self.problem(&title, &anyhow!("die Seite ist beschädigt"));
+                    self.problem(&title, &anyhow!(t("the page is damaged")));
                     continue;
                 }
             }
@@ -141,8 +142,8 @@ impl Walk<'_> {
         self.report.files += done.files;
         self.linked.extend(done.linked);
         if done.lost > 0 {
-            let text = if done.lost == 1 { "ein Element ließ".into() } else { format!("{} Elemente ließen", done.lost) };
-            self.report.problems.push(format!("{title}: {text} sich nicht übernehmen"));
+            let text = many(done.lost, "one element could not be taken over", "{} elements could not be taken over");
+            self.report.problems.push(format!("{title}: {text}"));
         }
         if let Ok(path) = folder.strip_prefix(self.root) {
             let path = path.iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/");
@@ -153,5 +154,5 @@ impl Walk<'_> {
 
 fn title(page: &Page) -> String {
     let title = page.title_text().map(str::trim).filter(|title| !title.is_empty());
-    title.map_or_else(|| "Ohne Titel".into(), |title| title.replace(['[', ']', '#', '^'], " "))
+    title.map_or_else(|| t("Untitled").into(), |title| title.replace(['[', ']', '#', '^'], " "))
 }

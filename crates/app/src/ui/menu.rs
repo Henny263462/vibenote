@@ -10,6 +10,7 @@ pub type Act = Rc<dyn Fn(&mut Main, &mut Window, &mut Context<Main>)>;
 
 pub enum Entry {
     Row { icon: &'static str, title: String, keys: String, bad: bool, act: Act },
+    Check { icon: &'static str, title: String, on: bool, act: Act },
     Split,
     Colors(String),
     Icons(String),
@@ -38,7 +39,7 @@ impl Entry {
         let keys = spell(&keys_of(command, &book(cx).read(cx).saved.keys));
         Self::Row {
             icon: command.icon,
-            title: command.title.into(),
+            title: command.name().into(),
             keys,
             bad: id.ends_with("delete"),
             act: Rc::new(move |main, window, cx| main.run(id, window, cx)),
@@ -104,6 +105,26 @@ impl Main {
                         .child(icon(if name.is_empty() { "folder" } else { name }, 15., c.mid))
                         .on_click(cx.listener(move |main, _, _, cx| main.tint(&path, None, Some(*name), cx)))
                 }))
+            }
+            Entry::Check { icon: name, title, on, act } => {
+                let (act, hover) = (act.clone(), c.hover);
+                let color = if *on { c.text } else { c.low };
+                row.h(px(28.))
+                    .px(px(8.))
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .rounded(px(7.))
+                    .cursor_pointer()
+                    .text_color(color)
+                    .hover(move |style| style.bg(hover))
+                    .child(icon(name, 15., color))
+                    .child(div().flex_1().min_w_0().truncate().child(title.clone()))
+                    .when(*on, |row| row.child(icon("check", 14., c.accent)))
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        act(main, window, cx);
+                        cx.notify();
+                    }))
             }
             Entry::Row { icon: name, title, keys, bad, act } => {
                 let (act, hover) = (act.clone(), c.hover);

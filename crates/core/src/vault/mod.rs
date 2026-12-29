@@ -10,6 +10,7 @@ use crate::files;
 use crate::model::{NOTEBOOK, Notebook, PRIVATE};
 use anyhow::{Result, bail};
 use std::path::{Path, PathBuf};
+use vibenote_lang::tf;
 
 const GUIDE: &str = include_str!("../../assets/AGENTS.md");
 
@@ -34,7 +35,7 @@ impl Vault {
 
     pub fn open(root: &Path) -> Result<Self> {
         if !root.is_dir() {
-            bail!("{} ist kein Ordner", root.display());
+            bail!(tf("{} is not a folder", &[&root.display()]));
         }
         Ok(Self { root: root.to_path_buf() })
     }

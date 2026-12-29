@@ -8,7 +8,7 @@
 VibeNote joins the free pages and the pen of OneNote with the plain Markdown files and links of Obsidian.
 It is written entirely in Rust and draws its interface with [GPUI](https://www.gpui.rs) on the graphics card. There is no browser inside.
 
-The interface is in German for now.
+The interface speaks English and German. It follows Windows, or you choose under Settings.
 
 ## Download
 
@@ -18,8 +18,8 @@ The file is not signed, so Windows may warn you on the first start. Choose "More
 
 ### Updates
 
-VibeNote updates itself. It looks for a new version at the start and every hour, loads it in the background, compares its SHA-256 with the one GitHub lists and uses it from the next start on. "Neu starten" at the top switches at once.
-Under "Einstellungen", "Updates" you can turn this off or change the channel:
+VibeNote updates itself. It looks for a new version at the start and every hour, loads it in the background, compares its SHA-256 with the one GitHub lists and uses it from the next start on. "Restart" at the top switches at once.
+Under Settings, Updates you can turn this off or change the channel:
 
 | Channel | What you get |
 | --- | --- |
@@ -35,7 +35,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Free pages: click anywhere and write, place pictures, PDFs and files, draw on top of everything
 - Plain Markdown pages: any `.md` file, shown as one calm column
 - Sections, nested folders, subpages, colours and symbols, drag and drop
-- Tabs, back and forward, bookmarks, daily note, templates, trash, page history
+- Tabs, back and forward, bookmarks, templates, trash, page history
 
 **Writing**
 - Live Markdown: marks appear only on the line you are editing
@@ -50,14 +50,18 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 
 **Finding things**
 - Find and replace in a page (`Ctrl F`, `Ctrl H`)
-- Search with `#tag`, `ordner:name`, `ist:offen`, `"exact words"` and `-without`
-- Outline, backlinks, mentions without a link, tags, all open tasks
-- A graph of all pages
+- Search with `tag:name`, `path:name`, `title:name`, `task:open`, `"exact words"` and `-without`
+- A graph of all pages that stays readable with thousands of them
 - Every command in one palette (`Ctrl P`), every shortcut can be changed
+
+**Yours to arrange**
+- One tool bar with modes for text, drawing, inserting and viewing; right-click it to choose what it shows
+- Dark and light, ten accent colours, six background tones
+- Touch: move with one finger, zoom with two, hold for the menu
 
 ## Import
 
-Open the command palette with `Ctrl P` and choose "Aus Obsidian oder OneNote importieren". The start screen has the same link.
+Open the command palette with `Ctrl P` and choose "Import from Obsidian or OneNote". The start screen has the same link.
 Everything is copied into a new folder of the open notebook. The original is never changed.
 
 **Obsidian:** choose the folder of your vault. Notes, folders and attachments come along as they are, bookmarks too. A canvas becomes a free page.

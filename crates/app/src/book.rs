@@ -51,6 +51,7 @@ pub fn book(cx: &App) -> Entity<Book> {
 impl Book {
     pub fn install(cx: &mut App) {
         let saved = Saved::load();
+        vibenote_lang::choose(saved.language.as_deref());
         let last = saved.book.clone();
         let entity = cx.new(|_| Self {
             saved,
