@@ -13,7 +13,7 @@ use std::sync::atomic::AtomicUsize;
 use std::time::Duration;
 use vibenote_core::index::{Index, relink};
 use vibenote_core::search::Papers;
-use vibenote_core::vault::{Node, Vault, blank};
+use vibenote_core::vault::{Node, Print, Vault, blank};
 
 pub enum Told {
     Opened,
@@ -33,6 +33,7 @@ pub struct Book {
     pub papers: Arc<Papers>,
     pub round: u64,
     pub names: u64,
+    pub print: Print,
     reading: Option<Task<()>>,
     pub digging: Option<Task<()>>,
     again: bool,
@@ -69,6 +70,7 @@ impl Book {
             papers: Arc::default(),
             round: 0,
             names: 0,
+            print: Print::default(),
             reading: None,
             digging: None,
             again: false,
@@ -117,6 +119,7 @@ impl Book {
         self.before = None;
         self.tree = Arc::new(vault.tree());
         (self.index, self.papers) = (Arc::default(), Arc::default());
+        self.print = vault.print();
         self.vault = Some(Arc::new(vault));
         self.listen(cx);
         self.keep(cx);
@@ -180,14 +183,14 @@ impl Book {
                     Err(error) => failed = Some(format!("{error:#}")),
                 }
             }
-            (tree, index, failed)
+            (tree, index, failed, vault.print())
         });
         self.reading = Some(cx.spawn(async move |this, cx| {
-            let (tree, index, failed) = work.await;
+            let (tree, index, failed, print) = work.await;
             let _ = this.update(cx, |book, cx| {
                 book.reading = None;
                 book.round += 1;
-                book.names = names_of(&index);
+                (book.names, book.print) = (names_of(&index), print);
                 (book.tree, book.index) = (Arc::new(tree), Arc::new(index));
                 if let Some(text) = failed {
                     cx.emit(Told::Problem(text));
@@ -212,7 +215,7 @@ impl Book {
         let vault = self.vault.clone()?;
         match work(&vault) {
             Ok(done) => {
-                self.tree = Arc::new(vault.tree());
+                (self.tree, self.print) = (Arc::new(vault.tree()), vault.print());
                 self.round += 1;
                 cx.notify();
                 Some(done)

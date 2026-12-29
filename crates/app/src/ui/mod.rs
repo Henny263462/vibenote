@@ -13,6 +13,7 @@ mod menu;
 mod over;
 mod palette;
 mod picks;
+mod prints;
 mod settings;
 mod shortcuts;
 mod side;
@@ -26,8 +27,8 @@ mod welcome;
 pub mod widgets;
 pub mod window;
 
-const SPELLING: usize = 2;
-const UPDATES: usize = 3;
+const SPELLING: usize = 3;
+const UPDATES: usize = 4;
 
 #[derive(Clone, Debug)]
 pub enum Ask {

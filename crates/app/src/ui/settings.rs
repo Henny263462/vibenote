@@ -15,6 +15,7 @@ use vibenote_lang::t;
 
 const PARTS: &[(&str, &str)] = &[
     ("palette", "Appearance"),
+    ("book", "This notebook"),
     ("keyboard", "Keyboard"),
     ("spell", "Spelling"),
     ("download", "Updates"),
@@ -27,6 +28,7 @@ pub struct Settings {
     pub(super) part: usize,
     pub(super) catch: Option<&'static str>,
     pub(super) clash: Option<(&'static str, String)>,
+    pub(super) every: bool,
     pub(super) focus: FocusHandle,
     _watch: [Subscription; 3],
 }
@@ -46,7 +48,7 @@ impl Settings {
             cx.observe(&renew(cx), |_, _, cx| cx.notify()),
             cx.observe(&book(cx), |_, _, cx| cx.notify()),
         ];
-        Self { part, catch: None, clash: None, focus: cx.focus_handle(), _watch: watch }
+        Self { part, catch: None, clash: None, every: false, focus: cx.focus_handle(), _watch: watch }
     }
 
     pub(super) fn line(&self, title: impl Into<SharedString>, note: impl Into<SharedString>, c: &Colors, control: impl IntoElement) -> Div {
@@ -83,10 +85,11 @@ impl Settings {
     fn part(&self, c: &Colors, cx: &mut Context<Self>) -> Div {
         match self.part {
             0 => self.look(c, cx),
-            1 => self.keys(c, cx),
-            2 => self.spelling(c, cx),
-            3 => self.updates(c, cx),
-            4 => self.text(
+            1 => self.prints(c, cx),
+            2 => self.keys(c, cx),
+            3 => self.spelling(c, cx),
+            4 => self.updates(c, cx),
+            5 => self.text(
                 &[
                     t("Extensions come in a later version."),
                     t("The plan is small WebAssembly modules that run isolated and only get what you allow: their own commands, page views, code blocks and imports."),
@@ -94,7 +97,7 @@ impl Settings {
                 ],
                 c,
             ),
-            5 => self.text(
+            6 => self.text(
                 &[
                     t("Sync between devices comes in a later version, with a server you can host yourself."),
                     t("Your notebook is a normal folder. Until then every service that syncs folders works. VibeNote notices outside changes and does not overwrite them."),

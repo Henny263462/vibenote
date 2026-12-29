@@ -1,10 +1,12 @@
 mod edit;
 mod older;
 mod order;
+mod print;
 mod trash;
 mod tree;
 
 pub use older::Renewed;
+pub use print::Print;
 pub use trash::Gone;
 pub use tree::{Form, Node, blank};
 

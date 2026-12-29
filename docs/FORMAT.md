@@ -96,6 +96,8 @@ The drawing of a page is an SVG in the attachments folder. Any browser shows it.
 { "format": "vibenote/notebook@1", "id": "01M…", "name": "School", "order": ["Maths", "Physics"], "pages": [] }
 ```
 
+`font` (such as `"Georgia"`) and `size` (1 is normal) are optional and set how the pages look.
+
 `order` lists folders, `pages` lists pages that lie directly in the notebook.
 
 ## section.json and group.json

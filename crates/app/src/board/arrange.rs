@@ -87,11 +87,13 @@ impl Board {
         self.sheets.retain(|key, _| key == "title" || page.item(key).is_some());
         self.shapes.turn();
         let book = self.book.read(cx);
-        let (letters, round, names, index) = (book.saved.letters, book.round, book.names, book.index.clone());
+        let (print, round, names, index) = (book.print.clone(), book.round, book.names, book.index.clone());
+        let (letters, font) = (print.size.unwrap_or(book.saved.letters), print.font.unwrap_or_default());
         let zoom = self.view.zoom;
         for job in jobs {
             let mut hasher = DefaultHasher::new();
-            (&*job.text, job.wide.to_bits(), job.cursor, zoom.to_bits(), letters.to_bits(), c.dark, names, self.show.is_some()).hash(&mut hasher);
+            (&*job.text, job.wide.to_bits(), job.cursor, zoom.to_bits(), letters.to_bits(), &font, c.dark, names, self.show.is_some())
+                .hash(&mut hasher);
             if job.text.contains("[[") {
                 (round, self.pictures.round, &self.turned).hash(&mut hasher);
             }
@@ -99,7 +101,7 @@ impl Board {
             if self.sheets.get(&job.key).is_some_and(|laid| laid.key == key) {
                 continue;
             }
-            let sheet = self.lay_one(&job, letters, names, c, &index, window);
+            let sheet = self.lay_one(&job, (letters, &font), names, c, &index, window);
             let (high, wide) = (sheet.size.height.as_f32() / zoom, sheet.reach().as_f32() / zoom);
             let old = self.sheets.insert(job.key.clone(), Laid { key, sheet: Rc::new(sheet), high, wide });
             if let Some(old) = old.filter(|old| old.high < high) {
@@ -128,7 +130,15 @@ impl Board {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn lay_one(&mut self, job: &Job, letters: f32, names: u64, colors: Colors, index: &vibenote_core::index::Index, window: &mut Window) -> Sheet {
+    fn lay_one(
+        &mut self,
+        job: &Job,
+        (letters, font): (f32, &str),
+        names: u64,
+        colors: Colors,
+        index: &vibenote_core::index::Index,
+        window: &mut Window,
+    ) -> Sheet {
         let zoom = self.view.zoom;
         let (page, vault) = (&self.page, &self.vault);
         let knows = |name: &str| index.resolve(name, &page.path).is_some();
@@ -143,6 +153,7 @@ impl Board {
             colors,
             zoom,
             letters: if job.title { 1. } else { letters },
+            font,
             names,
             shapes: &mut self.shapes,
             pictures: &mut self.pictures,

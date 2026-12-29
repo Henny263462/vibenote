@@ -123,6 +123,7 @@ pub struct Desk<'a> {
     pub colors: Colors,
     pub zoom: f32,
     pub letters: f32,
+    pub font: &'a str,
     pub names: u64,
     pub shapes: &'a mut Shapes,
     pub pictures: &'a mut Pictures,

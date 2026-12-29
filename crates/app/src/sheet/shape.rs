@@ -93,7 +93,8 @@ impl Desk<'_> {
     pub fn stand_in(&mut self, text: &str, long: Option<usize>, cast: Cast, width: Option<Pixels>, mode: Mode) -> Rc<Shaped> {
         let mut hasher = DefaultHasher::new();
         (text, long, cast.mono, cast.weight.to_bits(), cast.size.to_bits(), cast.struck, mode as u8, cast.align as u8, self.stage).hash(&mut hasher);
-        (width.map(|width| width.as_f32().to_bits()), self.zoom.to_bits(), self.letters.to_bits(), self.colors.dark, self.names).hash(&mut hasher);
+        (width.map(|width| width.as_f32().to_bits()), self.zoom.to_bits(), self.letters.to_bits(), self.colors.dark, self.names, self.font)
+            .hash(&mut hasher);
         [cast.color.h, cast.color.s, cast.color.l, cast.color.a].map(f32::to_bits).hash(&mut hasher);
         let key = hasher.finish();
         if let Some(found) = self.shapes.now.get(&key).or_else(|| self.shapes.before.get(&key)).cloned() {
@@ -175,7 +176,8 @@ impl Desk<'_> {
     fn run(&self, piece: &Piece, cast: Cast) -> TextRun {
         let (c, style) = (&self.colors, piece.style);
         let mut font = match style.lift {
-            Lift::None => face(cast.mono || style.code),
+            Lift::None if cast.mono || style.code || self.font.is_empty() => face(cast.mono || style.code),
+            Lift::None => font(self.font.to_string()),
             Lift::Up => font(RAISED),
             Lift::Down => font(LOWERED),
         };

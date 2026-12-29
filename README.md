@@ -89,6 +89,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 **Yours to arrange**
 - Tabs for Start, Insert, Draw, Review and View with their tools below, and one more while you are in a table. Right-click the tools to choose what is shown, double-click a tab to fold them away
 - Dark and light, ten accent colours, six background tones
+- Every notebook can have its own font and text size
 - Touch: move with one finger, zoom with two, hold for the menu
 
 ## Import
