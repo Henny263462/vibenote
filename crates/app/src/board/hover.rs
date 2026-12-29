@@ -1,0 +1,111 @@
+use super::edit::TITLE;
+use super::{Board, Place, Tool};
+use crate::sheet::Deco;
+use gpui::{Context, Pixels, Point, px};
+use vibenote_core::ink::{Frame, Spot, frame, touches};
+use vibenote_core::markdown::Target;
+use vibenote_core::model::Kind;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Over {
+    Nothing,
+    Title,
+    Text(String),
+    Grip(String),
+    Edge(String),
+    Link(Target),
+    Check(String, usize),
+    Thing(String),
+    Stroke(String),
+    Picked,
+    Corner(usize),
+    Turn,
+}
+
+impl Board {
+    pub(super) fn feel(&mut self, cx: &mut Context<Self>) {
+        if self.tool != Tool::Point {
+            return;
+        }
+        let over = self.over_at(self.mouse, false);
+        if over != self.over {
+            self.over = over;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn over_at(&self, at: Point<Pixels>, control: bool) -> Over {
+        let (spot, z) = (self.spot(at), self.view.zoom);
+        if let Some(frame) = self.picked_frame() {
+            if self.picked.items.is_empty() && crate::board::handles::near(self.turner(&frame), at) {
+                return Over::Turn;
+            }
+            if let Some(corner) = self.corners(&frame).iter().position(|corner| crate::board::handles::near(*corner, at)) {
+                return Over::Corner(corner);
+            }
+            if frame.grow(6. / z).holds(spot) {
+                return Over::Picked;
+            }
+        }
+        if self.is_title(spot) {
+            return Over::Title;
+        }
+        let mut items: Vec<_> = self.page.layout.items.iter().filter(|item| !item.locked && item.kind != Kind::Ink).collect();
+        items.sort_by_key(|item| std::cmp::Reverse((item.kind == Kind::Text, item.z)));
+        for item in &items {
+            let frame = self.frame_of(item);
+            if item.kind != Kind::Text {
+                continue;
+            }
+            if !self.is_doc() {
+                let grip = Frame { left: frame.left - 10., top: frame.top - 19., right: frame.right + 12., bottom: frame.top - 4. };
+                let edge = Frame { left: frame.right + 5., top: frame.top - 4., right: frame.right + 17., bottom: frame.bottom + 8. };
+                if grip.holds(spot) {
+                    return Over::Grip(item.id.clone());
+                }
+                if edge.holds(spot) {
+                    return Over::Edge(item.id.clone());
+                }
+            }
+            if frame.grow(4.).holds(spot) {
+                return self.over_text(&item.id, [item.x, item.y], at, control);
+            }
+        }
+        if let Some(stroke) = self.page.strokes.iter().rev().find(|stroke| touches(stroke, spot, 4. / z)) {
+            return Over::Stroke(stroke.id.clone());
+        }
+        let thing = items.iter().find(|item| item.kind != Kind::Text && self.frame_of(item).holds(spot));
+        thing.map_or(Over::Nothing, |item| Over::Thing(item.id.clone()))
+    }
+
+    pub(super) fn is_title(&self, spot: Spot) -> bool {
+        spot[1] > TITLE && spot[1] < TITLE + 42. && spot[0] > -10. && spot[0] < 900.
+    }
+
+    fn over_text(&self, id: &str, origin: Spot, at: Point<Pixels>, control: bool) -> Over {
+        let whole = || Over::Text(id.to_string());
+        let Some(laid) = self.sheets.get(id) else { return whole() };
+        let local = at - self.dot(origin);
+        for deco in &laid.sheet.decos {
+            match deco {
+                Deco::Check { area, at, .. } if area.dilate(px(3.)).contains(&local) => return Over::Check(id.to_string(), *at),
+                Deco::Card { area, target } if area.contains(&local) => return Over::Link(Target::Embed(target.clone())),
+                _ => {}
+            }
+        }
+        let Some(target) = laid.sheet.target(local) else { return whole() };
+        let head = self.edit.as_ref().filter(|edit| edit.place == Place::Item(id.to_string())).map(|edit| edit.buffer.head);
+        let active = head.is_some_and(|head| {
+            laid.sheet.chunks.iter().any(|chunk| chunk.src.start <= head && head <= chunk.src.end && chunk.area.contains(&local))
+        });
+        match target {
+            Target::Math(_) => whole(),
+            _ if active && !control => whole(),
+            target => Over::Link(target),
+        }
+    }
+
+    pub fn strokes_in(&self, frame_: &Frame) -> Vec<String> {
+        self.page.strokes.iter().filter(|stroke| frame_.covers(&frame(stroke))).map(|stroke| stroke.id.clone()).collect()
+    }
+}

@@ -1,0 +1,98 @@
+mod edit;
+mod order;
+mod trash;
+mod tree;
+
+pub use trash::Gone;
+pub use tree::{Form, Node};
+
+use crate::files;
+use crate::model::{NOTEBOOK, Notebook, PRIVATE};
+use anyhow::{Result, bail};
+use std::path::{Path, PathBuf};
+
+const GUIDE: &str = include_str!("../../assets/AGENTS.md");
+
+#[derive(Clone, Debug)]
+pub struct Vault {
+    pub root: PathBuf,
+}
+
+impl Vault {
+    pub fn create(root: &Path, name: &str) -> Result<Self> {
+        std::fs::create_dir_all(root)?;
+        let vault = Self { root: root.to_path_buf() };
+        if !root.join(NOTEBOOK).exists() {
+            let book = Notebook { format: "vibenote/notebook@1".into(), id: crate::ids::fresh(), name: name.into(), ..Notebook::default() };
+            files::write_json(&root.join(NOTEBOOK), &book)?;
+        }
+        if !root.join("AGENTS.md").exists() {
+            files::write(&root.join("AGENTS.md"), GUIDE.as_bytes())?;
+        }
+        Ok(vault)
+    }
+
+    pub fn open(root: &Path) -> Result<Self> {
+        if !root.is_dir() {
+            bail!("{} ist kein Ordner", root.display());
+        }
+        Ok(Self { root: root.to_path_buf() })
+    }
+
+    pub fn name(&self) -> String {
+        let folder = || self.root.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match self.book().name {
+            name if name.is_empty() => folder(),
+            name => name,
+        }
+    }
+
+    pub fn set_name(&self, name: &str) -> Result<()> {
+        let mut book = self.book();
+        book.name = name.trim().into();
+        self.keep_book(book)
+    }
+
+    fn book(&self) -> Notebook {
+        files::read_json(&self.root.join(NOTEBOOK)).unwrap_or_default()
+    }
+
+    fn keep_book(&self, mut book: Notebook) -> Result<()> {
+        if book.format.is_empty() {
+            book.format = "vibenote/notebook@1".into();
+        }
+        if book.id.is_empty() {
+            book.id = crate::ids::fresh();
+        }
+        files::write_json(&self.root.join(NOTEBOOK), &book)
+    }
+
+    pub fn at(&self, path: &str) -> PathBuf {
+        path.split('/').filter(|part| !part.is_empty() && *part != "..").fold(self.root.clone(), |folder, part| folder.join(part))
+    }
+
+    pub fn relative(&self, path: &Path) -> Option<String> {
+        let parts = path.strip_prefix(&self.root).ok()?;
+        Some(parts.iter().map(|part| part.to_string_lossy()).collect::<Vec<_>>().join("/"))
+    }
+
+    pub fn private(&self, name: &str) -> PathBuf {
+        self.root.join(PRIVATE).join(name)
+    }
+}
+
+pub fn split(path: &str) -> (&str, &str) {
+    path.rsplit_once('/').unwrap_or(("", path))
+}
+
+pub fn join(folder: &str, name: &str) -> String {
+    if folder.is_empty() { name.into() } else { format!("{folder}/{name}") }
+}
+
+pub fn title(path: &str) -> &str {
+    let name = split(path).1;
+    name.strip_suffix(".md").unwrap_or(name)
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,141 @@
+use super::{Chunk, Shaped, Sheet};
+use gpui::{Bounds, Pixels, Point, point, px, size};
+use std::ops::Range;
+use vibenote_core::markdown::Target;
+
+impl Shaped {
+    pub fn shown(&self, src: usize) -> usize {
+        let part = self.parts.iter().find(|part| part.src.start <= src && src < part.src.end);
+        match part {
+            Some(part) if part.whole || part.shown.is_empty() => part.shown.start,
+            Some(part) => part.shown.start + src - part.src.start,
+            None => self.line.len(),
+        }
+    }
+
+    pub fn source(&self, shown: usize) -> usize {
+        for part in &self.parts {
+            if part.shown.is_empty() || shown > part.shown.end {
+                continue;
+            }
+            let into = shown - part.shown.start.min(shown);
+            return match part.whole {
+                true if into * 2 < part.shown.len() => part.src.start,
+                true => part.src.end,
+                false => part.src.start + into,
+            };
+        }
+        self.parts.last().map_or(0, |part| part.src.end)
+    }
+
+    fn spot(&self, shown: usize) -> Point<Pixels> {
+        self.line.position_for_index(shown, self.high).unwrap_or_default()
+    }
+
+    pub fn bars(&self, range: Range<usize>, more: Pixels) -> Vec<Bounds<Pixels>> {
+        let (from, to) = (self.spot(range.start), self.spot(range.end));
+        let mut out = Vec::new();
+        let mut y = from.y;
+        while y <= to.y + px(0.5) {
+            let left = if y == from.y { from.x } else { px(0.) };
+            let last = y + self.high > to.y + px(0.5);
+            let right = if last { to.x + more } else { self.size.width };
+            if right > left {
+                out.push(Bounds::new(point(left, y), size(right - left, self.high)));
+            }
+            y += self.high;
+        }
+        out
+    }
+
+    fn near(&self, at: Point<Pixels>) -> usize {
+        let last = self.high * (self.line.wrap_boundaries().len() as f32 + 0.5);
+        let at = point(at.x.max(px(0.)), at.y.clamp(px(0.), last));
+        match self.line.closest_index_for_position(at, self.high) {
+            Ok(index) | Err(index) => index,
+        }
+    }
+}
+
+impl Chunk {
+    pub fn caret(&self, src: usize) -> Bounds<Pixels> {
+        let Some(text) = &self.text else { return Bounds::new(self.area.origin, size(px(1.), self.area.size.height)) };
+        let spot = text.spot(text.shown(src - self.src.start));
+        Bounds::new(self.area.origin + spot, size(px(1.), text.high))
+    }
+
+    fn nearest(&self, at: Point<Pixels>) -> usize {
+        match &self.text {
+            Some(text) => (self.src.start + text.source(text.near(at - self.area.origin))).min(self.src.end),
+            None => self.src.start,
+        }
+    }
+}
+
+impl Sheet {
+    pub fn chunk(&self, src: usize) -> Option<&Chunk> {
+        let holds = |chunk: &&Chunk| chunk.src.start <= src && src <= chunk.src.end;
+        self.chunks.iter().find(holds).or_else(|| self.chunks.iter().rev().find(|chunk| chunk.src.start <= src)).or(self.chunks.first())
+    }
+
+    pub fn caret(&self, src: usize) -> Bounds<Pixels> {
+        match self.chunk(src) {
+            Some(chunk) => chunk.caret(src.clamp(chunk.src.start, chunk.src.end)),
+            None => Bounds::new(Point::default(), size(px(1.), px(24.))),
+        }
+    }
+
+    pub fn at(&self, spot: Point<Pixels>) -> usize {
+        let gap = |chunk: &Chunk| {
+            let (area, zero) = (chunk.area, px(0.));
+            let y = (area.top() - spot.y).max(spot.y - area.bottom()).max(zero);
+            let x = (area.left() - spot.x).max(spot.x - area.right()).max(zero);
+            (y.as_f32(), x.as_f32())
+        };
+        let order = |a: &&Chunk, b: &&Chunk| gap(a).partial_cmp(&gap(b)).unwrap_or(std::cmp::Ordering::Equal);
+        self.chunks.iter().min_by(order).map_or(0, |chunk| chunk.nearest(spot))
+    }
+
+    pub fn step(&self, src: usize, down: bool, goal: Pixels) -> Option<usize> {
+        let caret = self.caret(src);
+        let here = self.chunk(src)?;
+        let next = if down { caret.bottom() + caret.size.height / 2. } else { caret.top() - caret.size.height / 2. };
+        if here.text.is_some() && here.area.top() <= next && next < here.area.bottom() {
+            return Some(here.nearest(point(goal, next)));
+        }
+        let beyond = |chunk: &&Chunk| if down { chunk.area.top() >= caret.bottom() - px(1.) } else { chunk.area.bottom() <= caret.top() + px(1.) };
+        let away = |chunk: &Chunk| {
+            let y = if down { chunk.area.top() - caret.bottom() } else { caret.top() - chunk.area.bottom() };
+            let x = (chunk.area.left() - goal).max(goal - chunk.area.right()).max(px(0.));
+            (y.as_f32().round(), x.as_f32())
+        };
+        let order = |a: &&Chunk, b: &&Chunk| away(a).partial_cmp(&away(b)).unwrap_or(std::cmp::Ordering::Equal);
+        let chunk = self.chunks.iter().filter(beyond).min_by(order)?;
+        let y = if down { chunk.area.top() + px(2.) } else { chunk.area.bottom() - px(2.) };
+        Some(chunk.nearest(point(goal, y)))
+    }
+
+    pub fn rects(&self, range: Range<usize>) -> Vec<Bounds<Pixels>> {
+        let mut out = Vec::new();
+        for chunk in self.chunks.iter().filter(|chunk| chunk.src.start <= range.end && range.start <= chunk.src.end) {
+            let Some(text) = &chunk.text else {
+                if range.start <= chunk.src.start && chunk.src.end <= range.end {
+                    out.push(chunk.area);
+                }
+                continue;
+            };
+            let from = text.shown(range.start.max(chunk.src.start) - chunk.src.start);
+            let to = text.shown(range.end.min(chunk.src.end) - chunk.src.start);
+            let more = if range.end > chunk.src.end { text.high * 0.25 } else { px(0.) };
+            out.extend(text.bars(from..to, more).into_iter().map(|area| Bounds::new(chunk.area.origin + area.origin, area.size)));
+        }
+        out
+    }
+
+    pub fn target(&self, spot: Point<Pixels>) -> Option<Target> {
+        let chunk = self.chunks.iter().find(|chunk| chunk.area.contains(&spot))?;
+        let text = chunk.text.as_ref()?;
+        let shown = text.line.index_for_position(spot - chunk.area.origin, text.high).ok()?;
+        text.targets.iter().find(|(range, _)| range.contains(&shown)).map(|(_, target)| target.clone())
+    }
+}

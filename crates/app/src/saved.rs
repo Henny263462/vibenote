@@ -1,0 +1,140 @@
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use vibenote_core::model::{Nib, Paper};
+
+const RECENT: usize = 12;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub enum Look {
+    #[default]
+    System,
+    Dark,
+    Light,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Quill {
+    pub nib: Nib,
+    pub color: String,
+    pub width: f32,
+}
+
+impl Default for Quill {
+    fn default() -> Self {
+        Self { nib: Nib::Pen, color: "auto".into(), width: 2.5 }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Desk {
+    pub tabs: Vec<String>,
+    pub active: Option<usize>,
+    pub starred: Vec<String>,
+    pub recent: Vec<String>,
+    pub shut: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Saved {
+    pub look: Look,
+    pub letters: f32,
+    pub paper: Paper,
+    pub book: Option<PathBuf>,
+    pub books: Vec<PathBuf>,
+    pub desks: BTreeMap<PathBuf, Desk>,
+    pub keys: BTreeMap<String, String>,
+    pub quills: Vec<Quill>,
+    pub quill: usize,
+    pub rub_parts: bool,
+    pub side: bool,
+    pub side_width: f32,
+    pub panel: bool,
+    pub panel_view: usize,
+    pub place: Option<[f32; 4]>,
+    pub full: bool,
+}
+
+impl Default for Saved {
+    fn default() -> Self {
+        let quill = |nib, color: &str, width| Quill { nib, color: color.into(), width };
+        Self {
+            look: Look::System,
+            letters: 1.,
+            paper: Paper::Dots,
+            book: None,
+            books: Vec::new(),
+            desks: BTreeMap::new(),
+            keys: BTreeMap::new(),
+            quills: vec![
+                quill(Nib::Pen, "auto", 2.5),
+                quill(Nib::Pen, "#d9501c", 2.5),
+                quill(Nib::Pen, "#2f7de1", 2.5),
+                quill(Nib::Marker, "#ffd14a", 18.),
+            ],
+            quill: 0,
+            rub_parts: false,
+            side: true,
+            side_width: 264.,
+            panel: false,
+            panel_view: 0,
+            place: None,
+            full: false,
+        }
+    }
+}
+
+pub fn folder() -> PathBuf {
+    match std::env::var_os("VIBENOTE_HOME") {
+        Some(folder) => folder.into(),
+        None => dirs::data_local_dir().unwrap_or_default().join("VibeNote"),
+    }
+}
+
+impl Saved {
+    pub fn load() -> Self {
+        vibenote_core::files::read_json(&folder().join("settings.json")).unwrap_or_default()
+    }
+
+    pub fn store(&self) {
+        let folder = folder();
+        let done =
+            std::fs::create_dir_all(&folder).map_err(Into::into).and_then(|()| vibenote_core::files::write_json(&folder.join("settings.json"), self));
+        if let Err(error) = done {
+            eprintln!("{error:#}");
+        }
+    }
+
+    pub fn used(&mut self, book: &Path) {
+        self.books.retain(|other| other != book);
+        self.books.insert(0, book.into());
+        self.books.truncate(RECENT);
+        self.book = Some(book.into());
+    }
+
+    pub fn desk(&mut self) -> &mut Desk {
+        let book = self.book.clone().unwrap_or_default();
+        self.desks.entry(book).or_default()
+    }
+
+    pub fn desk_now(&self) -> Desk {
+        self.book.as_ref().and_then(|book| self.desks.get(book)).cloned().unwrap_or_default()
+    }
+}
+
+impl Desk {
+    pub fn visited(&mut self, page: &str) {
+        self.recent.retain(|other| other != page);
+        self.recent.insert(0, page.into());
+        self.recent.truncate(20);
+    }
+
+    pub fn moved(&mut self, moved: &[(String, String)]) {
+        for list in [&mut self.tabs, &mut self.starred, &mut self.recent, &mut self.shut] {
+            list.iter_mut().for_each(|path| *path = vibenote_core::index::follow(path, moved));
+        }
+    }
+}

@@ -1,0 +1,120 @@
+use super::menu::{Entry, Menu};
+use super::window::Main;
+use crate::board::Board;
+use crate::book::book;
+use gpui::{Context, Entity, Pixels, Point};
+use vibenote_core::vault::Form;
+
+impl Main {
+    pub(super) fn page_menu(&self, at: Point<Pixels>, path: &str, cx: &Context<Self>) -> Menu {
+        let shelf = book(cx).read(cx);
+        let form = shelf.tree.find(path).map(|node| node.form).filter(|_| !path.is_empty());
+        let starred = shelf.saved.desk_now().starred.contains(&path.to_string());
+        let own = || path.to_string();
+        let mut entries = Vec::new();
+        if matches!(form, Some(Form::Board | Form::Doc)) {
+            let (open, sub, star, twin, copy) = (own(), own(), own(), own(), own());
+            entries.push(Entry::new("plus", "In neuem Tab öffnen", move |main, window, cx| drop(main.open(&open, true, window, cx))));
+            entries.push(Entry::new("star", if starred { "Lesezeichen entfernen" } else { "Lesezeichen setzen" }, move |_, _, cx| {
+                book(cx).update(cx, |book, cx| book.star(&star, cx));
+            }));
+            entries.push(Entry::Split);
+            entries.push(Entry::new("page", "Neue Unterseite", move |main, window, cx| {
+                let folder = vibenote_core::vault::split(&sub).0.to_string();
+                main.new_page(&folder, Some(&sub), true, window, cx);
+            }));
+            entries.push(Entry::new("copy", "Duplizieren", move |main, window, cx| main.twin(&twin, window, cx)));
+            entries.push(Entry::new("link", "Link kopieren", move |main, _, cx| {
+                let name = book(cx).read(cx).index.name_for(&copy);
+                crate::pocket::text(format!("[[{name}]]"), cx);
+                main.say("Link kopiert", false, cx);
+            }));
+            for (icon, title, deeper) in [("right", "Einrücken", true), ("left", "Ausrücken", false)] {
+                let path = own();
+                entries.push(Entry::new(icon, title, move |_, _, cx| {
+                    book(cx).update(cx, |book, cx| book.change(cx, |vault| vault.indent(&path, deeper)));
+                }));
+            }
+        } else {
+            let (page, folder) = (own(), own());
+            entries.push(Entry::new("page", "Neue Seite", move |main, window, cx| main.new_inside(&page, window, cx)));
+            entries.push(Entry::new("folderplus", "Neuer Abschnitt", move |main, window, cx| main.new_folder(&folder, window, cx)));
+        }
+        if form.is_some() {
+            let (rename, delete) = (own(), own());
+            entries.push(Entry::Split);
+            entries.push(Entry::new("rename", "Umbenennen", move |main, window, cx| {
+                main.side.update(cx, |side, cx| side.start_rename(&rename, window, cx));
+            }));
+            if form == Some(Form::Folder) {
+                entries.push(Entry::Colors(own()));
+                entries.push(Entry::Icons(own()));
+            }
+            entries.push(reveal(own()));
+            entries.push(Entry::Split);
+            entries.push(Entry::bad("trash", "In den Papierkorb", move |main, _, cx| main.delete(&delete, cx)));
+        } else {
+            entries.push(Entry::Split);
+            entries.push(reveal(own()));
+        }
+        Menu { at, entries }
+    }
+
+    pub(super) fn board_menu(&self, at: Point<Pixels>, board: &Entity<Board>, cx: &Context<Self>) -> Menu {
+        let board = board.read(cx);
+        let mut ids: Vec<&'static str> = Vec::new();
+        let writing = board.is_writing();
+        let picked = !board.picked.is_empty();
+        let some = board.edit.as_ref().is_some_and(|edit| !edit.buffer.range().is_empty());
+        if some || picked {
+            ids.extend(["edit.cut", "edit.copy"]);
+        }
+        ids.push("edit.paste");
+        if picked {
+            ids.extend(["edit.twin", "|", "pick.front", "pick.back", "pick.lock", "|", "edit.delete"]);
+        } else if writing && board.in_table() {
+            ids.extend(["|", "table.row.above", "table.row.below", "table.column.left", "table.column.right", "|"]);
+            ids.extend([
+                "table.align.left",
+                "table.align.center",
+                "table.align.right",
+                "|",
+                "table.row.delete",
+                "table.column.delete",
+                "table.delete",
+            ]);
+        } else if some {
+            ids.extend(["|", "text.bold", "text.italic", "text.marker", "text.link", "text.clear"]);
+        } else {
+            ids.extend(["edit.paste.plain", "|", "insert.file", "insert.table", "insert.math", "insert.code", "insert.callout", "page.template"]);
+            if board.page.layout.items.iter().any(|item| item.locked) {
+                ids.extend(["|", "pick.unlock"]);
+            }
+        }
+        Menu { at, entries: list(&ids, cx) }
+    }
+
+    pub(super) fn more_menu(&self, at: Point<Pixels>, cx: &Context<Self>) -> Menu {
+        let doc = self.board().is_some_and(|board| board.read(cx).is_doc());
+        let mut ids = vec!["page.rename", "page.twin", "page.star", "page.link", "|"];
+        if doc {
+            ids.push("page.free");
+        } else {
+            ids.extend(["paper.plain", "paper.dots", "paper.grid", "paper.lines"]);
+        }
+        ids.extend(["|", "page.template", "page.history", "page.markdown", "page.html", "page.reveal", "|", "page.delete"]);
+        Menu { at, entries: list(&ids, cx) }
+    }
+}
+
+fn list(ids: &[&'static str], cx: &Context<Main>) -> Vec<Entry> {
+    ids.iter().map(|id| if *id == "|" { Entry::Split } else { Entry::of(id, cx) }).collect()
+}
+
+fn reveal(path: String) -> Entry {
+    Entry::new("folder", "Im Explorer zeigen", move |_, _, cx| {
+        if let Some(vault) = book(cx).read(cx).vault.clone() {
+            cx.reveal_path(&vault.at(&path));
+        }
+    })
+}

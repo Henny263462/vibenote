@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibeNote</title>
+<meta name="description" content="Notizen mit Text und Stift, gespeichert als normale Dateien. Eine native Windows-App in Rust, Open Source.">
+<meta property="og:title" content="VibeNote">
+<meta property="og:description" content="Notes with text and pen, kept as ordinary files. A native Windows app in Rust, open source.">
+<meta property="og:image" content="https://henny263462.github.io/vibenote/shots/share.png">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+<script>
+  let saved = null;
+  try { saved = localStorage.getItem("vibenote-language"); } catch {}
+  document.documentElement.lang = saved || (navigator.language.startsWith("de") ? "de" : "en");
+</script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="logo.svg" alt="" width="26" height="26">VibeNote</a>
+  <nav>
+    <a href="https://github.com/Henny263462/vibenote">GitHub</a>
+    <button id="language" type="button"><span lang="de">English</span><span lang="en">Deutsch</span></button>
+  </nav>
+</header>
+
+<main>
+  <section class="start">
+    <h1><span lang="de">Schreiben, zeichnen und verlinken auf einer Seite</span><span lang="en">Write, draw and link on one page</span></h1>
+    <p>
+      <span lang="de">VibeNote verbindet die freien Seiten und den Stift von OneNote mit den Markdown-Dateien und Links von Obsidian. Eine native Windows-App in Rust, der Quellcode ist offen.</span>
+      <span lang="en">VibeNote joins the free pages and the pen of OneNote with the Markdown files and links of Obsidian. A native Windows app in Rust, and the source is open.</span>
+    </p>
+    <div class="go">
+      <a class="button" href="https://github.com/Henny263462/vibenote"><span lang="de">Auf GitHub ansehen</span><span lang="en">View on GitHub</span></a>
+      <a class="calm" href="#build"><span lang="de">Selbst bauen</span><span lang="en">Build it yourself</span></a>
+    </div>
+    <picture>
+      <source srcset="shots/page-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/page-light.webp" width="1424" height="745" alt="Eine freie Seite mit Text, Formeln und einer gezeichneten Parabel">
+    </picture>
+  </section>
+
+  <section class="part">
+    <div>
+      <h2><span lang="de">Text, der mitdenkt</span><span lang="en">Text that keeps up</span></h2>
+      <p>
+        <span lang="de">Du schreibst Markdown und siehst sofort das Ergebnis. Tabellen, Aufgaben, Formeln, Code und Hinweise sind dabei, und mit / fügst du alles ein.</span>
+        <span lang="en">You write Markdown and see the result at once. Tables, tasks, formulas, code and callouts are included, and / inserts any of them.</span>
+      </p>
+      <p>
+        <span lang="de">Mit [[ verlinkst du Seiten. Benennst du eine um, passen sich alle Links an.</span>
+        <span lang="en">Link pages with [[. Rename one and every link to it follows.</span>
+      </p>
+    </div>
+    <picture>
+      <source srcset="shots/text-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/text-light.webp" width="1424" height="745" loading="lazy" alt="Eine Markdown-Seite mit Liste, Tabelle und Gliederung">
+    </picture>
+  </section>
+
+  <section class="part">
+    <div>
+      <h2><span lang="de">Alles wiederfinden</span><span lang="en">Find it again</span></h2>
+      <p>
+        <span lang="de">Suche nach Wörtern, Tags und offenen Aufgaben. Zu jeder Seite siehst du, welche anderen auf sie verweisen, und das Netz zeigt alle Verbindungen auf einmal.</span>
+        <span lang="en">Search for words, tags and open tasks. Every page shows which others point to it, and the graph shows all connections at once.</span>
+      </p>
+    </div>
+    <picture>
+      <source srcset="shots/graph-dark.webp" media="(prefers-color-scheme: dark)">
+      <img class="shot" src="shots/graph-light.webp" width="1424" height="745" loading="lazy" alt="Das Netz aller Seiten und ihrer Verbindungen">
+    </picture>
+  </section>
+
+  <section class="part">
+    <div>
+      <h2><span lang="de">Deine Notizen bleiben Dateien</span><span lang="en">Your notes stay files</span></h2>
+      <p>
+        <span lang="de">Ein Notizbuch ist ein normaler Ordner. Text liegt darin als Markdown, alles andere als lesbares JSON. Du kannst ihn kopieren, sichern und mit anderen Programmen öffnen.</span>
+        <span lang="en">A notebook is an ordinary folder. Text is Markdown, everything else is readable JSON. You can copy it, back it up and open it with other programs.</span>
+      </p>
+      <p>
+        <span lang="de"><a href="https://github.com/Henny263462/vibenote/blob/main/docs/FORMAT.md">So ist das Format aufgebaut</a></span>
+        <span lang="en"><a href="https://github.com/Henny263462/vibenote/blob/main/docs/FORMAT.md">How the format works</a></span>
+      </p>
+    </div>
+    <pre><code>Schule/
+  notebook.json
+  Mathe/
+    section.json
+    Ableitungen.md
+    Quadratische Funktionen/
+      layout.json
+      text.md
+      zeichnung.ink.json</code></pre>
+  </section>
+
+  <section class="part" id="build">
+    <div>
+      <h2><span lang="de">Selbst bauen</span><span lang="en">Build it yourself</span></h2>
+      <p>
+        <span lang="de">Ein fertiger Download folgt noch. Bis dahin brauchst du Windows 10 oder 11, Git, <a href="https://rustup.rs">Rust</a> und die C++-Werkzeuge von Visual Studio.</span>
+        <span lang="en">A ready download is still to come. Until then you need Windows 10 or 11, Git, <a href="https://rustup.rs">Rust</a> and the C++ build tools of Visual Studio.</span>
+      </p>
+      <p>
+        <span lang="de">Geplant sind außerdem <a href="https://github.com/Henny263462/vibenote/blob/main/docs/PLUGINS.md">Plugins</a> und <a href="https://github.com/Henny263462/vibenote/blob/main/docs/SYNC.md">Sync über deinen eigenen Server</a>.</span>
+        <span lang="en"><a href="https://github.com/Henny263462/vibenote/blob/main/docs/PLUGINS.md">Plugins</a> and <a href="https://github.com/Henny263462/vibenote/blob/main/docs/SYNC.md">sync with your own server</a> are planned too.</span>
+      </p>
+    </div>
+    <pre><code>git clone https://github.com/Henny263462/vibenote
+cd vibenote
+cargo build --release
+.\target\release\vibenote.exe</code></pre>
+  </section>
+</main>
+
+<footer>
+  <p>
+    <span lang="de">VibeNote ist ein unabhängiges Projekt und gehört nicht zu Obsidian oder Microsoft. Die Oberfläche ist zurzeit auf Deutsch. Lizenz: <a href="https://github.com/Henny263462/vibenote/blob/main/LICENSE">AGPL-3.0</a>.</span>
+    <span lang="en">VibeNote is an independent project and not affiliated with Obsidian or Microsoft. The interface is in German for now. License: <a href="https://github.com/Henny263462/vibenote/blob/main/LICENSE">AGPL-3.0</a>.</span>
+  </p>
+</footer>
+<script>
+  document.getElementById("language").addEventListener("click", () => {
+    const next = document.documentElement.lang === "de" ? "en" : "de";
+    document.documentElement.lang = next;
+    try { localStorage.setItem("vibenote-language", next); } catch {}
+  });
+</script>
+</body>
+</html>

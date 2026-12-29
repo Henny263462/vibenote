@@ -1,0 +1,7 @@
+body{font:16px/1.6 Inter,"Segoe UI",sans-serif;color:#1a1a1a;margin:40px auto;max-width:1100px;padding:0 24px}
+main{max-width:720px}.titel{border-bottom:1px solid #e2e2e2;padding-bottom:12px}
+.seite{position:relative}.seite>section,.seite>img,.seite>.datei{position:absolute}.seite>svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.datei{border:1px solid #e2e2e2;border-radius:10px;padding:10px 14px;margin:0}
+pre{background:#f3f3f3;border-radius:8px;padding:12px 16px;overflow:auto}code{background:#f3f3f3;border-radius:4px;padding:1px 5px}
+blockquote{border-left:3px solid #d9501c;margin:12px 0;padding:2px 16px;color:#5c5c5c}table{border-collapse:collapse}td,th{border:1px solid #e2e2e2;padding:6px 12px;text-align:left}
+a,.link{color:#c2410c}mark{background:#ffe08a}ul.aufgaben{list-style:none;padding-left:4px}

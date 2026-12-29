@@ -1,0 +1,34 @@
+pub mod export;
+pub mod files;
+pub mod ids;
+pub mod index;
+pub mod ink;
+pub mod markdown;
+pub mod model;
+pub mod names;
+pub mod page;
+pub mod templates;
+pub mod text;
+pub mod vault;
+
+use jiff::{Zoned, tz::TimeZone};
+
+pub fn zone() -> TimeZone {
+    TimeZone::system()
+}
+
+pub fn day() -> String {
+    Zoned::now().strftime("%d.%m.%Y").to_string()
+}
+
+pub fn clock() -> String {
+    Zoned::now().strftime("%H:%M").to_string()
+}
+
+pub fn stamp() -> String {
+    Zoned::now().strftime("%Y-%m-%d %H-%M-%S").to_string()
+}
+
+pub fn now() -> Zoned {
+    Zoned::now()
+}
