@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/logo.svg" width="96" alt="VibeNote"></p>
 <h1 align="center">VibeNote</h1>
 <p align="center">A native Windows notebook for text and ink. Your notes stay ordinary files.</p>
-<p align="center"><a href="https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe">Download for Windows</a> · <a href="https://henny263462.github.io/vibenote/">Website</a></p>
+<p align="center"><a href="https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote-Setup.exe">Download for Windows</a> · <a href="https://henny263462.github.io/vibenote/">Website</a></p>
 
 ![A free page with text, formulas and a drawn parabola](docs/shots/page-dark.webp)
 
@@ -12,13 +12,16 @@ The interface speaks English and German. It follows Windows, or you choose under
 
 ## Download
 
-[VibeNote.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe) for Windows 10 and 11, 64-bit. It is one file and needs no installation.
+For Windows 10 and 11, 64-bit:
 
-The file is not signed, so Windows may warn you on the first start. Choose "More info" and then "Run anyway" if you trust it, or [build it yourself](#build).
+- [VibeNote-Setup.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote-Setup.exe) installs it for your account, without administrator rights. You get a start menu entry and can remove it in the Windows settings. Your notebooks stay when you do.
+- [VibeNote.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe) is the portable version: one file that runs from anywhere.
+
+The files are not signed, so Windows may warn you on the first start. Choose "More info" and then "Run anyway" if you trust them, or [build it yourself](#build).
 
 ### Updates
 
-VibeNote updates itself. It looks for a new version at the start and every hour, loads it in the background, compares its SHA-256 with the one GitHub lists and uses it from the next start on. "Restart" at the top switches at once.
+VibeNote updates itself, installed or portable. It looks for a new version at the start and every hour, loads it in the background, compares its SHA-256 with the one GitHub lists and uses it from the next start on. "Restart" at the top switches at once.
 Under Settings, Updates you can turn this off or change the channel:
 
 | Channel | What you get |

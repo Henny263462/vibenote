@@ -64,6 +64,25 @@ jobs:
           $app = Start-Process ship\VibeNote.exe -PassThru
           if ($app.WaitForExit(15000)) { throw "VibeNote stopped with code $($app.ExitCode)" }
           $app.Kill()
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/tools.innosetup/7.1.1/tools.innosetup.7.1.1.nupkg" -OutFile "$env:RUNNER_TEMP\inno.zip"
+          $hash = (Get-FileHash "$env:RUNNER_TEMP\inno.zip" -Algorithm SHA256).Hash
+          if ($hash -ne "116cc1548c861f2f9bb9aef9b3017ed834e49804b6435853a8b6ba2e8f76ba67") { throw "Inno Setup has the hash $hash" }
+          Expand-Archive "$env:RUNNER_TEMP\inno.zip" "$env:RUNNER_TEMP\inno"
+          & "$env:RUNNER_TEMP\inno\tools\ISCC.exe" /Q "/DVersion=$env:VERSION" "/DShip=$PWD\ship" tools\setup.iss
+          if ($LASTEXITCODE) { throw "Inno Setup stopped with code $LASTEXITCODE" }
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+      - name: Install and remove it once
+        shell: pwsh
+        run: |
+          $folder = "$env:LOCALAPPDATA\Programs\VibeNote"
+          Start-Process ship\VibeNote-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          if (!(Test-Path "$folder\VibeNote.exe")) { throw "VibeNote was not installed" }
+          Start-Process "$folder\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          if (Test-Path "$folder\VibeNote.exe") { throw "VibeNote was not removed" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ship
@@ -93,7 +112,7 @@ jobs:
           git log --no-merges --format='- %s' "$BEFORE..$GITHUB_SHA" > notes.md
           [ -s notes.md ] || echo "Same code as $BEFORE" > notes.md
           case "$VERSION" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
-          gh release create "v$VERSION" ship/VibeNote.exe ship/Licenses.txt --target "$GITHUB_SHA" --title "VibeNote $VERSION" --notes-file notes.md "$kind"
+          gh release create "v$VERSION" ship/VibeNote-Setup.exe ship/VibeNote.exe ship/Licenses.txt --target "$GITHUB_SHA" --title "VibeNote $VERSION" --notes-file notes.md "$kind"
       - name: Keep the ten newest dev builds
         run: |
           gh release list --limit 100 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName' \

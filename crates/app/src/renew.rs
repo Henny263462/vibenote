@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
-use vibenote_update::{Channel, Count, HOME, Offer, Version, beside, fetch, look, swap, sweep};
+use vibenote_update::{Channel, Count, HOME, Offer, Version, beside, fetch, look, note, swap, sweep};
 
 pub const VERSION: &str = match option_env!("VIBENOTE_VERSION") {
     Some(version) => version,
@@ -59,6 +59,7 @@ fn running() -> Version {
 impl Renew {
     pub fn install(cx: &mut App) {
         let (exe, here) = (std::env::current_exe().unwrap_or_default(), running());
+        note(&exe, VERSION);
         let shelf = book(cx);
         if Self::official() && shelf.read(cx).saved.channel.is_none() {
             shelf.update(cx, |book, cx| book.set(cx, |saved| saved.channel = Some(Channel::of(&here))));

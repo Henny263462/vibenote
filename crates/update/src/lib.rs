@@ -1,9 +1,11 @@
+mod entry;
 mod fetch;
 mod pick;
 mod swap;
 #[cfg(test)]
 mod tests;
 
+pub use entry::note;
 pub use fetch::{Count, fetch, look};
 pub use pick::{Channel, Offer};
 pub use semver::Version;
