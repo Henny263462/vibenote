@@ -6,6 +6,9 @@ impl Board {
         if event.prefer_character_input || !self.focus.is_focused(window) {
             return;
         }
+        if self.maker_key(event, cx) {
+            return cx.stop_propagation();
+        }
         let (key, held) = (event.keystroke.key.as_str(), event.keystroke.modifiers);
         if self.suggest.is_some() && !held.control && !held.alt && self.suggest_key(key, cx) {
             return cx.stop_propagation();
@@ -52,7 +55,12 @@ impl Board {
                 self.finish_title(cx);
                 self.begin_text(cx);
             }
-            "enter" if !word => self.alter(false, cx, |buffer| buffer.enter(keep)),
+            "enter" if !word => {
+                if let Some(head) = self.edit.as_ref().filter(|edit| edit.buffer.is_empty()).map(|edit| edit.buffer.head) {
+                    self.work_out(head, cx);
+                }
+                self.alter(false, cx, |buffer| buffer.enter(keep));
+            }
             "tab" if !word => self.alter(false, cx, |buffer| buffer.tab(keep)),
             "backspace" => self.alter(true, cx, |buffer| buffer.backspace(word)),
             "delete" => self.alter(true, cx, |buffer| buffer.delete(word)),

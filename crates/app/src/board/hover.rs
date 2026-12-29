@@ -1,6 +1,6 @@
 use super::edit::TITLE;
 use super::{Board, Place, Tool};
-use crate::sheet::Deco;
+use crate::sheet::{Act, Deco};
 use gpui::{Context, Pixels, Point, px};
 use vibenote_core::ink::{Frame, Spot, frame, touches};
 use vibenote_core::markdown::Target;
@@ -18,6 +18,8 @@ pub enum Over {
     Edge(String),
     Link(Target),
     Check(String, usize),
+    Math(String),
+    Hot(String, Act),
     Thing(String),
     Stroke(String),
     Picked,
@@ -98,9 +100,13 @@ impl Board {
         for deco in &laid.sheet.decos {
             match deco {
                 Deco::Check { area, at, .. } if area.dilate(px(3.)).contains(&local) => return Over::Check(id.to_string(), *at),
-                Deco::Card { area, target } if area.contains(&local) => return Over::Link(Target::Embed(target.clone())),
+                Deco::Hot { area, act: Act::Page(name) } if area.contains(&local) => return Over::Link(Target::Embed(name.clone())),
+                Deco::Hot { area, act } if area.contains(&local) => return Over::Hot(id.to_string(), act.clone()),
                 _ => {}
             }
+        }
+        if self.formula_at(id, at).is_some() {
+            return Over::Math(id.to_string());
         }
         let Some(target) = laid.sheet.target(local) else { return whole() };
         let head = self.edit.as_ref().filter(|edit| edit.place == Place::Item(id.to_string())).map(|edit| edit.buffer.head);

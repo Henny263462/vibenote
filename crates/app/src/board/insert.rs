@@ -1,9 +1,11 @@
-use super::{Board, Place, Said};
-use crate::sheet::vibenote_picture;
+use super::{Board, How, Place, Said};
+use crate::pictures::paged as paged_file;
+use crate::sheet::{is_shown, vibenote_picture};
 use gpui::{Context, PathPromptOptions};
 use std::path::PathBuf;
 use vibenote_core::ink::{Frame, Spot, frame};
 use vibenote_core::model::{Item, Kind};
+use vibenote_dig::{Sort, ending, is_paged, sort_of};
 use vibenote_lang::{t, tf};
 
 struct Got {
@@ -17,7 +19,7 @@ const GAP: f32 = 16.;
 impl Got {
     fn shown(&self) -> Vec<(f32, f32)> {
         if self.sizes.is_empty() {
-            return vec![(280., 56.)];
+            return vec![(320., 56.)];
         }
         let show = |wide: f32| if self.kind == Kind::Pdf { 760. } else { wide.min(640.) };
         self.sizes.iter().map(|&(wide, high)| (show(wide), (high * show(wide) / wide.max(1.)).round())).collect()
@@ -55,33 +57,45 @@ impl Board {
     }
 
     pub fn add_files(&mut self, paths: Vec<PathBuf>, spot: Option<Spot>, cx: &mut Context<Self>) {
+        if self.is_doc() && paths.iter().any(|path| path.is_file() && is_shown(&path.to_string_lossy())) {
+            return cx.emit(Said::Choose(paths, spot));
+        }
+        self.add_as(paths, spot, How::Pages, cx);
+    }
+
+    pub fn add_as(&mut self, paths: Vec<PathBuf>, spot: Option<Spot>, how: How, cx: &mut Context<Self>) {
+        if how == How::Pages && paths.iter().any(|path| !matches!(sort_of(&path.to_string_lossy()), Sort::Pdf | Sort::Other | Sort::Plain)) {
+            cx.emit(Said::Note(t("Preparing the pages …").into()));
+        }
         let files = paths
             .into_iter()
             .filter(|path| path.is_file())
             .map(|path| (path.file_name().unwrap_or_default().to_string_lossy().into_owned(), Err(path)));
-        self.add(files.collect(), spot, cx);
+        self.add(files.collect(), spot, how, cx);
     }
 
     pub fn add_data(&mut self, name: &str, data: Vec<u8>, cx: &mut Context<Self>) {
-        self.add(vec![(name.into(), Ok(data))], None, cx);
+        self.add(vec![(name.into(), Ok(data))], None, How::Attach, cx);
     }
 
-    fn add(&mut self, files: Vec<(String, Result<Vec<u8>, PathBuf>)>, spot: Option<Spot>, cx: &mut Context<Self>) {
-        let (page, vault) = (self.page.clone(), self.vault.clone());
+    fn add(&mut self, files: Vec<(String, Result<Vec<u8>, PathBuf>)>, spot: Option<Spot>, how: How, cx: &mut Context<Self>) {
+        let (page, vault, doc) = (self.page.clone(), self.vault.clone(), self.is_doc());
         let work = cx.background_executor().spawn(async move {
             let mut got = Vec::new();
             for (name, data) in files {
                 let data = data.or_else(std::fs::read)?;
                 let src = page.store_asset(&vault, &name, &data)?;
                 let path = page.asset(&vault, &src);
-                let sizes = match src.to_lowercase().rsplit('.').next().unwrap_or_default() {
-                    "pdf" => crate::pdf::pages(&path),
+                let paged = is_paged(&src) && (doc || sort_of(&src) == Sort::Pdf);
+                let sizes = match ending(&src).as_str() {
+                    _ if paged && how == How::Pages => paged_file(&path).map(|file| crate::pdf::pages(&file)).unwrap_or_default(),
+                    _ if paged => Vec::new(),
                     "svg" => crate::vector::measure(&path).into_iter().collect(),
                     _ => image::image_dimensions(&path).map(|(wide, high)| (wide as f32, high as f32)).into_iter().collect(),
                 };
                 let kind = match () {
                     _ if vibenote_picture(&src) && !sizes.is_empty() => Kind::Image,
-                    _ if src.to_lowercase().ends_with(".pdf") && !sizes.is_empty() => Kind::Pdf,
+                    _ if paged && !sizes.is_empty() => Kind::Pdf,
                     _ => Kind::File,
                 };
                 got.push(Got { src, kind, sizes });
@@ -91,17 +105,18 @@ impl Board {
         cx.spawn(async move |this, cx| {
             let got = work.await;
             let _ = this.update(cx, |board, cx| match got {
-                Ok(got) => board.put_files(got, spot, cx),
+                Ok(got) => board.put_files(got, spot, how, cx),
                 Err(error) => cx.emit(Said::Problem(tf("Pasting failed: {}", &[&format!("{error:#}")]))),
             });
         })
         .detach();
     }
 
-    fn put_files(&mut self, got: Vec<Got>, spot: Option<Spot>, cx: &mut Context<Self>) {
-        let flows = |spot: Option<Spot>| spot.map_or(got.iter().all(|got| got.kind != Kind::Pdf), |spot| self.near_main(spot));
-        if self.is_doc() && flows(spot) {
-            let text: Vec<String> = got.iter().map(|got| format!("![[{}]]", got.src)).collect();
+    fn put_files(&mut self, got: Vec<Got>, spot: Option<Spot>, how: How, cx: &mut Context<Self>) {
+        let flows = how == How::Show || got.iter().all(|got| got.kind != Kind::Pdf) && spot.is_none_or(|spot| self.near_main(spot));
+        if self.is_doc() && flows {
+            let front = |got: &Got| if got.kind == Kind::Image || how == How::Show && is_shown(&got.src) { "!" } else { "" };
+            let text: Vec<String> = got.iter().map(|got| format!("{}[[{}]]", front(got), got.src)).collect();
             return self.alter_or_start(cx, |buffer| buffer.put_block(&text.join("\n"), text.join("\n").len()));
         }
         let spot = spot.unwrap_or_else(|| {

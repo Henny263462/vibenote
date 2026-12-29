@@ -7,7 +7,7 @@ mod leaf;
 mod tag;
 mod take;
 
-pub use front::take;
+pub use front::{moment, take};
 pub use history::Version;
 pub use leaf::thing;
 pub use take::{LOOSE, rehome};

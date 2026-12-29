@@ -225,6 +225,7 @@ impl Main {
                 self.rename(&path, name, cx);
             }
             Said::Menu(at) => self.menu = Some(self.board_menu(*at, board, cx)),
+            Said::Choose(paths, spot) => self.menu = Some(self.file_menu(window.mouse_position(), board, paths, *spot)),
             Said::Strip(at, strip) => self.menu = Some(self.strip_menu(*at, strip, cx)),
             Said::More(at) => self.menu = Some(self.more_menu(*at, cx)),
             Said::Problem(text) => self.say(text.clone(), true, cx),

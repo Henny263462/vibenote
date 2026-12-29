@@ -15,6 +15,7 @@ use std::sync::Arc;
 use vibenote_lang::{t, tf};
 
 const INK_ID: &str = "ink";
+const PAGED: &[&str] = &["docx", "docm", "doc", "rtf", "odt", "pptx", "pptm", "ppt", "ppsx", "odp", "xlsx", "xlsm", "xls", "ods"];
 
 pub(super) fn load(vault: &Vault, path: &str) -> Result<Page> {
     let place = vault.at(path);
@@ -74,6 +75,7 @@ pub fn thing(text: &str) -> Option<(Kind, String, Option<u32>)> {
     let ending = name.rsplit_once('.')?.1;
     let real = (1..=5).contains(&ending.len()) && ending.chars().all(char::is_alphanumeric) && ending.contains(char::is_alphabetic);
     let kind = kind_of(&name).filter(|kind| real && !matches!(kind, Kind::Text | Kind::Ink))?;
+    let kind = if anchor.starts_with("page=") && PAGED.contains(&ending.to_lowercase().as_str()) { Kind::Pdf } else { kind };
     let page = (kind == Kind::Pdf).then(|| anchor.strip_prefix("page=").and_then(|page| page.parse().ok()).unwrap_or(1));
     Some((kind, name, page))
 }

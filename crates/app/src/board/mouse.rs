@@ -2,6 +2,7 @@ use super::handles::{Change, How};
 use super::hover::Over;
 use super::pen::Draw;
 use super::{Board, Place, Said, Tool};
+use crate::sheet::Act;
 use gpui::{Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, Window, point, px};
 use vibenote_core::ink::{Frame, Spot, far};
 use vibenote_core::markdown::Target;
@@ -25,6 +26,7 @@ impl Board {
         window.focus(&focus, cx);
         self.mouse = event.position;
         (self.suggest, self.pop) = (None, None);
+        self.close_maker(cx);
         let spot = self.spot(event.position);
         match event.button {
             MouseButton::Middle => return self.pan(event.position),
@@ -66,9 +68,19 @@ impl Board {
         let (keep, twice) = (event.modifiers.shift || event.modifiers.control, event.click_count >= 2);
         match over {
             Over::Title => self.press_text(Place::Title, event, cx),
+            Over::Math(id) => {
+                let found = self.formula_at(&id, event.position);
+                self.press_text(Place::Item(id), event, cx);
+                self.drag = None;
+                if let Some(found) = found {
+                    self.open_maker(found, cx);
+                }
+            }
             Over::Text(id) => self.press_text(Place::Item(id), event, cx),
             Over::Link(target) => cx.emit(Said::Follow(target, event.modifiers.control)),
             Over::Check(id, at) => self.tick(&id, at, cx),
+            Over::Hot(id, Act::Whole(_)) if !twice => self.press_text(Place::Item(id), event, cx),
+            Over::Hot(id, act) => self.act(&id, act, event, cx),
             Over::Edge(id) => {
                 let wide = self.page.item(&id).map_or(0., |item| self.width(item));
                 self.drag = Some(Drag::Widen { id, from: spot, wide, began: false });
@@ -104,13 +116,6 @@ impl Board {
             }
             _ if self.near_main(spot) && !keep => self.press_text(Place::Item(MAIN.into()), event, cx),
             _ => self.drag = Some(Drag::Marquee { from: spot, to: spot, keep }),
-        }
-    }
-
-    pub fn open_thing(&mut self, id: &str, cx: &mut Context<Self>) {
-        if let Some(item) = self.page.item(id) {
-            let index = self.book.read(cx).index.clone();
-            cx.open_with_system(&index.asset(&self.vault, &self.page, &item.src));
         }
     }
 
@@ -155,8 +160,9 @@ impl Board {
     }
 
     fn menu(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        self.aimed = None;
         match self.over_at(at, false) {
-            Over::Text(id) => {
+            Over::Text(id) | Over::Math(id) => {
                 let place = Place::Item(id);
                 let index = self.index_at(&place, at);
                 let inside = self.edit.as_ref().is_some_and(|edit| edit.place == place && edit.buffer.range().contains(&index));
@@ -166,6 +172,7 @@ impl Board {
             }
             Over::Grip(id) | Over::Thing(id) if !self.picked.items.contains(&id) => self.pick_item(&id, false, cx),
             Over::Stroke(id) => self.pick_stroke(&id, false, cx),
+            Over::Hot(id, act) => self.aim_at(&id, &act, at, cx),
             Over::Nothing if self.near_main(self.spot(at)) => self.begin_text(cx),
             Over::Nothing => self.start(Place::Fresh(snap(self.spot(at))), 0, cx),
             _ => {}

@@ -38,7 +38,7 @@ const SLASH: &[(&str, &str, &str, Act)] = &[
     ("quote", "Quote", "cite zitat", Act::Look(Look::Quote)),
     ("table", "Table", "grid raster", Act::Block("|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |", 2)),
     ("codebox", "Code block", "source quelltext", Act::Block("```\n\n```", 4)),
-    ("formula", "Formula", "math latex equation mathe gleichung", Act::Block("$$\n\n$$", 3)),
+    ("formula", "Formula", "math latex equation mathe gleichung", Act::Run("insert.math")),
     ("line", "Divider", "rule line linie strich", Act::Block("---\n", 4)),
     ("info", "Note box", "callout note info notiz", Act::Block("> [!info] ", 10)),
     ("bulb", "Tip", "callout hint", Act::Block("> [!tip] ", 9)),

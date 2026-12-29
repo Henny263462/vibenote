@@ -6,6 +6,12 @@ use vibenote_core::text::Look;
 
 impl Board {
     pub fn run(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.maker_run(id, cx) {
+            return true;
+        }
+        if self.run_file(id, cx) {
+            return true;
+        }
         let writing = self.edit.is_some();
         match id {
             "edit.undo" => self.undo(true, cx),
@@ -89,7 +95,7 @@ impl Board {
             "text.strike" => self.alter_or_start(cx, |buffer| buffer.toggle("~~")),
             "text.marker" => self.alter_or_start(cx, |buffer| buffer.toggle("==")),
             "text.code" => self.alter_or_start(cx, |buffer| buffer.toggle("`")),
-            "text.math" => self.alter_or_start(cx, |buffer| buffer.toggle("$")),
+            "text.math" => self.make_formula(false, cx),
             "text.clear" => self.alter_or_start(cx, |buffer| buffer.clear_marks()),
             "text.link" => self.alter_or_start(cx, |buffer| {
                 let text = buffer.selected().to_string();
@@ -101,7 +107,7 @@ impl Board {
             }),
             "insert.table" => block(self, "|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |", 2, cx),
             "insert.code" => block(self, "```\n\n```", 4, cx),
-            "insert.math" => block(self, "$$\n\n$$", 3, cx),
+            "insert.math" => self.make_formula(true, cx),
             "insert.line" => block(self, "---\n", 4, cx),
             "insert.callout" => block(self, "> [!info] ", 10, cx),
             "text.up" => self.alter(false, cx, |buffer| buffer.move_lines(false)),

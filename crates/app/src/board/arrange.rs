@@ -46,7 +46,7 @@ impl Board {
 
     fn jobs(&self, focused: bool) -> Vec<Job> {
         let cursor = |key: &str| {
-            let edit = self.edit.as_ref().filter(|edit| focused && Self::sheet_key(&edit.place) == key)?;
+            let edit = self.edit.as_ref().filter(|edit| focused && self.maker.is_none() && Self::sheet_key(&edit.place) == key)?;
             Some(edit.buffer.head)
         };
         let title = match &self.edit {
@@ -78,8 +78,8 @@ impl Board {
         for job in jobs {
             let mut hasher = DefaultHasher::new();
             (&*job.text, job.wide.to_bits(), job.cursor, zoom.to_bits(), letters.to_bits(), c.dark, names).hash(&mut hasher);
-            if job.text.contains("![[") {
-                (round, self.pictures.round).hash(&mut hasher);
+            if job.text.contains("[[") {
+                (round, self.pictures.round, &self.turned).hash(&mut hasher);
             }
             let key = hasher.finish();
             if self.sheets.get(&job.key).is_some_and(|laid| laid.key == key) {
@@ -98,7 +98,7 @@ impl Board {
         let knows = |name: &str| index.resolve(name, &page.path).is_some();
         let excerpt = |name: &str| {
             let note = index.resolve(name, &page.path)?;
-            let text: String = note.plain.lines().filter(|line| !line.trim().is_empty()).take(6).collect::<Vec<_>>().join(" ");
+            let text: String = note.plain().take(6).collect::<Vec<_>>().join(" ");
             Some((note.title.clone(), plain(&text).chars().take(280).collect()))
         };
         let file = |name: &str| index.asset(vault, page, name);
@@ -113,6 +113,8 @@ impl Board {
             knows: &knows,
             excerpt: &excerpt,
             file: &file,
+            turned: &self.turned,
+            deep: 0,
         };
         let wide = px(job.wide * zoom);
         if job.title {

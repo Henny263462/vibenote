@@ -45,21 +45,6 @@ fn renaming_keeps_links_alive() {
 }
 
 #[test]
-fn searches_with_filters() {
-    let pages =
-        [("Uni/Mathe.md", "Die **Kettenregel** ist toll #schule/mathe"), ("Uni/Bio.md", "Zellen #schule\n- [ ] lernen"), ("Kette.md", "Schmuck")];
-    let (_keep, _, index) = vault(&pages);
-    let names = |query: &str| index.search(query, 9).into_iter().map(|hit| hit.title).collect::<Vec<_>>();
-    assert_eq!(names("kette"), ["Kette", "Mathe"]);
-    assert_eq!(names("kette -schmuck"), ["Mathe"]);
-    assert_eq!(names("#schule"), ["Bio", "Mathe"]);
-    assert_eq!(names("ordner:uni ist:offen"), ["Bio"]);
-    assert_eq!(names("\"regel ist\""), ["Mathe"]);
-    let hit = &index.search("kettenregel", 1)[0];
-    assert_eq!(&hit.line[hit.marks[0].clone()], "Kettenregel");
-}
-
-#[test]
 fn guesses_names_from_few_letters() {
     let score = |query, name| fuzzy(query, name).map(|(score, _)| score);
     assert!(score("mk", "Mathe Klausur") > score("mk", "Amerika"));
@@ -72,7 +57,7 @@ fn rereads_only_what_changed() {
     files::write(&vault.at("B.md"), b"b neu").unwrap();
     let next = Index::build(&vault, &vault.tree(), &index);
     assert!(Arc::ptr_eq(&next.notes["A.md"], &index.notes["A.md"]));
-    assert_eq!(next.notes["B.md"].plain, "b neu\n");
+    assert_eq!(next.notes["B.md"].plain().collect::<String>(), "b neu");
 }
 
 #[test]

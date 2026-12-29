@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use vibenote_core::index::{Index, relink};
+use vibenote_core::search::Papers;
 use vibenote_core::vault::{Node, Vault, blank};
 
 pub enum Told {
@@ -27,9 +28,11 @@ pub struct Book {
     pub vault: Option<Arc<Vault>>,
     pub tree: Arc<Node>,
     pub index: Arc<Index>,
+    pub papers: Arc<Papers>,
     pub round: u64,
     pub names: u64,
     reading: Option<Task<()>>,
+    pub digging: Option<Task<()>>,
     again: bool,
     waiting: Vec<(String, String)>,
     before: Option<Arc<Index>>,
@@ -58,9 +61,11 @@ impl Book {
             vault: None,
             tree: Arc::new(blank(String::new())),
             index: Arc::default(),
+            papers: Arc::default(),
             round: 0,
             names: 0,
             reading: None,
+            digging: None,
             again: false,
             waiting: Vec::new(),
             before: None,
@@ -103,7 +108,7 @@ impl Book {
         self.waiting.clear();
         self.before = None;
         self.tree = Arc::new(vault.tree());
-        self.index = Arc::default();
+        (self.index, self.papers) = (Arc::default(), Arc::default());
         self.vault = Some(Arc::new(vault));
         self.listen(cx);
         self.keep(cx);
@@ -181,6 +186,8 @@ impl Book {
                 }
                 if std::mem::take(&mut book.again) {
                     book.read(cx);
+                } else {
+                    book.dig(cx);
                 }
                 cx.notify();
             });

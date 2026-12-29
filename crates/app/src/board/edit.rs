@@ -25,6 +25,7 @@ pub struct Edit {
 
 impl Board {
     pub fn start(&mut self, place: Place, at: usize, cx: &mut Context<Self>) {
+        self.maker = None;
         let same = self.edit.as_ref().is_some_and(|edit| edit.place == place);
         if !same {
             self.finish(cx);
@@ -49,6 +50,7 @@ impl Board {
     }
 
     pub fn finish(&mut self, cx: &mut Context<Self>) {
+        self.close_maker(cx);
         self.finish_title(cx);
         self.suggest = None;
         let Some(edit) = self.edit.take() else { return };

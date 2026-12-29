@@ -8,6 +8,7 @@ mod commands;
 #[cfg(feature = "drive")]
 mod drive;
 mod formula;
+mod papers;
 mod pdf;
 mod pictures;
 mod pocket;

@@ -31,7 +31,7 @@ impl Sheet {
                     let _ = window.paint_image(area, area, Corners::all(px(4.)), image.clone(), 0, false);
                 }
                 Deco::Icon { name, color, .. } => icon(name, area, *color, window, cx),
-                Deco::Card { .. } => {}
+                Deco::Hot { .. } => {}
             }
         }
         for (area, color) in marks.iter().filter(|(area, _)| seen(*area)) {

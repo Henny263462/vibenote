@@ -89,7 +89,7 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
     match step {
         Step::Key(keys) => {
             for part in keys.leak().split(' ') {
-                window.dispatch_keystroke(Keystroke::parse(part).ok().expect("keys"), cx);
+                window.dispatch_keystroke(Keystroke::parse(part).expect("keys"), cx);
                 draw(window, cx);
             }
         }

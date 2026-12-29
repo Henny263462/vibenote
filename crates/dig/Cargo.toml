@@ -1,0 +1,16 @@
+[package]
+name = "vibenote-dig"
+version.workspace = true
+license.workspace = true
+edition = "2024"
+
+[dependencies]
+hayro-cmap = "0.1.2"
+hayro-interpret = "0.10"
+hayro-syntax = "0.10"
+kurbo = "0.13"
+roxmltree = "0.21"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[dev-dependencies]
+tempfile = "3"

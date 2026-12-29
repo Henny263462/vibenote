@@ -64,6 +64,16 @@ impl Index {
         found.min_by_key(|file| (usize::MAX - shared(file), file.len())).map(String::as_str)
     }
 
+    pub fn home(&self, file: &str) -> Option<String> {
+        let name = split(file).1.to_lowercase();
+        let holds = |note: &&Arc<Note>| {
+            let inside = file.strip_prefix(note.path.as_str()).is_some_and(|rest| rest.starts_with('/'));
+            let mut names = note.files.iter().chain(&note.links).filter(|link| split(&link.to_lowercase()).1 == name);
+            inside || names.any(|link| self.file(link, &note.path) == Some(file))
+        };
+        self.notes.values().find(holds).map(|note| note.path.clone())
+    }
+
     pub fn file_names(&self) -> impl Iterator<Item = &String> {
         self.files.values().flatten()
     }

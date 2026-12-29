@@ -1,6 +1,7 @@
-use super::Board;
+use super::{Board, Place};
 use gpui::{Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window};
 use std::ops::Range;
+use unicode_normalization::UnicodeNormalization;
 
 fn wide(text: &str, at: usize) -> usize {
     text[..at].chars().map(char::len_utf16).sum()
@@ -17,6 +18,14 @@ fn narrow(text: &str, at: usize) -> usize {
     text.len()
 }
 
+fn unhat(letter: char) -> String {
+    let mut parts = std::iter::once(letter).nfd();
+    match (parts.next(), parts.next()) {
+        (Some(base), Some('\u{302}')) => format!("^{base}"),
+        _ => letter.into(),
+    }
+}
+
 impl Board {
     fn range(&self, range: Range<usize>) -> Option<Range<usize>> {
         let text = &self.edit.as_ref()?.buffer.text;
@@ -26,6 +35,14 @@ impl Board {
     fn put(&mut self, range: Option<Range<usize>>, text: &str, mark: bool, cx: &mut Context<Self>) {
         if self.edit.is_none() {
             return;
+        }
+        if self.maker.is_some() {
+            let plain: String = text.chars().map(unhat).collect();
+            return self.with_maker(cx, |editor| {
+                if !mark {
+                    editor.write(&plain)
+                }
+            });
         }
         let place = range.and_then(|range| self.range(range)).or_else(|| self.edit.as_ref()?.marked.clone());
         let mut start = 0;
@@ -38,6 +55,20 @@ impl Board {
         });
         if let Some(edit) = &mut self.edit {
             edit.marked = mark.then_some(start..edit.buffer.head).filter(|range| !range.is_empty());
+        }
+        if text == " " && !mark {
+            self.work_out(start, cx);
+        }
+    }
+
+    pub(super) fn work_out(&mut self, at: usize, cx: &mut Context<Self>) {
+        let Some(edit) = self.edit.as_ref().filter(|edit| edit.place != Place::Title) else { return };
+        if let Some(answer) = vibenote_core::calc::answer(&edit.buffer.text, at) {
+            self.alter(false, cx, |buffer| {
+                let head = buffer.head;
+                buffer.replace(at..at, &answer);
+                buffer.go(head + answer.len(), false);
+            });
         }
     }
 }

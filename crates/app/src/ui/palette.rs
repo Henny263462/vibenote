@@ -1,20 +1,22 @@
 use super::Ask;
 use super::widgets::{card, icon};
 use crate::book::book;
-use crate::commands::{COMMANDS, keys_of, spell};
 use crate::theme::colors;
 use gpui::{
-    Context, Entity, EventEmitter, FontWeight, HighlightStyle, KeyDownEvent, ScrollHandle, SharedString, StyledText, Subscription, Window, div,
+    Context, Entity, EventEmitter, FontWeight, HighlightStyle, KeyDownEvent, ScrollHandle, SharedString, StyledText, Subscription, Task, Window, div,
     prelude::*, px,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use std::path::PathBuf;
-use vibenote_core::index::fuzzy;
+use vibenote_core::search::fuzzy;
 use vibenote_lang::t;
 
+const PAGES: usize = 12;
+
 #[derive(Clone)]
-enum Pick {
+pub(super) enum Pick {
     Page(String),
+    Go(Ask),
     Run(&'static str),
     Template(String),
     Book(PathBuf),
@@ -22,16 +24,16 @@ enum Pick {
     Shut,
 }
 
-struct Row {
-    icon: &'static str,
-    title: String,
-    note: String,
-    pick: Pick,
-    glow: Vec<usize>,
+pub(super) struct Row {
+    pub icon: &'static str,
+    pub title: String,
+    pub note: String,
+    pub pick: Pick,
+    pub glow: Vec<usize>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Mode {
+pub(super) enum Mode {
     Pages,
     Commands,
     Templates,
@@ -39,11 +41,12 @@ enum Mode {
 }
 
 pub struct Palette {
-    mode: Mode,
+    pub(super) mode: Mode,
     input: Entity<InputState>,
-    rows: Vec<Row>,
+    pub(super) rows: Vec<Row>,
     at: usize,
     scroll: ScrollHandle,
+    pub(super) texts: Option<Task<()>>,
     _watch: Subscription,
 }
 
@@ -58,7 +61,7 @@ impl Palette {
             InputEvent::PressEnter { .. } => palette.take(palette.at, window.modifiers().control, cx),
             _ => {}
         });
-        let mut palette = Self { mode, input, rows: Vec::new(), at: 0, scroll: ScrollHandle::new(), _watch: watch };
+        let mut palette = Self { mode, input, rows: Vec::new(), at: 0, scroll: ScrollHandle::new(), texts: None, _watch: watch };
         palette.fill(cx);
         palette
     }
@@ -77,66 +80,6 @@ impl Palette {
 
     pub fn books(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::new(Mode::Books, t("Choose a notebook"), window, cx)
-    }
-
-    fn all(&self, cx: &Context<Self>) -> Vec<(Row, Vec<String>)> {
-        let shelf = book(cx).read(cx);
-        let page = |path: &str, icon: &'static str, pick: Pick| {
-            let (folder, _) = vibenote_core::vault::split(path);
-            Row { icon, title: vibenote_core::vault::title(path).into(), note: folder.replace('/', " / "), pick, glow: Vec::new() }
-        };
-        match self.mode {
-            Mode::Pages => {
-                let recent = shelf.saved.desk_now().recent;
-                let mut paths: Vec<String> = recent.into_iter().filter(|path| shelf.tree.find(path).is_some()).collect();
-                let others: Vec<String> = shelf.tree.pages().into_iter().map(|node| node.path.clone()).filter(|path| !paths.contains(path)).collect();
-                paths.extend(others);
-                paths
-                    .into_iter()
-                    .map(|path| {
-                        let names = shelf.index.notes.get(&path).map(|note| note.aliases.clone()).unwrap_or_default();
-                        (page(&path, "page", Pick::Page(path.clone())), names)
-                    })
-                    .collect()
-            }
-            Mode::Commands => COMMANDS
-                .iter()
-                .filter(|command| command.id != "app.commands")
-                .map(|command| {
-                    let keys = spell(&keys_of(command, &shelf.saved.keys));
-                    (Row { icon: command.icon, title: command.name().into(), note: keys, pick: Pick::Run(command.id), glow: Vec::new() }, Vec::new())
-                })
-                .collect(),
-            Mode::Templates => vibenote_core::templates::list(&shelf.tree)
-                .iter()
-                .map(|path| (page(path, "template", Pick::Template(path.clone())), Vec::new()))
-                .collect(),
-            Mode::Books => {
-                let mut rows: Vec<_> = shelf
-                    .saved
-                    .books
-                    .iter()
-                    .map(|path| {
-                        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                        (
-                            Row {
-                                icon: "book",
-                                title: name,
-                                note: path.parent().unwrap_or(path).display().to_string(),
-                                pick: Pick::Book(path.clone()),
-                                glow: Vec::new(),
-                            },
-                            Vec::new(),
-                        )
-                    })
-                    .collect();
-                rows.push((
-                    Row { icon: "plus", title: t("Open or create another notebook").into(), note: String::new(), pick: Pick::Shut, glow: Vec::new() },
-                    Vec::new(),
-                ));
-                rows
-            }
-        }
     }
 
     fn fill(&mut self, cx: &mut Context<Self>) {
@@ -163,7 +106,11 @@ impl Palette {
             found.sort_by_key(|(score, index, _)| (std::cmp::Reverse(*score), *index));
         }
         let known = found.iter().any(|(_, _, row)| row.title.to_lowercase() == query.to_lowercase());
-        self.rows = found.into_iter().take(60).map(|(_, _, row)| row).collect();
+        self.rows = found.into_iter().take(if self.mode == Mode::Pages && !query.is_empty() { PAGES } else { 60 }).map(|(_, _, row)| row).collect();
+        self.texts = None;
+        if self.mode == Mode::Pages && query.chars().count() > 1 {
+            self.look(query.clone(), cx);
+        }
         if self.mode == Mode::Pages && !query.is_empty() && !known {
             self.rows.push(Row {
                 icon: "plus",
@@ -182,6 +129,7 @@ impl Palette {
         let Some(pick) = self.rows.get(index).map(|row| row.pick.clone()) else { return };
         match pick {
             Pick::Page(path) => cx.emit(Ask::Open(path, fresh)),
+            Pick::Go(ask) => cx.emit(ask.fresh(fresh)),
             Pick::Run(id) => cx.emit(Ask::Run(id)),
             Pick::Create(name) => cx.emit(Ask::Create(name)),
             Pick::Template(path) => cx.emit(Ask::Template(path)),

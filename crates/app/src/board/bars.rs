@@ -86,7 +86,7 @@ impl Board {
 }
 
 impl Render for Board {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = colors(cx);
         self.look_for(cx);
         let canvas = super::canvas::Canvas(cx.entity());
@@ -114,6 +114,7 @@ impl Render for Board {
                     .child(self.chip(&c, cx))
                     .children(self.picked_card(&c, cx))
                     .children(self.hints(&c, cx))
+                    .children(self.maker_card(&c, window, cx))
                     .children(self.find_bar(&c, cx)),
             )
     }

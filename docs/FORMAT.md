@@ -65,9 +65,11 @@ A text box beside it.
 - The order in the file is the order on the page, later boxes lie on top.
 - `id` names the box inside of the page. It is added when it is missing.
 - `class="locked"` keeps a box in place.
-- The content decides what a box is. A single `![[…]]` or `![](…)` is a picture, a PDF page (`#page=2`) or a file card. Everything else is text.
+- The content decides what a box is. A single `![[…]]` or `![](…)` is a picture, a page of a PDF or Office file (`#page=2`) or a file card. Everything else is text.
 
 Other Markdown programs show the boxes below each other.
+
+**Files in the text.** `![[Attachments/Report.docx]]` on its own line shows the pages of the file, `[[Attachments/Report.docx]]` shows it as an attachment. This works for PDF, Word, PowerPoint, Excel and CSV files, all others are attachments. `![[Picture.png|300]]` sets the width.
 
 **Links to files** are relative to the folder of the page or to the notebook. If neither exists, the nearest file with that name is used.
 

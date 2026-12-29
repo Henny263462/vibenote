@@ -1,11 +1,14 @@
 use super::menu::{Entry, Menu};
 use super::window::Main;
-use crate::board::Board;
+use crate::board::{Board, How};
 use crate::book::book;
 use crate::strips;
 use gpui::{Context, Entity, Pixels, Point};
+use std::path::PathBuf;
 use std::rc::Rc;
+use vibenote_core::ink::Spot;
 use vibenote_core::vault::Form;
+use vibenote_dig::Sort;
 use vibenote_lang::t;
 
 impl Main {
@@ -69,6 +72,17 @@ impl Main {
     pub(super) fn board_menu(&self, at: Point<Pixels>, board: &Entity<Board>, cx: &Context<Self>) -> Menu {
         let board = board.read(cx);
         let mut ids: Vec<&'static str> = Vec::new();
+        if board.aimed.is_some() {
+            ids.extend(["file.open", "file.reveal"]);
+            if board.can_switch() {
+                ids.push("file.switch");
+            }
+            ids.extend(["|", "file.remove"]);
+            return Menu { at, entries: list(&ids, cx) };
+        }
+        if board.picked_file().is_some() {
+            ids.extend(["file.open", "file.reveal", "|"]);
+        }
         let writing = board.is_writing();
         let picked = !board.picked.is_empty();
         let some = board.edit.as_ref().is_some_and(|edit| !edit.buffer.range().is_empty());
@@ -98,6 +112,24 @@ impl Main {
             }
         }
         Menu { at, entries: list(&ids, cx) }
+    }
+
+    pub(super) fn file_menu(&self, at: Point<Pixels>, board: &Entity<Board>, paths: &[PathBuf], spot: Option<Spot>) -> Menu {
+        let mut entries = Vec::new();
+        let names: Vec<_> = paths.iter().map(|path| path.to_string_lossy().into_owned()).collect();
+        let grids = names.iter().all(|name| matches!(vibenote_dig::sort_of(name), Sort::Cells | Sort::Plain));
+        let show = if grids { ("table", t("Show as a table in the text")) } else { ("eye", t("Show the pages in the text")) };
+        let mut ways = vec![(show.0, show.1, How::Show), ("clip", t("Attach as a file"), How::Attach)];
+        if names.iter().any(|name| vibenote_dig::is_paged(name) && vibenote_dig::can_show(name)) {
+            ways.insert(1, ("pen", t("Place all pages to write on"), How::Pages));
+        }
+        for (icon, title, how) in ways {
+            let (board, paths) = (board.clone(), paths.to_vec());
+            entries.push(Entry::new(icon, title, move |_, _, cx| {
+                board.update(cx, |board, cx| board.add_as(paths.clone(), spot, how, cx));
+            }));
+        }
+        Menu { at, entries }
     }
 
     pub(super) fn strip_menu(&self, at: Point<Pixels>, strip: &'static str, cx: &Context<Self>) -> Menu {

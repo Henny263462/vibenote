@@ -73,9 +73,13 @@ impl Chunk {
 }
 
 impl Sheet {
+    fn own(&self) -> impl DoubleEndedIterator<Item = &Chunk> {
+        self.chunks.iter().filter(|chunk| chunk.src.start != usize::MAX)
+    }
+
     pub fn chunk(&self, src: usize) -> Option<&Chunk> {
         let holds = |chunk: &&Chunk| chunk.src.start <= src && src <= chunk.src.end;
-        self.chunks.iter().find(holds).or_else(|| self.chunks.iter().rev().find(|chunk| chunk.src.start <= src)).or(self.chunks.first())
+        self.own().find(holds).or_else(|| self.own().rev().find(|chunk| chunk.src.start <= src)).or(self.own().next())
     }
 
     pub fn caret(&self, src: usize) -> Bounds<Pixels> {
@@ -93,7 +97,7 @@ impl Sheet {
             (y.as_f32(), x.as_f32())
         };
         let order = |a: &&Chunk, b: &&Chunk| gap(a).partial_cmp(&gap(b)).unwrap_or(std::cmp::Ordering::Equal);
-        self.chunks.iter().min_by(order).map_or(0, |chunk| chunk.nearest(spot))
+        self.own().min_by(order).map_or(0, |chunk| chunk.nearest(spot))
     }
 
     pub fn step(&self, src: usize, down: bool, goal: Pixels) -> Option<usize> {
@@ -110,14 +114,14 @@ impl Sheet {
             (y.as_f32().round(), x.as_f32())
         };
         let order = |a: &&Chunk, b: &&Chunk| away(a).partial_cmp(&away(b)).unwrap_or(std::cmp::Ordering::Equal);
-        let chunk = self.chunks.iter().filter(beyond).min_by(order)?;
+        let chunk = self.own().filter(beyond).min_by(order)?;
         let y = if down { chunk.area.top() + px(2.) } else { chunk.area.bottom() - px(2.) };
         Some(chunk.nearest(point(goal, y)))
     }
 
     pub fn rects(&self, range: Range<usize>) -> Vec<Bounds<Pixels>> {
         let mut out = Vec::new();
-        for chunk in self.chunks.iter().filter(|chunk| chunk.src.start <= range.end && range.start <= chunk.src.end) {
+        for chunk in self.own().filter(|chunk| chunk.src.start <= range.end && range.start <= chunk.src.end) {
             let Some(text) = &chunk.text else {
                 if range.start <= chunk.src.start && chunk.src.end <= range.end {
                     out.push(chunk.area);

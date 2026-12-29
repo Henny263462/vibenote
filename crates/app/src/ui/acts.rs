@@ -18,6 +18,17 @@ impl Main {
     pub(super) fn ask(&mut self, ask: &Ask, window: &mut Window, cx: &mut Context<Self>) {
         match ask.clone() {
             Ask::Open(path, fresh) => drop(self.open(&path, fresh, window, cx)),
+            Ask::Spot(path, src, offset, fresh) => {
+                if let Some(board) = self.open(&path, fresh, window, cx) {
+                    board.update(cx, |board, cx| board.go_to(&src, offset, cx));
+                }
+            }
+            Ask::File(path) => {
+                if let Some(vault) = book(cx).read(cx).vault.clone() {
+                    crate::board::launch(&vault.at(&path), cx);
+                }
+            }
+            Ask::Filters(at) => self.menu = Some(self.filter_menu(at)),
             Ask::Run(id) => self.run(id, window, cx),
             Ask::Menu(at, path) => self.menu = Some(self.page_menu(at, &path, cx)),
             Ask::Seek(query) => {
@@ -191,7 +202,7 @@ impl Main {
                 let index = book(cx).read(cx).index.clone();
                 let file = self.board().map(|board| index.asset(&board.read(cx).vault, &board.read(cx).page, page));
                 match file.filter(|file| file.is_file()) {
-                    Some(file) => cx.open_with_system(&file),
+                    Some(file) => crate::board::launch(&file, cx),
                     None => self.create(&name, window, cx),
                 }
             }

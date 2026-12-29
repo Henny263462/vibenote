@@ -26,10 +26,12 @@ resvg = { version = "0.49", default-features = false, features = ["text", "syste
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 smallvec = "1"
+vibenote-dig = { path = "../dig" }
 vibenote-core = { path = "../core" }
 vibenote-import = { path = "../import" }
 vibenote-lang = { path = "../lang" }
 vibenote-update = { path = "../update" }
+unicode-normalization = "0.1"
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

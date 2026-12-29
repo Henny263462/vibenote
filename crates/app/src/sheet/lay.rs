@@ -123,10 +123,27 @@ impl Lay<'_, '_> {
                 self.widget(line.range.clone(), self.desk.px(24.));
             }
             Block::Embed => self.embed(line, left),
-            _ => {
-                self.row(line, line.range.start, plain, left);
-            }
+            _ => match self.alone(line) {
+                Some(name) => self.framed(line, left, |lay| lay.file_card(&name, left)),
+                None => drop(self.row(line, line.range.start, plain, left)),
+            },
         }
+    }
+
+    fn alone(&self, line: &Line) -> Option<String> {
+        let name = self.text[line.range.clone()].trim().strip_prefix("[[")?.strip_suffix("]]")?;
+        let name = name.split('|').next().filter(|name| !name.contains("]]") && !vibenote_dig::ending(name).is_empty())?;
+        (!(self.desk.knows)(name) && !self.active(&line.range) && (self.desk.file)(name).is_file()).then(|| name.to_string())
+    }
+
+    fn framed(&mut self, line: &Line, left: Pixels, draw: impl FnOnce(&mut Self)) {
+        let start = self.y;
+        draw(self);
+        let (end, high) = (self.y, self.y - start);
+        self.y = start;
+        self.widget(line.range.clone(), high.max(self.desk.px(24.)));
+        self.chunks.last_mut().into_iter().for_each(|chunk| chunk.area.origin.x = left);
+        self.y = self.y.max(end);
     }
 
     pub fn widget(&mut self, src: Range<usize>, high: Pixels) {
@@ -137,63 +154,24 @@ impl Lay<'_, '_> {
 
     fn embed(&mut self, line: &Line, left: Pixels) {
         let c = self.desk.colors;
-        let text = self.text[line.range.clone()].trim();
+        let whole = self.text;
+        let text = whole[line.range.clone()].trim();
         let active = self.active(&line.range);
         if active {
             self.row(line, line.range.start, Cast::plain(c.text.into()), left);
         }
-        let start = self.y;
-        if let Some(formula) = text.strip_prefix("$$").and_then(|rest| rest.strip_suffix("$$")) {
-            self.formula(formula);
-        } else {
+        let draw = |lay: &mut Self| {
+            if let Some(formula) = text.strip_prefix("$$").and_then(|rest| rest.strip_suffix("$$")) {
+                return lay.formula(formula);
+            }
             let inner = text.trim_start_matches("![[").trim_end_matches("]]");
             let (name, wide) = match text.starts_with("![[") {
                 true => inner.split_once('|').map_or((inner, None), |(name, wide)| (name, wide.split('x').next().and_then(|wide| wide.parse().ok()))),
                 false => (text.split_once("](").map_or("", |(_, rest)| rest.trim_end_matches(')')), None),
             };
-            self.attachment(name.trim(), wide, left);
-        }
-        if !active {
-            let (end, high) = (self.y, self.y - start);
-            self.y = start;
-            self.widget(line.range.clone(), high.max(self.desk.px(24.)));
-            self.y = self.y.max(end);
-        }
-    }
-
-    fn attachment(&mut self, name: &str, wide: Option<f32>, left: Pixels) {
-        let c = self.desk.colors;
-        let file = (self.desk.file)(name);
-        let room = self.width - left;
-        let limit = wide.map_or(room, |wide| self.desk.px(wide).min(room));
-        if vibenote_picture(name) && file.is_file() {
-            if let Some((image, natural)) = self.desk.pictures.file(&file, limit, self.desk.window) {
-                let natural = natural.map(|side| px(side.as_f32() * self.desk.zoom));
-                let wide = if wide.is_some() { limit } else { natural.width.min(room) };
-                let high = natural.height * (wide / natural.width.max(px(1.)));
-                let area = Bounds::new(point(left, self.y + self.desk.px(4.)), size(wide, high));
-                self.decos.push(Deco::Picture { area, image });
-                self.y += high + self.desk.px(8.);
-            } else {
-                self.y += self.desk.px(120.);
-            }
-            return;
-        }
-        let found = (self.desk.excerpt)(name);
-        let missing = found.is_none() && !file.is_file();
-        let (title, body) = found.unwrap_or_else(|| (name.to_string(), if missing { t("Not found").into() } else { t("Attachment").into() }));
-        let (pad, top) = (self.desk.px(14.), self.y + self.desk.px(4.));
-        let head = self.desk.shape(&title, Cast { weight: 600., ..Cast::plain(c.text.into()) }, Some(room - pad * 2.), Mode::Raw);
-        let body = self.desk.shape(&body, Cast { size: 13.5, high: 21., ..Cast::plain(c.mid.into()) }, Some(room - pad * 2.), Mode::Hide);
-        let high = head.size.height + body.size.height + pad * 1.5;
-        let area = Bounds::new(point(left, top), size(room, high));
-        self.decos.push(Deco::Fill { area, color: c.panel.into(), round: self.desk.px(8.) });
-        self.decos.push(Deco::Frame { area, color: c.line.into(), round: self.desk.px(8.) });
-        for (shaped, y) in [(head.clone(), pad * 0.7), (body, pad * 0.7 + head.size.height)] {
-            self.chunks.push(Chunk { src: usize::MAX..usize::MAX, area: Bounds::new(point(left + pad, top + y), shaped.size), text: Some(shaped) });
-        }
-        self.decos.push(Deco::Card { area, target: name.into() });
-        self.y = top + high + self.desk.px(4.);
+            lay.attachment(name.trim(), wide, left);
+        };
+        if active { draw(self) } else { self.framed(line, left, draw) }
     }
 
     pub fn formula(&mut self, formula: &str) {
@@ -244,11 +222,6 @@ impl Lay<'_, '_> {
     pub fn back(&mut self, area: Bounds<Pixels>, color: Hsla) {
         self.backs.push(Deco::Fill { area, color, round: self.desk.px(8.) });
     }
-}
-
-pub fn vibenote_picture(name: &str) -> bool {
-    let ending = name.rsplit('.').next().unwrap_or_default().to_lowercase();
-    ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"].contains(&ending.as_str())
 }
 
 fn kind_of(kind: &str, c: &crate::theme::Colors) -> (Hsla, &'static str, &'static str) {

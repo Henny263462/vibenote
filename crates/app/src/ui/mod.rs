@@ -1,5 +1,6 @@
 mod acts;
 mod context;
+mod found;
 pub mod graph;
 mod history;
 mod import;
@@ -9,6 +10,7 @@ mod make;
 mod menu;
 mod over;
 mod palette;
+mod picks;
 mod settings;
 mod shortcuts;
 mod side;
@@ -25,6 +27,9 @@ const UPDATES: usize = 2;
 #[derive(Clone, Debug)]
 pub enum Ask {
     Open(String, bool),
+    Spot(String, String, usize, bool),
+    File(String),
+    Filters(gpui::Point<gpui::Pixels>),
     Run(&'static str),
     Menu(gpui::Point<gpui::Pixels>, String),
     Seek(String),
@@ -34,4 +39,14 @@ pub enum Ask {
     Place(String, String, Option<String>),
     Focus,
     Close,
+}
+
+impl Ask {
+    fn fresh(self, fresh: bool) -> Self {
+        match self {
+            Self::Open(path, _) => Self::Open(path, fresh),
+            Self::Spot(path, src, offset, _) => Self::Spot(path, src, offset, fresh),
+            other => other,
+        }
+    }
 }

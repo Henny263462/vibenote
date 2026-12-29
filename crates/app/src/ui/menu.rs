@@ -30,6 +30,10 @@ impl Entry {
         Self::Row { icon, title: title.into(), keys: String::new(), bad: false, act: Rc::new(act) }
     }
 
+    pub fn keyed(icon: &'static str, title: &str, keys: &str, act: impl Fn(&mut Main, &mut Window, &mut Context<Main>) + 'static) -> Self {
+        Self::Row { icon, title: title.into(), keys: keys.into(), bad: false, act: Rc::new(act) }
+    }
+
     pub fn bad(icon: &'static str, title: &str, act: impl Fn(&mut Main, &mut Window, &mut Context<Main>) + 'static) -> Self {
         Self::Row { icon, title: title.into(), keys: String::new(), bad: true, act: Rc::new(act) }
     }

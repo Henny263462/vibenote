@@ -1,12 +1,12 @@
 use super::edit::{DATE, TITLE};
 use super::hover::Over;
 use super::{Board, Drag, Tool};
-use crate::sheet::{face, icon};
+use crate::sheet::{badge, face, size_of};
 use crate::theme::{Colors, colors};
 use gpui::{App, Bounds, Context, Corners, Pixels, Point, SharedString, TextAlign, TextRun, Window, fill, outline, point, px, size};
 use vibenote_core::ink::Frame;
 use vibenote_core::model::{Item, Kind, Nib, Paper};
-use vibenote_lang::tf;
+use vibenote_lang::{t, tf};
 
 impl Board {
     pub(super) fn paint(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -94,11 +94,18 @@ impl Board {
         if item.kind == Kind::File {
             window.paint_quad(fill(area, c.bg).corner_radii(px(10. * z)));
             window.paint_quad(outline(area, c.line, gpui::BorderStyle::Solid).corner_radii(px(10. * z)));
-            let side = px(20. * z);
-            let middle = point(area.left() + px(16. * z), area.center().y - side / 2.);
-            icon("clip", Bounds::new(middle, size(side, side)), c.accent.into(), window, cx);
+            let (color, label, sort) = badge(&item.src);
+            let mark = Bounds::new(area.origin + point(px(10. * z), (area.size.height - px(36. * z)) / 2.), size(px(36. * z), px(36. * z)));
+            window.paint_quad(fill(mark, color).corner_radii(px(7. * z)));
+            let shift = px((18. - label.chars().count() as f32 * 3.5) * z);
+            write(&label, 10.5 * z, gpui::white().into(), mark.origin + point(shift, px(8. * z)), px(20. * z), window, cx);
             let name = item.src.rsplit('/').next().unwrap_or_default();
-            write(name, 13.5 * z, c.text, point(area.left() + px(48. * z), area.center().y - px(10. * z)), px(20. * z), window, cx);
+            let at = point(mark.right() + px(10. * z), area.center().y - px(19. * z));
+            window.with_content_mask(Some(gpui::ContentMask { bounds: area }), |window| {
+                write(name, 13.5 * z, c.text, at, px(20. * z), window, cx);
+                let about = if path.is_file() { format!("{sort} · {}", size_of(&path)) } else { t("Not found").into() };
+                write(&about, 12. * z, c.low, at + point(px(0.), px(19. * z)), px(18. * z), window, cx);
+            });
             return;
         }
         let page = item.page.unwrap_or(1).max(1) - 1;
@@ -123,7 +130,7 @@ impl Board {
         let Some(laid) = self.sheets.get(&item.id) else { return };
         let z = self.view.zoom;
         let editing = self.edit.as_ref().is_some_and(|edit| Self::sheet_key(&edit.place) == item.id);
-        let over = matches!(&self.over, Over::Text(id) | Over::Grip(id) | Over::Edge(id) if *id == item.id) && self.drag.is_none();
+        let over = matches!(&self.over, Over::Text(id) | Over::Math(id) | Over::Grip(id) | Over::Edge(id) if *id == item.id) && self.drag.is_none();
         if !self.page.is_main(&item.id) && (editing || over) && self.tool == super::Tool::Point {
             let frame = self.frame_of(item);
             let area = self.screen(&Frame { left: frame.left - 10., top: frame.top - 18., right: frame.right + 12., bottom: frame.bottom + 8. });
@@ -192,7 +199,7 @@ impl Board {
 
     fn paint_caret(&self, c: &Colors, window: &mut Window) {
         let whole = self.edit.as_ref().is_some_and(|edit| edit.buffer.range().is_empty());
-        if !self.lit || !whole || !self.focus.is_focused(window) {
+        if !self.lit || self.maker.is_some() || !whole || !self.focus.is_focused(window) {
             return;
         }
         let Some(caret) = self.caret() else { return };

@@ -139,7 +139,8 @@ impl Board {
         }
         match &self.over {
             Over::Nothing | Over::Text(_) | Over::Title => CursorStyle::IBeam,
-            Over::Link(_) | Over::Check(..) => CursorStyle::PointingHand,
+            Over::Hot(_, crate::sheet::Act::Whole(_)) => CursorStyle::Arrow,
+            Over::Link(_) | Over::Hot(..) | Over::Math(_) | Over::Check(..) => CursorStyle::PointingHand,
             Over::Grip(_) | Over::Thing(_) | Over::Stroke(_) | Over::Picked => CursorStyle::OpenHand,
             Over::Edge(_) => CursorStyle::ResizeLeftRight,
             Over::Corner(corner) if corner % 2 == 0 => CursorStyle::ResizeUpLeftDownRight,

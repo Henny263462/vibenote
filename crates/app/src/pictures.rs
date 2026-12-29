@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+const ROWS: usize = 200;
+
 type Formula = (Arc<RenderImage>, Size<Pixels>, Pixels);
 
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -26,6 +28,8 @@ pub struct Pictures {
     last: HashMap<(PathBuf, u32), (Arc<RenderImage>, Size<Pixels>)>,
     formulas: HashMap<(String, bool, u32, u32), Option<Formula>>,
     wanted: Vec<Key>,
+    infos: HashMap<PathBuf, Option<Arc<Info>>>,
+    asked: Vec<PathBuf>,
     pub round: u64,
 }
 
@@ -34,10 +38,32 @@ pub fn to_render(mut image: RgbaImage) -> Arc<RenderImage> {
     Arc::new(RenderImage::new(smallvec![Frame::new(image)]))
 }
 
+fn ending_of(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+pub fn paged(path: &Path) -> Option<PathBuf> {
+    vibenote_dig::shown(path, &crate::saved::folder().join("shown"))
+}
+
+pub struct Info {
+    pub pages: Vec<(f32, f32)>,
+    pub rows: Vec<Vec<String>>,
+    pub text: String,
+}
+
+fn study(path: &Path) -> Info {
+    let rows = vibenote_dig::rows(path).unwrap_or_default();
+    let pages = if rows.is_empty() { paged(path).map(|file| crate::pdf::pages(&file)).unwrap_or_default() } else { Vec::new() };
+    let text = if rows.is_empty() && pages.is_empty() { vibenote_dig::text(path).unwrap_or_default() } else { String::new() };
+    let lines = text.lines().map(str::trim).filter(|line| !line.is_empty()).take(14).collect::<Vec<_>>().join("\n");
+    Info { pages, rows: rows.into_iter().take(ROWS).collect(), text: lines.chars().take(1200).collect() }
+}
+
 fn load(key: &Key) -> Option<(Arc<RenderImage>, Size<Pixels>)> {
     let ending = key.path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
-    if ending == "pdf" {
-        return crate::pdf::render(&key.path, key.page, key.side);
+    if vibenote_dig::is_paged(&ending_of(&key.path)) {
+        return crate::pdf::render(&paged(&key.path)?, key.page, key.side);
     }
     if ending == "svg" {
         return crate::vector::render(&key.path, key.side);
@@ -71,11 +97,42 @@ impl Pictures {
         self.last.get(&(key.path, page)).cloned()
     }
 
+    pub fn info(&mut self, path: &Path) -> Option<Arc<Info>> {
+        if let Some(info) = self.infos.get(path) {
+            return info.clone();
+        }
+        self.infos.insert(path.into(), None);
+        self.asked.push(path.into());
+        None
+    }
+
+    pub fn renew(&mut self, files: &[PathBuf]) {
+        self.files.retain(|key, _| !files.contains(&key.path));
+        let known = files.iter().filter(|file| self.infos.contains_key(*file)).cloned();
+        self.asked.extend(known);
+        self.round += 1;
+    }
+
     pub fn is_broken(&self, path: &Path) -> bool {
         self.files.iter().any(|(key, state)| key.path == path && matches!(state, State::Broken))
     }
 
     pub fn fetch(&mut self, view: EntityId, reach: impl Fn(&mut App, &mut dyn FnMut(&mut Pictures)) + Clone + 'static, cx: &App) {
+        for path in std::mem::take(&mut self.asked) {
+            let (reach, work) = (reach.clone(), path.clone());
+            let job = cx.background_executor().spawn(async move { Arc::new(study(&work)) });
+            cx.spawn(async move |cx: &mut AsyncApp| {
+                let info = job.await;
+                cx.update(|cx| {
+                    reach(cx, &mut |pictures| {
+                        pictures.round += 1;
+                        pictures.infos.insert(path.clone(), Some(info.clone()));
+                    });
+                    cx.notify(view);
+                });
+            })
+            .detach();
+        }
         for key in std::mem::take(&mut self.wanted) {
             let (work, reach, place) = (key.clone(), reach.clone(), key.clone());
             let job = cx.background_executor().spawn(async move { load(&work) });

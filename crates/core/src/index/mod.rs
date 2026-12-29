@@ -3,12 +3,11 @@ mod graph;
 mod note;
 mod relink;
 mod resolve;
-mod search;
 
+pub use crate::search::fuzzy;
 pub use graph::{Dot, Graph};
 pub use note::{Mention, Note, Part, Title, Todo};
 pub use relink::{follow, relink};
-pub use search::{Hit, fuzzy};
 
 use crate::vault::{Node, Vault, split};
 use std::collections::{BTreeMap, HashMap};

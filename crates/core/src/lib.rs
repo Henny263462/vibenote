@@ -1,13 +1,16 @@
+pub mod calc;
 pub mod export;
 pub mod files;
 pub mod ids;
 pub mod index;
 pub mod ink;
 pub mod markdown;
+pub mod math;
 pub mod model;
 pub mod names;
 pub mod page;
 pub mod refs;
+pub mod search;
 pub mod templates;
 pub mod text;
 pub mod vault;

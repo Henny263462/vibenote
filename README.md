@@ -41,9 +41,15 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 
 **Writing**
 - Live Markdown: marks appear only on the line you are editing
-- Headings, lists, tasks, quotes, callouts, code with colours, tables, formulas in LaTeX
+- Headings, lists, tasks, quotes, callouts, code with colours, tables
+- Type `1+2=` or `sqrt(2*pi+3)=` and a space, and the answer appears
+- Formula editor with buttons for fractions, roots, integrals, Greek letters and more. You can also just type `sqrt`, `pi` or `/`. The page keeps plain LaTeX
 - `[[Links]]` with completion, `![[embeds]]`, `#tags`, aliases; renaming a page updates every link to it
 - `/` opens a menu for everything you can insert
+
+**Files**
+- Pictures, PDF, Word, PowerPoint, Excel and any other file: show the pages in the text and leaf through them, place all pages to write on them, or attach the file as a card
+- Word and PowerPoint pages need Microsoft Office or LibreOffice on the computer. Without them you see the text of the file. Excel and CSV files show as a table without either
 
 **Ink**
 - Pens with pressure, marker, two kinds of eraser, lasso, shapes
@@ -52,7 +58,8 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 
 **Finding things**
 - Find and replace in a page (`Ctrl F`, `Ctrl H`)
-- Search with `tag:name`, `path:name`, `title:name`, `task:open`, `"exact words"` and `-without`
+- Search in pages and in attached PDF, Word, PowerPoint and Excel files. It forgives typos and umlauts and jumps to the spot
+- Filters such as `tag:`, `path:`, `title:`, `line:"two words"`, `has:image`, `is:open`, `changed:week`, `created:2026-12`, `"exact words"`, `-without`, `this OR that` and `/regex/`. The filter icon lists them
 - A graph of all pages that stays readable with thousands of them
 - Every command in one palette (`Ctrl P`), every shortcut can be changed
 
@@ -99,7 +106,7 @@ cargo build --release
 
 The program is then `target/release/vibenote.exe`. It needs no installation. You can pass a folder to open it as a notebook.
 
-Tests of the file format, Markdown, search, ink and import run with `cargo test -p vibenote-core -p vibenote-import -p vibenote-update`.
+Tests of the file format, Markdown, search, ink and import run with `cargo test -p vibenote-core -p vibenote-dig -p vibenote-import -p vibenote-update`.
 
 ### Publishing
 
@@ -117,7 +124,8 @@ Neither exists yet. The documents describe the plan.
 
 | Folder | Content |
 | --- | --- |
-| `crates/core` | Files, pages, Markdown, text editing, search, ink. No window, fully tested |
+| `crates/core` | Files, pages, Markdown, text editing, search, ink, calculating, formulas. No window, fully tested |
+| `crates/dig` | Text and pages of PDF and Office files |
 | `crates/import` | Import from Obsidian and OneNote. Reads OneNote files with [onenote_parser](https://github.com/msiemens/onenote.rs) |
 | `crates/update` | Finds, loads and installs new versions |
 | `crates/app` | The program |

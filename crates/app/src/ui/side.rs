@@ -1,20 +1,17 @@
 use super::Ask;
+use super::found::Seek;
 use super::tree::Lands;
 use super::widgets::{heading, icon, small_icon, tip};
 use crate::board::Board;
 use crate::book::{Told, book};
 use crate::theme::{Colors, colors};
-use gpui::{
-    Context, Div, Entity, EventEmitter, FontWeight, HighlightStyle, SharedString, Stateful, StyledText, Subscription, UniformListScrollHandle,
-    Window, div, prelude::*, px,
-};
+use gpui::{Context, Div, Entity, EventEmitter, FontWeight, SharedString, Subscription, UniformListScrollHandle, Window, div, prelude::*, px};
 use gpui_component::input::{Input, InputEvent, InputState};
-use vibenote_core::index::Hit;
-use vibenote_lang::{many, t};
+use vibenote_lang::t;
 
 pub struct Side {
-    search: Entity<InputState>,
-    hits: Option<(u64, String, Vec<Hit>)>,
+    pub(super) search: Entity<InputState>,
+    pub(super) seek: Seek,
     pub(super) here: Option<String>,
     pub(super) rename: Option<(String, Entity<InputState>, Subscription)>,
     pub(super) lands: Option<Lands>,
@@ -38,14 +35,14 @@ impl Side {
             cx.subscribe(&search, |side, _, event: &InputEvent, cx| match event {
                 InputEvent::Change => cx.notify(),
                 InputEvent::PressEnter { .. } => {
-                    if let Some(hit) = side.hits.as_ref().and_then(|hits| hits.2.first()) {
-                        cx.emit(Ask::Open(hit.path.clone(), false));
+                    if let Some(ask) = side.first() {
+                        cx.emit(ask);
                     }
                 }
                 _ => {}
             }),
         ];
-        Self { search, hits: None, here: None, rename: None, lands: None, scroll: UniformListScrollHandle::new(), _watch: watch }
+        Self { search, seek: Seek::default(), here: None, rename: None, lands: None, scroll: UniformListScrollHandle::new(), _watch: watch }
     }
 
     pub fn moved(&mut self, moved: &[(String, String)], board: Option<Entity<Board>>, cx: &mut Context<Self>) {
@@ -74,63 +71,6 @@ impl Side {
 
     pub fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.search.update(cx, |search, cx| search.focus(window, cx));
-    }
-
-    fn look(&mut self, cx: &mut Context<Self>) {
-        let query = self.search.read(cx).value().trim().to_string();
-        if query.is_empty() {
-            self.hits = None;
-            return;
-        }
-        let (round, index) = (book(cx).read(cx).round, book(cx).read(cx).index.clone());
-        if self.hits.as_ref().is_none_or(|(old, text, _)| *old != round || *text != query) {
-            let hits = index.search(&query, 80);
-            self.hits = Some((round, query, hits));
-        }
-    }
-
-    fn hits(&self, hits: &[Hit], c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
-        let hover = c.hover;
-        let count = match hits.len() {
-            0 => t("Nothing found").to_string(),
-            80 => t("The first 80 pages").into(),
-            count => many(count, "1 page", "{} pages"),
-        };
-        let rows: Vec<_> = hits
-            .iter()
-            .enumerate()
-            .map(|(index, hit)| {
-                let path = hit.path.clone();
-                let glow = HighlightStyle { color: Some(c.accent.into()), font_weight: Some(FontWeight::SEMIBOLD), ..HighlightStyle::default() };
-                let line = StyledText::new(SharedString::from(hit.line.clone()))
-                    .with_highlights(hit.marks.iter().map(|mark| (mark.clone(), glow)).collect::<Vec<_>>());
-                div()
-                    .id(("hit", index))
-                    .px(px(9.))
-                    .py(px(7.))
-                    .rounded(px(8.))
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(hover))
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::MEDIUM).truncate().child(SharedString::from(hit.title.clone())))
-                    .when(!hit.line.is_empty(), |row| {
-                        row.child(div().text_size(px(12.)).line_height(px(17.)).text_color(c.mid).line_clamp(3).child(line))
-                    })
-                    .on_click(cx.listener(move |_, event: &gpui::ClickEvent, _, cx| cx.emit(Ask::Open(path.clone(), event.modifiers().control))))
-            })
-            .collect();
-        div().id("hits").flex_1().min_h_0().overflow_y_scroll().child(div().px(px(9.)).pb(px(6.)).child(heading(count, c))).children(rows).when(
-            hits.is_empty(),
-            |list| {
-                list.child(
-                    div()
-                        .px(px(9.))
-                        .text_size(px(12.))
-                        .line_height(px(18.))
-                        .text_color(c.low)
-                        .child(t("Filters: tag:maths, path:school, title:plan, task:open, \"exact words\", -without")),
-                )
-            },
-        )
     }
 
     fn stars(&self, c: &Colors, cx: &mut Context<Self>) -> Option<Div> {
@@ -173,7 +113,8 @@ impl Side {
 
 impl Render for Side {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.look(cx);
+        let query = self.search.read(cx).value().trim().to_string();
+        self.look(query, cx);
         let c = colors(cx);
         let name = book(cx).read(cx).vault.as_ref().map(|vault| vault.name()).unwrap_or_default();
         let filled = !self.search.read(cx).value().is_empty();
@@ -192,11 +133,18 @@ impl Render for Side {
             .text_size(px(13.))
             .child(icon("search", 14., c.low))
             .child(Input::new(&self.search).appearance(false).bordered(false).focus_bordered(false))
+            .child(small_icon("filters", "filter", &c).size(px(24.)).tooltip(tip(t("Search filters"), "")).on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|_, event: &gpui::MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    cx.emit(Ask::Filters(event.position));
+                }),
+            ))
             .when(filled, |field| {
                 field.child(small_icon("search-x", "x", &c).size(px(24.)).on_click(cx.listener(|side, _, window, cx| side.seek("", window, cx))))
             });
-        let list = match &self.hits {
-            Some((_, _, hits)) => self.hits(hits, &c, cx).into_any_element(),
+        let list = match &self.seek.found {
+            Some(found) => self.found(found, &c, cx).into_any_element(),
             None => {
                 let head = div()
                     .pl(px(9.))
