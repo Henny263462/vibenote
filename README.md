@@ -80,6 +80,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 
 **Ink**
 - Pens with pressure, marker, two kinds of eraser, lasso, shapes
+- Right-click a pen to change it: any color, any width, pressure on or off, duplicate, delete. Drag the pens to sort them
 - Hold the pen still at the end of a stroke and it becomes a clean line, circle, rectangle or triangle
 - Move, scale, turn and recolour what you have drawn
 

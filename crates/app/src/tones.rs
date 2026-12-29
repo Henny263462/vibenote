@@ -44,6 +44,31 @@ impl Shade {
     }
 }
 
+pub fn code(color: Rgba) -> String {
+    let [r, g, b] = [color.r, color.g, color.b].map(|part| (part.clamp(0., 1.) * 255.).round() as u8);
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+pub fn hsv(color: Rgba) -> [f32; 3] {
+    let most = color.r.max(color.g).max(color.b);
+    let span = most - color.r.min(color.g).min(color.b);
+    let hue = match () {
+        _ if span <= 0. => 0.,
+        _ if most == color.r => ((color.g - color.b) / span).rem_euclid(6.),
+        _ if most == color.g => (color.b - color.r) / span + 2.,
+        _ => (color.r - color.g) / span + 4.,
+    };
+    [hue / 6., if most > 0. { span / most } else { 0. }, most]
+}
+
+pub fn tone([hue, full, bright]: [f32; 3]) -> Rgba {
+    let part = |shift: f32| {
+        let place = (shift + hue * 6.).rem_euclid(6.);
+        bright - bright * full * place.min(4. - place).clamp(0., 1.)
+    };
+    Rgba { r: part(5.), g: part(3.), b: part(1.), a: 1. }
+}
+
 pub fn light(color: Rgba) -> f32 {
     let part = |value: f32| if value <= 0.04045 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) };
     0.2126 * part(color.r) + 0.7152 * part(color.g) + 0.0722 * part(color.b)
@@ -99,5 +124,12 @@ mod tests {
             assert!(contrast(readable(gpui::rgb(color), false, gpui::rgb(0xfcfcfc)), gpui::rgb(0xfcfcfc)) >= 4.5);
         }
         assert!(TONES.iter().all(|tone| vibenote_lang::known(tone.name)));
+    }
+
+    #[test]
+    fn mixes_there_and_back() {
+        for name in ["#e5484d", "#2f7de1", "#14a3b8", "#000000", "#ffffff", "#7a5af8"] {
+            assert_eq!(code(tone(hsv(Rgba::try_from(name).unwrap()))), name);
+        }
     }
 }

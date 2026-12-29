@@ -15,12 +15,14 @@ mod insert;
 mod keep;
 mod keys;
 mod maker;
+mod mixer;
 mod mouse;
 mod paint;
 mod paints;
 mod pen;
 mod pens;
 mod pick;
+mod quill;
 mod run;
 mod screen;
 mod show;
@@ -110,6 +112,8 @@ pub struct Board {
     pub drag: Option<Drag>,
     pub suggest: Option<Suggest>,
     pub pop: Option<strip::Pop>,
+    mix: Option<[f32; 3]>,
+    held: Option<mixer::Track>,
     pub maker: Option<maker::Maker>,
     pub charter: Option<charts::Charter>,
     pub charted: Option<(String, usize)>,
@@ -182,6 +186,8 @@ impl Board {
             drag: None,
             suggest: None,
             pop: None,
+            mix: None,
+            held: None,
             maker: None,
             charter: None,
             charted: None,

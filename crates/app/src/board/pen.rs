@@ -12,6 +12,7 @@ pub struct Draw {
     pub form: Option<(Shape, Spot)>,
     still: Spot,
     fixed: bool,
+    flat: bool,
 }
 
 impl Board {
@@ -20,6 +21,8 @@ impl Board {
         self.picked.clear();
         let quill = self.book.read(cx).saved.clone();
         let quill = quill.quills.get(quill.quill).cloned().unwrap_or_default();
+        let flat = !quill.press;
+        let press = if flat { 0.5 } else { press };
         let stroke = Stroke {
             id: vibenote_core::ids::fresh(),
             tool: if form.is_some() { Nib::Pen } else { quill.nib },
@@ -29,7 +32,7 @@ impl Board {
             points: vec![[spot[0], spot[1], press]],
             ..Stroke::default()
         };
-        self.drag = Some(Drag::Draw(Draw { stroke, form: form.map(|form| (form, spot)), still: spot, fixed: false }));
+        self.drag = Some(Drag::Draw(Draw { stroke, form: form.map(|form| (form, spot)), still: spot, fixed: false, flat }));
         cx.notify();
     }
 
@@ -48,7 +51,7 @@ impl Board {
         if far(last, spot) * z < 0.7 {
             return;
         }
-        draw.stroke.points.push([spot[0], spot[1], press]);
+        draw.stroke.points.push([spot[0], spot[1], if draw.flat { 0.5 } else { press }]);
         if far(draw.still, spot) * z > 5. {
             draw.still = spot;
             self.wait_still(cx);

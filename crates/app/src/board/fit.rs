@@ -40,7 +40,7 @@ impl Board {
             SPLIT => 12.,
             "text.color" | "text.marker" => 45.,
             STYLE => STYLE_WIDE + 1.,
-            PENS => (saved.quills.len().min(7) + 1) as f32 * 31.,
+            PENS => (saved.quills.len() + 1) as f32 * 31. + 15.,
             _ => 31.,
         };
         let full = |id: &'static str| plain(id) + label(strip, id).map_or(0., |text| label_wide(text, window) + 13.);

@@ -21,11 +21,12 @@ pub struct Quill {
     pub nib: Nib,
     pub color: String,
     pub width: f32,
+    pub press: bool,
 }
 
 impl Default for Quill {
     fn default() -> Self {
-        Self { nib: Nib::Pen, color: "auto".into(), width: 2.5 }
+        Self { nib: Nib::Pen, color: "auto".into(), width: 2.5, press: true }
     }
 }
 
@@ -97,7 +98,7 @@ pub struct Saved {
 
 impl Default for Saved {
     fn default() -> Self {
-        let quill = |nib, color: &str, width| Quill { nib, color: color.into(), width };
+        let quill = |nib, color: &str, width| Quill { nib, color: color.into(), width, press: true };
         Self {
             look: Look::System,
             accent: "#d9501c".into(),
