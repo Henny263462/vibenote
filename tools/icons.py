@@ -9,13 +9,16 @@ dice=dices down=chevron-down download=download draw=pencil eraser=eraser eye=eye
 folderplus=folder-plus formula=sigma gear=settings globe=globe graph=waypoints hand=hand hash=hash heading=heading heart=heart help=circle-question-mark
 history=history home=house image=image import=folder-open info=info italic=italic lasso=lasso leaf=leaf left=chevron-left line=minus link=link
 list=list lock=lock marker=highlighter max=square menu=menu min=minus minus=minus more=ellipsis music=music numbers=list-ordered page=file
-pages=files palette=palette panel=panel-right pdf=file-type pen=pen-tool person=user pin=pin plug=plug plus=plus print=printer quote=text-quote
+pages=files palette=palette pdf=file-type pen=pen-tool person=user pin=pin plug=plug plus=plus print=printer quote=text-quote
 rect=square redo=redo-2 rename=pencil-line restore=copy right=chevron-right school=graduation-cap search=search select=mouse-pointer-2
 shapes=shapes side=panel-left star=star starred=star strike=strikethrough sun=sun moon=moon table=table tag=tag target=crosshair task=square-check
 template=layout-template text=type trash=trash-2 triangle=triangle under=underline undo=undo-2 unlock=lock-open up=chevron-up warn=triangle-alert
 work=briefcase x=x zoom=zoom-in fit=maximize columns=between-vertical-start rows=between-horizontal-start clear=remove-formatting outline=list-tree
 backlink=file-symlink keyboard=keyboard paper=grid-3x3 ruled=align-justify dots=grip key=key-round front=bring-to-front behind=send-to-back
 sync=refresh-cw plane=plane sport=dumbbell atom=atom language=languages on=arrow-right doc=file-text codebox=square-code
+raise=superscript lower=subscript ink=baseline split=columns-2 fold=list-collapse contents=table-of-contents note=message-square-text
+cards=layers mic=mic ruler=ruler setsquare=triangle-right bell=bell play=play pause=pause stop=circle-stop diagram=workflow font=a-large-small
+reads=scan-text twin=book-open
 """
 
 source, target = Path(sys.argv[1]), Path(__file__).resolve().parent.parent / "crates/app/assets/icons"

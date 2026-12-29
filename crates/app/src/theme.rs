@@ -5,6 +5,8 @@ use gpui::{App, Global, Hsla, Rgba, Window, WindowAppearance, rgb, rgba};
 use gpui_component::{Theme, ThemeMode};
 
 pub const FONT: &str = "Inter Variable Text";
+pub const RAISED: &str = "VibeNote Raised";
+pub const LOWERED: &str = "VibeNote Lowered";
 pub const MONO: &str = "JetBrains Mono";
 
 #[derive(Clone, Copy)]

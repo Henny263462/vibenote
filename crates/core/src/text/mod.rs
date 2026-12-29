@@ -1,8 +1,12 @@
 mod blocks;
+mod columns;
+mod dress;
 mod find;
 mod keys;
 mod marks;
 mod spots;
+mod tags;
+mod wraps;
 
 pub use blocks::Look;
 pub use find::{find, swap};
@@ -51,7 +55,7 @@ impl Buffer {
     }
 
     pub fn go(&mut self, at: usize, keep: bool) {
-        self.head = spots::settle(&self.text, self.near(at), true);
+        self.head = self.outside(spots::settle(&self.text, self.near(at), true), true);
         if !keep {
             self.anchor = self.head;
         }
@@ -72,7 +76,8 @@ impl Buffer {
             let start = self.range().start;
             return self.go(start, false);
         }
-        let before = self.text[..self.head].grapheme_indices(true).next_back().map_or(0, |(index, _)| index);
+        let head = self.over(self.head, false);
+        let before = self.text[..head].grapheme_indices(true).next_back().map_or(0, |(index, _)| index);
         self.jump(before, false, keep);
     }
 
@@ -81,23 +86,27 @@ impl Buffer {
             let end = self.range().end;
             return self.go(end, false);
         }
-        let after = self.text[self.head..].graphemes(true).next().map_or(self.head, |letter| self.head + letter.len());
+        let head = self.over(self.head, true);
+        if head > self.head && head == self.line(head).end {
+            return self.jump(head, true, keep);
+        }
+        let after = self.text[head..].graphemes(true).next().map_or(head, |letter| head + letter.len());
         self.jump(after, true, keep);
     }
 
     pub(crate) fn jump(&mut self, at: usize, forward: bool, keep: bool) {
-        self.head = spots::settle(&self.text, at, forward);
+        self.head = self.outside(spots::settle(&self.text, at, forward), forward);
         if !keep {
             self.anchor = self.head;
         }
     }
 
     pub fn word_left(&mut self, keep: bool) {
-        self.jump(self.word_before(self.head), false, keep);
+        self.jump(self.word_before(self.over(self.head, false)), false, keep);
     }
 
     pub fn word_right(&mut self, keep: bool) {
-        self.jump(self.word_after(self.head), true, keep);
+        self.jump(self.word_after(self.over(self.head, true)), true, keep);
     }
 
     fn word_before(&self, at: usize) -> usize {
@@ -123,7 +132,7 @@ impl Buffer {
 
     pub fn end(&mut self, keep: bool) {
         let line = self.line(self.head);
-        self.jump(line.end, false, keep);
+        self.jump(self.before_close(line.end), false, keep);
     }
 
     pub fn word_at(&self, at: usize) -> Range<usize> {
@@ -142,7 +151,16 @@ impl Buffer {
     }
 
     pub fn insert(&mut self, text: &str) {
-        self.replace(self.range(), text);
+        if self.is_empty() {
+            return self.replace(self.range(), text);
+        }
+        self.keep_wraps();
+        let range = self.range();
+        let kept = self.orphans(&range);
+        self.replace(range.clone(), &format!("{text}{kept}"));
+        self.head = range.start + text.len();
+        self.anchor = self.head;
+        self.tidy(text.is_empty());
     }
 
     pub fn paste(&mut self, text: &str) {
@@ -153,11 +171,20 @@ impl Buffer {
             return self.insert(&link);
         }
         let cell = spots::in_table(&self.text, self.range().start);
+        if !cell && text.contains('\n') {
+            self.insert("");
+            self.leave_tags();
+        }
         self.insert(&if cell { text.trim().replace('\n', " ").replace('|', "\\|") } else { text });
     }
 
     pub fn backspace(&mut self, word: bool) {
         if self.is_empty() && !self.unwrap_prefix() {
+            self.head = self.over(self.head, false);
+            self.anchor = self.head;
+            if self.leave_wrap(false) {
+                return;
+            }
             let (old, start) = (self.head, self.line(self.head).start);
             if word {
                 self.word_left(true);
@@ -183,6 +210,11 @@ impl Buffer {
 
     pub fn delete(&mut self, word: bool) {
         if self.is_empty() {
+            self.head = self.over(self.head, true);
+            self.anchor = self.head;
+            if self.leave_wrap(true) {
+                return;
+            }
             let old = self.head;
             if word {
                 self.word_right(true);
@@ -210,3 +242,6 @@ impl Buffer {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod layouts;

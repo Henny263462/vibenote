@@ -1,5 +1,5 @@
 use super::Buffer;
-use crate::markdown::{Block, lines};
+use crate::markdown::{Block, Line, lines};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
@@ -30,10 +30,14 @@ impl Buffer {
     }
 
     pub fn set_look(&mut self, look: Look) {
-        let all = self.touched().iter().filter(|line| line.content < line.range.end || self.is_empty()).all(|line| Look::of(&line.block) == look);
+        let all = self
+            .touched()
+            .iter()
+            .filter(|line| !line.hidden() && (line.content < line.range.end || self.is_empty()))
+            .all(|line| Look::of(&line.block) == look);
         let look = if all { Look::Text } else { look };
         self.edit_lines(|line, text| {
-            if line.grouped() {
+            if line.grouped() || line.hidden() {
                 return text.to_string();
             }
             let body = &text[line.content - line.range.start..];
@@ -49,11 +53,16 @@ impl Buffer {
         });
     }
 
+    pub(super) fn within(&self, line: &Line) -> Line {
+        lines(&self.text[line.content..line.range.end]).swap_remove(0)
+    }
+
     pub fn tick(&mut self, at: usize) -> bool {
         let Some(line) = lines(&self.text).into_iter().find(|line| line.range.start <= at && at <= line.range.end) else { return false };
-        let Block::Task { state, .. } = line.block else { return false };
-        let Some(open) = self.text[line.range.clone()].find('[') else { return false };
-        let place = line.range.start + open + 1;
+        let (block, from) = if line.callout.is_some() { (self.within(&line).block, line.content) } else { (line.block.clone(), line.range.start) };
+        let Block::Task { state, .. } = block else { return false };
+        let Some(open) = self.text[from..line.range.end].find('[') else { return false };
+        let place = from + open + 1;
         let new = if state == ' ' { "x" } else { " " };
         self.text.replace_range(place..place + state.len_utf8(), new);
         let shrunk = state.len_utf8() - 1;

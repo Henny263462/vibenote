@@ -72,6 +72,8 @@ impl Board {
             Act::File(name) | Act::Whole(name) => self.open_file(&name, cx),
             Act::Widen(..) | Act::Column(_) | Act::Row(_) | Act::Grow(..) => self.act_table(id, act, event, cx),
             Act::Chart(nth, at) => self.act_chart(id, nth, at, event, cx),
+            Act::Fold(at) => self.fold(id, at, cx),
+            Act::Jump(at) => self.jump(id, at, cx),
             Act::Page(_) => {
                 self.start(Place::Item(id.into()), self.index_at(&Place::Item(id.into()), event.position), cx);
             }
@@ -105,7 +107,9 @@ impl Board {
                 self.picked.clear();
                 return self.charted = Some((id.into(), *at));
             }
-            Act::Column(at) | Act::Row(at) | Act::Widen(at, ..) | Act::Grow(at, _) => return self.start(Place::Item(id.into()), *at, cx),
+            Act::Column(at) | Act::Row(at) | Act::Widen(at, ..) | Act::Grow(at, _) | Act::Fold(at) | Act::Jump(at) => {
+                return self.start(Place::Item(id.into()), *at, cx);
+            }
         };
         self.finish(cx);
         self.picked.clear();

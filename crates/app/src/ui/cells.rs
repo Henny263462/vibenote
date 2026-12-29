@@ -3,7 +3,7 @@ use super::menu::{Act, Entry, Menu};
 use super::window::Main;
 use crate::board::Board;
 use crate::sheet::FILLS;
-use crate::strips::FORMAT;
+use crate::strips::{FORMAT, SPREAD};
 use gpui::{Context, Entity, Pixels, Point};
 use std::rc::Rc;
 use vibenote_core::calc::{Value, comma};
@@ -46,6 +46,11 @@ impl Main {
     }
 
     pub(super) fn style_menu(&self, at: Point<Pixels>, board: &Entity<Board>, id: &str, cx: &Context<Self>) -> Menu {
+        if id == SPREAD {
+            let inside = board.read(cx).edit.as_ref().is_some_and(|edit| edit.buffer.columns().is_some());
+            let ids = ["columns.two", "columns.three", "columns.four", "|", "columns.off"];
+            return Menu::new(at, list(&ids[..if inside { 5 } else { 3 }], cx));
+        }
         let part = if id == FORMAT { Part::Format } else { Part::Fill };
         let whole = part == Part::Format || board.read(cx).here().is_some_and(|here| here.1.row == 0);
         self.part_menu(at, board, part, whole, cx)

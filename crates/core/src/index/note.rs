@@ -137,6 +137,7 @@ impl Note {
                         continue;
                     }
                     Block::Fence { .. } | Block::MathFence | Block::TableRule | Block::TableLook | Block::Rule => continue,
+                    Block::Open(_) | Block::Close | Block::Gap | Block::Contents => continue,
                     Block::Code | Block::Math => {
                         self.holds(if line.block == Block::Math { Has::Formula } else { Has::Code });
                         rows.push(Row { part: place, offset: line.content, look: Look::Text, text: content.into() });

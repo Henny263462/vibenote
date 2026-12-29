@@ -3,7 +3,9 @@ use super::page::Sheet;
 use super::text::{level, runs};
 use super::{HALF, ink};
 use onenote_parser::contents::{Content, NoteTag, Outline, OutlineElement, OutlineItem, RichText, Table};
+use onenote_parser::property::rich_text::ParagraphAlignment;
 use std::collections::BTreeSet;
+use vibenote_core::markdown::{Align, CLOSE, Wrap};
 
 const ROW: f32 = 24.;
 const LETTER: f32 = 7.4;
@@ -13,14 +15,16 @@ pub struct Writer<'a, 'b> {
     lines: Vec<String>,
     counts: Vec<u32>,
     code: bool,
+    align: Align,
     at: [f32; 2],
     wide: f32,
 }
 
 pub fn write(outline: &Outline, at: [f32; 2], wide: f32, sheet: &mut Sheet) -> String {
-    let mut writer = Writer { sheet, lines: Vec::new(), counts: Vec::new(), code: false, at, wide };
+    let mut writer = Writer { sheet, lines: Vec::new(), counts: Vec::new(), code: false, align: Align::Left, at, wide };
     writer.items(outline.items(), 0);
     writer.fence(false);
+    writer.aligned(Align::Left);
     let text = writer.lines.join("\n");
     text.trim_end().trim_start_matches('\n').to_string()
 }
@@ -100,6 +104,11 @@ impl Writer<'_, '_> {
     fn paragraph(&mut self, text: &RichText, mark: Option<String>, depth: usize) {
         let code = text.paragraph_style().style_id() == Some("code");
         self.fence(code);
+        self.aligned(match text.paragraph_alignment() {
+            ParagraphAlignment::Center if depth == 0 && !code => Align::Center,
+            ParagraphAlignment::Right if depth == 0 && !code => Align::Right,
+            _ => Align::Left,
+        });
         let rows = runs(text);
         if code {
             let plain = |row: &Vec<Run>| row.iter().map(|run| run.text.as_str()).collect::<String>();
@@ -128,6 +137,7 @@ impl Writer<'_, '_> {
 
     fn table(&mut self, table: &Table) {
         self.fence(false);
+        self.aligned(Align::Left);
         let columns = table.contents().iter().map(|row| row.contents().len()).max().unwrap_or(0);
         if columns == 0 {
             return;
@@ -194,8 +204,22 @@ impl Writer<'_, '_> {
         }
     }
 
+    fn aligned(&mut self, align: Align) {
+        if self.align == align {
+            return;
+        }
+        if self.align != Align::Left {
+            self.lines.extend([String::new(), CLOSE.into(), String::new()]);
+        }
+        if align != Align::Left {
+            self.lines.extend([Wrap::Align(align).open(), String::new()]);
+        }
+        self.align = align;
+    }
+
     fn block(&mut self, line: String) {
         self.fence(false);
+        self.aligned(Align::Left);
         self.lines.push(line);
     }
 

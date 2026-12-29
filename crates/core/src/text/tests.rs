@@ -1,6 +1,6 @@
 use super::*;
 
-fn at(text: &str) -> Buffer {
+pub(super) fn at(text: &str) -> Buffer {
     let places: Vec<usize> = text.match_indices('|').map(|(index, _)| index).collect();
     let mut buffer = Buffer { text: text.replace('|', ""), anchor: places[0], head: places[0] };
     if let Some(second) = places.get(1) {
@@ -18,7 +18,7 @@ fn show(buffer: &Buffer) -> String {
     text
 }
 
-fn after(text: &str, change: impl FnOnce(&mut Buffer)) -> String {
+pub(super) fn after(text: &str, change: impl FnOnce(&mut Buffer)) -> String {
     let mut buffer = at(text);
     change(&mut buffer);
     show(&buffer)

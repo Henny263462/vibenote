@@ -1,4 +1,4 @@
-use vibenote_core::markdown::{Block, Style, Target, lines, pieces};
+use vibenote_core::markdown::{Block, Style, Target, What, lines, pieces};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Run {
@@ -8,7 +8,7 @@ pub struct Run {
     pub math: bool,
 }
 
-const ORDER: [&str; 5] = ["**", "*", "~~", "++", "=="];
+type Signs = [Option<(String, String)>; 7];
 
 pub fn line(runs: &[Run], wide_math: bool) -> String {
     let runs = joined(runs);
@@ -60,16 +60,16 @@ fn joined(runs: &[Run]) -> Vec<Run> {
     out
 }
 
-fn wanted(style: Style) -> [bool; 5] {
-    [style.bold, style.italic, style.strike, style.under, style.marked]
+fn wanted(style: Style) -> Signs {
+    What::ALL.map(|what| what.signs(&style))
 }
 
 fn written(runs: &[Run], escape: bool, styled: bool) -> String {
     let mut out = String::new();
-    let mut open: Vec<usize> = Vec::new();
+    let mut open: Vec<(usize, (String, String))> = Vec::new();
     let mut gap = String::new();
     for (index, run) in runs.iter().enumerate() {
-        let style = if styled && !run.math { wanted(run.style) } else { [false; 5] };
+        let style = wanted(if styled && !run.math { run.style } else { Style::default() });
         let body = run.text.trim();
         if body.is_empty() {
             gap.push_str(&run.text);
@@ -77,18 +77,21 @@ fn written(runs: &[Run], escape: bool, styled: bool) -> String {
         }
         let front = &run.text[..run.text.len() - run.text.trim_start().len()];
         let back = &run.text[run.text.trim_end().len()..];
-        let keep = open.iter().take_while(|mark| style[**mark]).count();
-        open.drain(keep..).rev().for_each(|mark| out.push_str(ORDER[mark]));
+        let keep = open.iter().take_while(|(mark, signs)| style[*mark].as_ref() == Some(signs)).count();
+        open.drain(keep..).rev().for_each(|(_, signs)| out.push_str(&signs.1));
         out.push_str(&gap);
         out.push_str(front);
         gap = back.to_string();
-        let mut fresh: Vec<usize> = (0..5).filter(|mark| style[*mark] && !open.contains(mark)).collect();
-        fresh.sort_by_key(|mark| std::cmp::Reverse(runs[index..].iter().take_while(|next| wanted(next.style)[*mark]).count()));
-        fresh.iter().for_each(|mark| out.push_str(ORDER[*mark]));
+        let fresh = style.into_iter().enumerate().filter(|(mark, _)| !open.iter().any(|own| own.0 == *mark));
+        let mut fresh: Vec<(usize, (String, String))> = fresh.filter_map(|(mark, signs)| Some((mark, signs?))).collect();
+        fresh.sort_by_key(|(mark, signs)| {
+            std::cmp::Reverse(runs[index..].iter().take_while(|next| wanted(next.style)[*mark].as_ref() == Some(signs)).count())
+        });
+        fresh.iter().for_each(|(_, signs)| out.push_str(&signs.0));
         open.extend(fresh);
         out.push_str(&core(run, body, escape, styled));
     }
-    open.iter().rev().for_each(|mark| out.push_str(ORDER[*mark]));
+    open.iter().rev().for_each(|(_, signs)| out.push_str(&signs.1));
     out.push_str(&gap);
     out
 }
@@ -114,7 +117,7 @@ fn core(run: &Run, body: &str, escape: bool, styled: bool) -> String {
 fn escaped(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 8);
     for letter in text.chars() {
-        if "\\*_~=+`$[]".contains(letter) {
+        if "\\*_~=+`$[]<%".contains(letter) {
             out.push('\\');
         }
         out.push(letter);
@@ -159,6 +162,7 @@ fn letters_in(text: &str) -> Vec<Letter> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use vibenote_core::markdown::{Lift, Tint};
 
     fn run(text: &str, change: impl FnOnce(&mut Style)) -> Run {
         let mut style = Style::default();
@@ -177,6 +181,16 @@ mod tests {
         let both = Style { bold: true, italic: true, ..Style::default() };
         let runs = [run("a", |style| style.bold = true), Run { text: "b".into(), style: both, ..Run::default() }, plain("c")];
         assert_eq!(line(&runs, true), "**a*b***c");
+    }
+
+    #[test]
+    fn writes_colors_and_lifts() {
+        let red = |style: &mut Style| style.color = Some(Tint([255, 0, 0]));
+        assert_eq!(line(&[plain("ganz"), run(" rot", red)], true), "ganz <span style=\"color: #ff0000\">rot</span>");
+        assert_eq!(line(&[plain("x"), run("ab", |style| style.lift = Lift::Up)], true), "x<sup>ab</sup>");
+        let green = |style: &mut Style| (style.marked, style.glow) = (true, Some(Tint([0, 255, 0])));
+        assert_eq!(line(&[run("neu", green)], true), "<mark style=\"background: #00ff00\">neu</mark>");
+        assert_eq!(line(&[plain("<b>kein Tag</b>")], true), "\\<b>kein Tag\\</b>");
     }
 
     #[test]

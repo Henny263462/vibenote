@@ -1,6 +1,7 @@
 use super::{Deco, Sheet};
 use crate::theme::Colors;
 use gpui::{App, Bounds, Corners, Pixels, Point, SharedString, TextAlign, TransformationMatrix, Window, fill, outline, point, px, size};
+use vibenote_core::markdown::Align;
 
 pub fn icon(name: &str, area: Bounds<Pixels>, color: gpui::Hsla, window: &mut Window, cx: &App) {
     let path = SharedString::from(format!("icons/{name}.svg"));
@@ -52,9 +53,22 @@ impl Sheet {
                     window.paint_quad(fill(area, *color).corner_radii(edge * 2.));
                 }
             }
-            let _ = text.line.paint(at, text.high, TextAlign::Left, None, window, cx);
+            let way = match text.align {
+                Align::Left => TextAlign::Left,
+                Align::Center => TextAlign::Center,
+                Align::Right => TextAlign::Right,
+            };
+            let _ = text.line.paint(at, text.high, way, (text.align != Align::Left).then(|| Bounds::new(at, text.size)), window, cx);
+            let thin = px(1.);
+            for rule in &text.rules {
+                for area in text.bars(rule.range.clone(), px(0.)) {
+                    let base = (text.high - text.line.ascent() - text.line.descent()) / 2. + text.line.ascent();
+                    let down = if rule.struck { base - text.line.ascent() * 0.3 } else { base + text.line.descent() * 0.6 };
+                    window.paint_quad(fill(Bounds::new(at + area.origin + point(px(0.), down), size(area.size.width, thin)), rule.color));
+                }
+            }
             for (shown, image, area, drop) in &text.formulas {
-                let spot = text.line.position_for_index(*shown, text.high).unwrap_or_default();
+                let spot = text.spot(*shown);
                 let base = (text.high - text.line.ascent() - text.line.descent()) / 2. + text.line.ascent();
                 let area = Bounds::new(at + spot + point(px(0.), base - area.height + *drop), *area);
                 let _ = window.paint_image(area, area, Corners::default(), image.clone(), 0, false);

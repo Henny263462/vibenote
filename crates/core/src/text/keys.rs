@@ -34,9 +34,16 @@ impl Buffer {
         if !self.is_empty() {
             self.insert("");
         }
+        let split = self.leave_tags();
         let line = self.current();
         let text = self.text[line.range.clone()].to_string();
         let empty = line.content == line.range.end;
+        if empty && !plain && self.end_wrap() {
+            return;
+        }
+        if line.callout.is_some() && !plain && !matches!(line.block, Block::Callout { .. }) && self.enter_within(&line) {
+            return;
+        }
         let indent: String = text.chars().take_while(|letter| matches!(letter, ' ' | '\t')).collect();
         let prefix = match &line.block {
             _ if plain => String::new(),
@@ -59,6 +66,28 @@ impl Buffer {
         }
         self.insert(&format!("\n{prefix}"));
         self.renumber();
+        if split {
+            self.go(self.over(self.head, true), false);
+        }
+    }
+
+    fn enter_within(&mut self, line: &Line) -> bool {
+        let inner = self.within(line);
+        let own = &self.text[line.content..line.range.end];
+        let front = &own[..own.len() - own.trim_start().len()];
+        let mark = match inner.block {
+            Block::Bullet { .. } => own[..inner.content].to_string(),
+            Block::Task { .. } => format!("{front}{} [ ] ", &own[front.len()..front.len() + 1]),
+            Block::Number { number, .. } => format!("{front}{}{}", number + 1, &own[inner.content - 2..inner.content]),
+            _ => return false,
+        };
+        if inner.content == inner.range.end {
+            self.replace(line.content..line.range.end, "");
+        } else {
+            let quote = self.text[line.range.start..line.content].to_string();
+            self.insert(&format!("\n{quote}{mark}"));
+        }
+        true
     }
 
     fn new_row(&mut self, line: &Line) {

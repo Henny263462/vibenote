@@ -1,7 +1,9 @@
 use super::{Board, Tool};
 use gpui::{Context, Window, px};
+use vibenote_core::markdown::{Align, Lift, What};
 use vibenote_core::model::{Paper, Shape};
 use vibenote_core::text::Look;
+use vibenote_lang::t;
 
 pub const SHEET: &str = "|  |  |  |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n<!-- sheet {} -->";
 
@@ -93,12 +95,29 @@ impl Board {
         match id {
             "text.bold" => self.alter_or_start(cx, |buffer| buffer.toggle("**")),
             "text.italic" => self.alter_or_start(cx, |buffer| buffer.toggle("*")),
-            "text.under" => self.alter_or_start(cx, |buffer| buffer.wrap("<u>", "</u>")),
+            "text.under" => self.alter_or_start(cx, |buffer| buffer.switch(What::Under)),
             "text.strike" => self.alter_or_start(cx, |buffer| buffer.toggle("~~")),
-            "text.marker" => self.alter_or_start(cx, |buffer| buffer.toggle("==")),
+            "text.marker" => self.tint_again(What::Mark, cx),
+            "text.color" => self.tint_again(What::Color, cx),
+            "text.raise" => self.alter_or_start(cx, |buffer| buffer.raise(Lift::Up)),
+            "text.lower" => self.alter_or_start(cx, |buffer| buffer.raise(Lift::Down)),
+            "text.comment" => self.alter_or_start(cx, |buffer| buffer.toggle("%%")),
+            "text.align.left" => self.alter_or_start(cx, |buffer| buffer.align(Align::Left)),
+            "text.align.center" => self.alter_or_start(cx, |buffer| buffer.align(Align::Center)),
+            "text.align.right" => self.alter_or_start(cx, |buffer| buffer.align(Align::Right)),
+            "insert.fold" => self.alter_or_start(cx, |buffer| buffer.fold_rows(t("Section"))),
+            "insert.contents" => block(self, "[TOC]\n", 6, cx),
+            "columns.two" => self.alter_or_start(cx, |buffer| buffer.set_columns(2)),
+            "columns.three" => self.alter_or_start(cx, |buffer| buffer.set_columns(3)),
+            "columns.four" => self.alter_or_start(cx, |buffer| buffer.set_columns(4)),
+            "columns.off" => self.alter(false, cx, |buffer| {
+                if buffer.columns().is_some() {
+                    buffer.set_columns(1);
+                }
+            }),
             "text.code" => self.alter_or_start(cx, |buffer| buffer.toggle("`")),
             "text.math" => self.make_formula(false, cx),
-            "text.clear" => self.alter_or_start(cx, |buffer| buffer.clear_marks()),
+            "text.clear" => self.alter_or_start(cx, |buffer| buffer.undress()),
             "text.link" => self.alter_or_start(cx, |buffer| {
                 let text = buffer.selected().to_string();
                 if text.is_empty() {

@@ -4,6 +4,8 @@ use crate::pointer::shield;
 use crate::theme::{Colors, colors};
 use crate::ui::widgets::{card, icon, tip};
 use gpui::{Context, Div, ExternalPaths, Render, SharedString, Stateful, Window, div, prelude::*, px};
+use std::hash::{DefaultHasher, Hash, Hasher};
+use vibenote_core::markdown::plain;
 use vibenote_lang::{many, t};
 
 impl Board {
@@ -75,13 +77,14 @@ impl Board {
     }
 
     fn count(&self, c: &Colors) -> Div {
-        let text = self
-            .page
-            .texts
-            .values()
-            .map(|text| text.split_whitespace().filter(|word| word.chars().any(char::is_alphanumeric)).count())
-            .sum::<usize>();
-        let label = many(text, "1 word", "{} words");
+        let mut hasher = DefaultHasher::new();
+        self.page.texts.values().for_each(|text| text.hash(&mut hasher));
+        let key = hasher.finish();
+        if self.counted.get().0 != key {
+            let words = |text: &str| plain(text).split_whitespace().filter(|word| word.chars().any(char::is_alphanumeric)).count();
+            self.counted.set((key, self.page.texts.values().map(|text| words(text)).sum()));
+        }
+        let label = many(self.counted.get().1, "1 word", "{} words");
         div().pr(px(10.)).mr(px(10.)).border_r_1().border_color(c.line).text_color(c.low).child(label)
     }
 }

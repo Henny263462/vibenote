@@ -55,7 +55,14 @@ impl Board {
         self.close_maker(cx);
         self.finish_title(cx);
         self.suggest = None;
-        let Some(edit) = self.edit.take() else { return };
+        let Some(mut edit) = self.edit.take() else { return };
+        if let Place::Item(id) = &edit.place
+            && edit.buffer.tidy(true)
+            && let Some(src) = self.page.item(id).map(|item| item.src.clone())
+        {
+            self.page.texts.insert(src, edit.buffer.text.as_str().into());
+            self.touch(cx);
+        }
         if let Place::Item(id) = edit.place
             && !self.page.is_main(&id)
             && edit.buffer.text.trim().is_empty()
@@ -79,6 +86,9 @@ impl Board {
         let Some(mut edit) = self.edit.take() else { return };
         let old = (edit.buffer.text.clone(), edit.buffer.anchor, edit.buffer.head);
         work(&mut edit.buffer);
+        if edit.place != Place::Title {
+            edit.buffer.tidy(false);
+        }
         if edit.place == Place::Title && edit.buffer.text.contains('\n') {
             edit.buffer.text = edit.buffer.text.replace('\n', " ");
             edit.buffer.go(edit.buffer.near(edit.buffer.head), false);

@@ -155,6 +155,13 @@ impl Board {
                 self.finish_title(cx);
                 return self.begin_text(cx);
             }
+            if down && edit.buffer.text.trim_end().ends_with(vibenote_core::markdown::CLOSE) && !keep {
+                return self.alter(false, cx, |buffer| {
+                    if !buffer.below() {
+                        buffer.go(buffer.text.len(), false);
+                    }
+                });
+            }
             at = if down { edit.buffer.text.len() } else { 0 };
         }
         self.alter(false, cx, |buffer| buffer.go(at, keep));

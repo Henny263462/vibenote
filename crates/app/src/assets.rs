@@ -19,6 +19,8 @@ pub fn load_fonts(cx: &App) {
     let fonts = vec![
         Cow::Borrowed(include_bytes!("../assets/fonts/inter.ttf").as_slice()),
         Cow::Borrowed(include_bytes!("../assets/fonts/mono.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/raised.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/lowered.ttf").as_slice()),
     ];
     if let Err(error) = cx.text_system().add_fonts(fonts) {
         eprintln!("{error:#}");

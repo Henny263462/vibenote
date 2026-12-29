@@ -94,7 +94,7 @@ impl Board {
         self.trace(event.position, false);
         self.over = match self.over_at(event.position, true) {
             Over::Link(target @ Target::Url(_)) => Over::Link(target),
-            Over::Hot(id, act @ (Act::Chart(..) | Act::Turn(..))) => Over::Hot(id, act),
+            Over::Hot(id, act @ (Act::Chart(..) | Act::Turn(..) | Act::Fold(_))) => Over::Hot(id, act),
             _ => Over::Nothing,
         };
     }
@@ -112,7 +112,7 @@ impl Board {
         self.over = Over::Nothing;
         match (event.button, self.over_at(event.position, true)) {
             (MouseButton::Left, Over::Link(target @ Target::Url(_))) => cx.emit(Said::Follow(target, false)),
-            (MouseButton::Left, Over::Hot(id, act @ Act::Turn(..))) => self.act(&id, act, event, cx),
+            (MouseButton::Left, Over::Hot(id, act @ (Act::Turn(..) | Act::Fold(_)))) => self.act(&id, act, event, cx),
             (MouseButton::Left, Over::Hot(id, act @ Act::Chart(nth, _))) if self.on_chart_button(&id, nth) => {
                 self.over = Over::Hot(id.clone(), act.clone());
                 self.act(&id, act, event, cx);

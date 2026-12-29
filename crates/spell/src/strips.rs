@@ -15,6 +15,7 @@ pub fn strips(text: &str) -> Vec<Strip> {
         match line.block {
             Block::Fence { .. } | Block::Code | Block::MathFence | Block::Math | Block::Rule => {}
             Block::TableRule | Block::TableLook | Block::Embed | Block::Front => {}
+            Block::Open(_) | Block::Close | Block::Gap | Block::Contents => {}
             Block::TableHead | Block::TableRow => {
                 for cell in cells(&text[line.range.clone()]) {
                     let range = line.range.start + cell.start..line.range.start + cell.end;

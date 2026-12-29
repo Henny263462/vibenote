@@ -5,7 +5,7 @@ use crate::commands::{find, keys_of, spell};
 use crate::theme::Colors;
 use crate::ui::widgets::{card, icon};
 use gpui::{Context, Div, FontWeight, div, prelude::*, px};
-use vibenote_core::markdown::{Style, pieces};
+use vibenote_core::markdown::Style;
 use vibenote_core::text::Look;
 
 const STYLES: &[(&str, Look, f32)] = &[
@@ -19,12 +19,7 @@ const STYLES: &[(&str, Look, f32)] = &[
 
 impl Board {
     pub(super) fn style_here(&self) -> Style {
-        let Some(edit) = self.edit.as_ref().filter(|_| self.is_writing()) else { return Style::default() };
-        let buffer = &edit.buffer;
-        let line = buffer.line(buffer.head);
-        let at = buffer.head - line.start;
-        let pieces = pieces(&buffer.text[line]);
-        pieces.iter().find(|piece| piece.range.start < at && at <= piece.range.end).map_or(Style::default(), |piece| piece.style)
+        self.edit.as_ref().filter(|_| self.is_writing()).map_or_else(Style::default, |edit| edit.buffer.style())
     }
 
     pub(super) fn style_field(&self, look: Option<Look>, c: &Colors, cx: &mut Context<Self>) -> Div {

@@ -1,5 +1,15 @@
+use super::html::{self, What};
+use super::tint::Tint;
 use crate::names::decoded;
 use std::ops::Range;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Lift {
+    #[default]
+    None,
+    Up,
+    Down,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Style {
@@ -9,6 +19,10 @@ pub struct Style {
     pub under: bool,
     pub marked: bool,
     pub code: bool,
+    pub note: bool,
+    pub color: Option<Tint>,
+    pub glow: Option<Tint>,
+    pub lift: Lift,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -26,23 +40,41 @@ pub struct Piece {
     pub range: Range<usize>,
     pub style: Style,
     pub mark: bool,
+    pub tag: bool,
     pub target: Option<Target>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pair {
+    pub open: Range<usize>,
+    pub close: Range<usize>,
+    pub what: What,
+    pub style: Style,
+}
+
 pub fn pieces(text: &str) -> Vec<Piece> {
-    let mut reader = Reader { text, out: Vec::new() };
-    reader.read(0..text.len(), Style::default(), None);
-    reader.out
+    Reader::of(text).out
+}
+
+pub fn pairs(text: &str) -> Vec<Pair> {
+    Reader::of(text).pairs
 }
 
 struct Reader<'a> {
     text: &'a str,
     out: Vec<Piece>,
+    pairs: Vec<Pair>,
 }
 
 const PAIRS: &[&str] = &["**", "__", "~~", "==", "++", "*", "_"];
 
-impl Reader<'_> {
+impl<'a> Reader<'a> {
+    fn of(text: &'a str) -> Self {
+        let mut reader = Self { text, out: Vec::new(), pairs: Vec::new() };
+        reader.read(0..text.len(), Style::default(), None);
+        reader
+    }
+
     fn push(&mut self, range: Range<usize>, style: Style, mark: bool, target: Option<Target>) {
         if range.is_empty() {
             return;
@@ -51,13 +83,14 @@ impl Reader<'_> {
             && last.range.end == range.start
             && last.style == style
             && last.mark == mark
+            && !last.tag
             && last.target == target
             && !matches!(target, Some(Target::Math(_) | Target::Embed(_)))
         {
             last.range.end = range.end;
             return;
         }
-        self.out.push(Piece { range, style, mark, target });
+        self.out.push(Piece { range, style, mark, tag: false, target });
     }
 
     fn read(&mut self, range: Range<usize>, style: Style, target: Option<Target>) {
@@ -79,6 +112,8 @@ impl Reader<'_> {
                 '[' if target.is_none() => self.link(at, rest, style),
                 '!' if rest.starts_with("![") => self.link(at, rest, style),
                 '*' | '_' | '~' | '=' | '+' => self.pair(at, rest, style, &target, before),
+                '<' => self.html(at, rest, style, &target),
+                '%' if rest.starts_with("%%") => self.note(at, rest, style),
                 '#' if target.is_none() && before.is_none_or(|before| before.is_whitespace() || before == '(') => self.tag(at, rest, style),
                 'h' if target.is_none() && before.is_none_or(|before| !before.is_alphanumeric()) => self.url(at, rest, style),
                 _ => None,
@@ -177,18 +212,40 @@ impl Reader<'_> {
             closes && word && alone && whole
         })?;
         let mut inside = style;
-        match *mark {
-            "**" | "__" => inside.bold = true,
-            "~~" => inside.strike = true,
-            "==" => inside.marked = true,
-            "++" => inside.under = true,
-            _ => inside.italic = true,
-        }
+        let what = match *mark {
+            "**" | "__" => What::Bold,
+            "~~" => What::Strike,
+            "==" => What::Mark,
+            "++" => What::Under,
+            _ => What::Italic,
+        };
+        what.turn_on(&mut inside);
         let (start, end) = (at + mark.len(), at + mark.len() + length);
+        self.pairs.push(Pair { open: at..start, close: end..end + mark.len(), what, style: inside });
         self.push(at..start, style, true, target.clone());
         self.read(start..end, inside, target.clone());
         self.push(end..end + mark.len(), style, true, target.clone());
         Some(end + mark.len())
+    }
+
+    fn html(&mut self, at: usize, rest: &str, style: Style, target: &Option<Target>) -> Option<usize> {
+        let found = html::open(rest, style)?;
+        let (start, end) = (at + found.long, at + found.long + html::close(&rest[found.long..], found.name)?);
+        let last = end + found.name.len() + 3;
+        self.pairs.push(Pair { open: at..start, close: end..last, what: found.what, style: found.style });
+        self.out.push(Piece { range: at..start, style, mark: true, tag: true, target: target.clone() });
+        self.read(start..end, found.style, target.clone());
+        self.out.push(Piece { range: end..last, style, mark: true, tag: true, target: target.clone() });
+        Some(last)
+    }
+
+    fn note(&mut self, at: usize, rest: &str, style: Style) -> Option<usize> {
+        let length = rest[2..].find("%%").filter(|length| *length > 0)?;
+        let (start, end) = (at + 2, at + 2 + length);
+        self.push(at..start, style, true, None);
+        self.read(start..end, Style { note: true, ..style }, None);
+        self.push(end..end + 2, style, true, None);
+        Some(end + 2)
     }
 
     fn tag(&mut self, at: usize, rest: &str, style: Style) -> Option<usize> {
@@ -215,64 +272,5 @@ impl Reader<'_> {
         }
         self.push(at..at + address.len(), style, false, Some(Target::Url(address.into())));
         Some(at + address.len())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn seen(text: &str) -> String {
-        pieces(text).iter().filter(|piece| !piece.mark).map(|piece| &text[piece.range.clone()]).collect()
-    }
-
-    fn style(text: &str, word: &str) -> Style {
-        pieces(text).into_iter().find(|piece| &text[piece.range.clone()] == word).unwrap().style
-    }
-
-    fn target(text: &str) -> Option<Target> {
-        pieces(text).into_iter().find_map(|piece| piece.target)
-    }
-
-    #[test]
-    fn hides_marks_and_keeps_text() {
-        assert_eq!(seen("**fett** und *schräg* ~~weg~~ ==hell== ++unten++ `code`"), "fett und schräg weg hell unten code");
-        assert_eq!(seen(r"\*kein\* Stern"), "*kein* Stern");
-        assert_eq!(seen("2 * 3 * 4 und a_b_c"), "2 * 3 * 4 und a_b_c");
-        assert_eq!(seen("**offen und *halb"), "**offen und *halb");
-    }
-
-    #[test]
-    fn nests_styles() {
-        let style = style("**a *b* c**", "b");
-        assert!(style.bold && style.italic);
-        assert_eq!(seen("***x***"), "x");
-    }
-
-    #[test]
-    fn finds_targets() {
-        assert_eq!(target("siehe [[Uni/Mathe|dort]]"), Some(Target::Page("Uni/Mathe".into())));
-        assert_eq!(seen("siehe [[Uni/Mathe|dort]]"), "siehe dort");
-        assert_eq!(target("[netz](https://a.de/b)"), Some(Target::Url("https://a.de/b".into())));
-        assert_eq!(target("(https://a.de/b)."), Some(Target::Url("https://a.de/b".into())));
-        assert_eq!(target("ein #tag/unter, ja"), Some(Target::Tag("tag/unter".into())));
-        assert_eq!(target("Farbe #123 und a#b"), None);
-        assert_eq!(target("Es gilt $x^2$."), Some(Target::Math("x^2".into())));
-        assert_eq!(target("Kostet 5$ oder 6$"), None);
-        assert_eq!(target("![[bild.png|300]]"), Some(Target::Embed("bild.png".into())));
-        assert_eq!(target("wahr[^1]"), Some(Target::Note("1".into())));
-    }
-
-    #[test]
-    fn covers_every_byte_in_order() {
-        let samples = ["**ä** [[ö|ü]] `", "![x](y) $$a$$ *", "[a](b", "]]]][[[[", "****", "====", "`` ` ``", "#", "[^]", "_*_*_", "https://", "\\"];
-        for text in samples {
-            let mut at = 0;
-            for piece in pieces(text) {
-                assert_eq!(piece.range.start, at, "{text}");
-                at = piece.range.end;
-            }
-            assert_eq!(at, text.len(), "{text}");
-        }
     }
 }

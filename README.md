@@ -44,6 +44,8 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 **Writing**
 - Live Markdown: marks appear only on the line you are editing
 - Headings, lists, tasks, quotes, callouts, code with colours, tables
+- Text colours, several marker colours, superscript, subscript, centred and right-aligned text
+- Foldable sections, columns, a table of contents that keeps itself up to date, comments nobody sees when you present
 - Type `1+2=` or `sqrt(2*pi+3)=` and a space, and the answer appears
 - Formula editor with buttons for fractions, roots, integrals, Greek letters and more. You can also just type `sqrt`, `pi` or `/`. The page keeps plain LaTeX
 - `[[Links]]` with completion, `![[embeds]]`, `#tags`, aliases; renaming a page updates every link to it

@@ -102,7 +102,7 @@ impl Lay<'_, '_> {
         area.size.width
     }
 
-    fn words(&mut self, text: &str, cast: Cast, at: gpui::Point<Pixels>, room: Pixels) -> Pixels {
+    pub(super) fn words(&mut self, text: &str, cast: Cast, at: gpui::Point<Pixels>, room: Pixels) -> Pixels {
         let mut line = self.desk.label(text, cast);
         let mut count = text.chars().count();
         while line.width() > room && count > 4 {
@@ -215,6 +215,7 @@ impl Lay<'_, '_> {
         let sheet = lay(text, wide, None, self.desk);
         self.desk.deep -= 1;
         let by = point(left, self.y);
+        self.lanes.extend(sheet.lanes.into_iter().map(|lane| lane + by));
         self.decos.extend(sheet.decos.into_iter().map(|deco| deco.moved(by)));
         let chunks = sheet.chunks.into_iter();
         self.chunks.extend(chunks.map(|chunk| Chunk { src: usize::MAX..usize::MAX, area: chunk.area + by, text: chunk.text }));

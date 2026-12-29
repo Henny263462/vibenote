@@ -1,4 +1,6 @@
+mod callout;
 mod code;
+mod columns;
 mod files;
 mod grid;
 mod lay;
@@ -15,11 +17,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
-use vibenote_core::markdown::Target;
+use vibenote_core::markdown::{Align, Target};
 
 pub struct Sheet {
     pub chunks: Vec<Chunk>,
     pub decos: Vec<Deco>,
+    pub lanes: Vec<Bounds<Pixels>>,
     pub size: Size<Pixels>,
 }
 
@@ -35,8 +38,17 @@ pub struct Shaped {
     pub targets: Vec<(Range<usize>, Target)>,
     pub chips: Vec<(Range<usize>, Hsla)>,
     pub formulas: Vec<(usize, Arc<RenderImage>, Size<Pixels>, Pixels)>,
+    pub rules: Vec<Rule>,
+    pub align: Align,
+    pub rows: Vec<(Pixels, Pixels)>,
     pub high: Pixels,
     pub size: Size<Pixels>,
+}
+
+pub struct Rule {
+    pub range: Range<usize>,
+    pub color: Hsla,
+    pub struck: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -68,6 +80,8 @@ pub enum Act {
     Row(usize),
     Grow(usize, bool),
     Chart(usize, usize),
+    Fold(usize),
+    Jump(usize),
 }
 
 impl Deco {

@@ -3,11 +3,11 @@ use super::fit::LABEL_SIZE;
 use super::{Board, Said, Tool};
 use crate::commands::{find, keys_of, spell};
 use crate::pointer::shield;
-use crate::strips::{self, COLOR, FORMAT, FORMS, Mode, PENS, SPLIT, STYLE};
+use crate::strips::{self, COLOR, FORMAT, FORMS, Mode, PENS, SPLIT, SPREAD, STYLE};
 use crate::theme::Colors;
 use crate::ui::widgets::{card, split, tip, tool_button};
 use gpui::{AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, Window, deferred, div, prelude::*, px};
-use vibenote_core::markdown::Style;
+use vibenote_core::markdown::{Align, Lift, Style, What};
 use vibenote_core::model::{Paper, Shape};
 use vibenote_core::text::Look;
 use vibenote_lang::t;
@@ -20,6 +20,8 @@ pub enum Pop {
     Quill,
     Forms,
     Rub,
+    Ink,
+    Glow,
 }
 
 fn head(id: &str) -> Option<(&'static str, u8)> {
@@ -35,6 +37,7 @@ fn head(id: &str) -> Option<(&'static str, u8)> {
 struct Now {
     look: Option<Look>,
     style: Style,
+    align: Option<Align>,
     finger: bool,
     spells: bool,
 }
@@ -71,6 +74,12 @@ impl Board {
             "text.strike" => style.strike,
             "text.marker" => style.marked,
             "text.code" => style.code,
+            "text.raise" => style.lift == Lift::Up,
+            "text.lower" => style.lift == Lift::Down,
+            "text.comment" => style.note,
+            "text.align.left" => now.align == Some(Align::Left),
+            "text.align.center" => now.align == Some(Align::Center),
+            "text.align.right" => now.align == Some(Align::Right),
             "paper.plain" => self.page.layout.background == Paper::Plain,
             "paper.dots" => self.page.layout.background == Paper::Dots,
             "paper.grid" => self.page.layout.background == Paper::Grid,
@@ -134,6 +143,7 @@ impl Board {
         let now = Now {
             look: self.edit.as_ref().filter(|_| self.is_writing()).map(|edit| edit.buffer.look()),
             style: self.style_here(),
+            align: self.edit.as_ref().filter(|_| self.is_writing()).map(|edit| edit.buffer.aligned()),
             finger: saved.finger,
             spells: saved.spelling.on,
         };
@@ -160,7 +170,9 @@ impl Board {
                 STYLE => self.style_field(now.look, c, cx).into_any_element(),
                 FORMS => self.forms(|button, on| label(button, FORMS, on), c, cx).into_any_element(),
                 "tool.rub" => self.rubber(&saved, |button, on| label(button, "tool.rub", on), c, cx).into_any_element(),
-                FORMAT | COLOR => label(self.part(id, c, cx), id, false).into_any_element(),
+                "text.color" => self.tint_field(What::Color, &now.style, c, cx).into_any_element(),
+                "text.marker" => self.tint_field(What::Mark, &now.style, c, cx).into_any_element(),
+                FORMAT | COLOR | SPREAD => label(self.part(id, c, cx), id, false).into_any_element(),
                 _ => {
                     let on = self.is_on(id, &now);
                     label(self.button(id, on, c, cx), id, on).into_any_element()

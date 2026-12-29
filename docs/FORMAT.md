@@ -119,6 +119,51 @@ The drawing of a page is an SVG in the attachments folder. Any browser shows it.
 
 CommonMark with tables, tasks, `~~strike~~`, `==marked==`, `$formula$`, `$$` blocks, `#tags`, `[[Page#Heading|label]]`, `![[embed]]` and callouts like `> [!tip] Title`. Aliases come from `aliases:` in the front matter.
 
+### More formatting
+
+Everything Markdown has no sign for is HTML or a notation other programs already use. VibeNote hides the tags while you write.
+
+| Look | In the file |
+| --- | --- |
+| Underlined | `<u>text</u>` |
+| Text colour | `<span style="color: #e03131">text</span>` |
+| Marker in another colour | `<mark style="background: #b2f2bb">text</mark>`, `==text==` is yellow |
+| Superscript, subscript | `x<sup>2</sup>`, `H<sub>2</sub>O` |
+| Comment | `%%text%%`, or `%%` lines around several lines. Hidden when presenting and in exports |
+| Table of contents | `[TOC]` on its own line |
+| Foldable callout | `> [!tip]- Title` is closed, `> [!tip]+ Title` is open |
+| Foldable section | `> [!section]+ Title`, a callout without a box |
+
+Colours that would be hard to read on the current background are shown lighter or darker, the file keeps the original.
+
+Alignment and columns are `<div>` elements with blank lines inside, so other programs still read the Markdown in them. `align` is `left`, `center` or `right`, `flex` is the share of the width.
+
+```markdown
+<div align="center">
+
+A line in the middle
+
+</div>
+
+<div class="columns" style="display: flex; gap: 24px">
+
+<div style="flex: 1">
+
+Left
+
+</div>
+
+<div style="flex: 2">
+
+Right, twice as wide
+
+</div>
+
+</div>
+```
+
+A `<div>` VibeNote does not know stays visible as text.
+
 ### Tables that calculate
 
 A Markdown table becomes an advanced table when the line directly below it is a `sheet` comment. Other programs show the plain table and hide the comment.

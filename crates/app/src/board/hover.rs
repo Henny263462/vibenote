@@ -131,16 +131,30 @@ impl Board {
     pub fn strokes_in(&self, frame_: &Frame) -> Vec<String> {
         self.page.strokes.iter().filter(|stroke| frame_.covers(&frame(stroke))).map(|stroke| stroke.id.clone()).collect()
     }
+
     pub(super) fn tick(&mut self, id: &str, at: usize, cx: &mut Context<Self>) {
+        self.change_at(id, cx, |buffer| buffer.tick(at));
+    }
+
+    pub(super) fn fold(&mut self, id: &str, at: usize, cx: &mut Context<Self>) {
+        self.change_at(id, cx, |buffer| buffer.fold(at));
+    }
+
+    pub(super) fn jump(&mut self, id: &str, at: usize, cx: &mut Context<Self>) {
+        self.start(Place::Item(id.into()), at, cx);
+        self.aim = Some((id.into(), at));
+    }
+
+    fn change_at(&mut self, id: &str, cx: &mut Context<Self>, change: impl FnOnce(&mut vibenote_core::text::Buffer) -> bool) {
         let place = Place::Item(id.to_string());
         if self.edit.as_ref().is_some_and(|edit| edit.place == place) {
             return self.alter(false, cx, |buffer| {
-                buffer.tick(at);
+                change(buffer);
             });
         }
         let Some((src, text)) = self.page.item(id).and_then(|item| Some((item.src.clone(), self.page.text(item)?.to_string()))) else { return };
         let mut buffer = vibenote_core::text::Buffer::new(text);
-        if buffer.tick(at) {
+        if change(&mut buffer) {
             self.keep_past(false);
             self.page.texts.insert(src, buffer.text.into());
             self.touch(cx);

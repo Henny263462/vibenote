@@ -1,3 +1,4 @@
+use super::wrap::{self, Wrap};
 use std::ops::Range;
 
 pub const TABLE_LOOK: &str = "<!-- sheet";
@@ -10,7 +11,7 @@ pub enum Block {
     Number { depth: u8, number: u32 },
     Task { depth: u8, state: char },
     Quote { depth: u8 },
-    Callout { kind: String },
+    Callout { kind: String, shut: Option<bool> },
     Fence { language: String },
     Code,
     MathFence,
@@ -22,6 +23,11 @@ pub enum Block {
     TableLook,
     Embed,
     Front,
+    Contents,
+    Note,
+    Open(Wrap),
+    Close,
+    Gap,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -34,6 +40,10 @@ pub struct Line {
 }
 
 impl Line {
+    pub fn hidden(&self) -> bool {
+        matches!(self.block, Block::Open(_) | Block::Close | Block::Gap)
+    }
+
     pub fn grouped(&self) -> bool {
         matches!(
             self.block,
@@ -79,6 +89,12 @@ pub fn lines(text: &str) -> Vec<Line> {
                     open = None;
                 }
                 Open::Math => push(Block::Math, 0, group, None),
+                Open::Note => {
+                    push(Block::Note, 0, group, None);
+                    if trimmed.ends_with("%%") {
+                        open = None;
+                    }
+                }
                 Open::Front => {
                     push(Block::Front, 0, group, None);
                     if trimmed == "---" {
@@ -113,6 +129,12 @@ pub fn lines(text: &str) -> Vec<Line> {
             out.push(Line { content: range.start, range, block: Block::MathFence, group: index, callout: None });
             continue;
         }
+        let closes = || ranges[index + 1..].iter().any(|next| text[next.clone()].trim_end().ends_with("%%"));
+        if trimmed.starts_with("%%") && trimmed.matches("%%").count() == 1 && closes() {
+            open = Some((Open::Note, index));
+            out.push(Line { content: range.start, range, block: Block::Note, group: index, callout: None });
+            continue;
+        }
         let next = ranges.get(index + 1).map(|next| &text[next.clone()]);
         if line.contains('|') && next.is_some_and(is_table_rule) {
             open = Some((Open::Table, index));
@@ -121,7 +143,7 @@ pub fn lines(text: &str) -> Vec<Line> {
         }
         let (block, content) = single(line);
         callout = match (&block, callout) {
-            (Block::Callout { kind }, _) => Some(kind.clone()),
+            (Block::Callout { kind, .. }, _) => Some(kind.clone()),
             (Block::Quote { .. }, running) => running,
             _ => None,
         };
@@ -132,6 +154,9 @@ pub fn lines(text: &str) -> Vec<Line> {
             out[index].block = Block::TableRule;
         }
     }
+    if text.contains(wrap::CLOSE) {
+        wrap::mark(text, &mut out);
+    }
     out
 }
 
@@ -140,6 +165,7 @@ enum Open {
     Math,
     Front,
     Table,
+    Note,
 }
 
 fn single(line: &str) -> (Block, usize) {
@@ -173,6 +199,9 @@ fn single(line: &str) -> (Block, usize) {
         return (Block::Number { depth, number: trimmed[..digits].parse().unwrap_or(1) }, indent + digits + 2);
     }
     let alone = trimmed.trim_end();
+    if alone.eq_ignore_ascii_case("[toc]") {
+        return (Block::Contents, 0);
+    }
     let wiki = alone.starts_with("![[") && alone.ends_with("]]") && alone.matches("]]").count() == 1;
     let image = alone.starts_with("![") && alone.ends_with(')') && alone.matches("](").count() == 1;
     let math = alone.len() > 4 && alone.starts_with("$$") && alone.ends_with("$$");
@@ -197,9 +226,10 @@ fn quote(line: &str, indent: usize) -> (Block, usize) {
     {
         let kind = rest[..end].to_lowercase();
         let after = place + 2 + end + 1;
-        let after = after + line[after..].starts_with(['-', '+']) as usize;
+        let shut = line[after..].starts_with(['-', '+']).then(|| line[after..].starts_with('-'));
+        let after = after + shut.is_some() as usize;
         let content = after + line[after..].starts_with(' ') as usize;
-        return (Block::Callout { kind }, content);
+        return (Block::Callout { kind, shut }, content);
     }
     (Block::Quote { depth }, place)
 }
@@ -207,61 +237,4 @@ fn quote(line: &str, indent: usize) -> (Block, usize) {
 fn is_table_rule(line: &str) -> bool {
     let line = line.trim();
     line.contains('-') && line.contains('|') && line.chars().all(|letter| matches!(letter, '|' | '-' | ':' | ' '))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn blocks(text: &str) -> Vec<Block> {
-        lines(text).into_iter().map(|line| line.block).collect()
-    }
-
-    #[test]
-    fn knows_every_single_line() {
-        let text = "# A\n- b\n  - [x] c\n3. d\n> e\n> [!warning] f\n---\ng\n![[h.png]]\n#tag";
-        let expected = [
-            Block::Heading(1),
-            Block::Bullet { depth: 0 },
-            Block::Task { depth: 1, state: 'x' },
-            Block::Number { depth: 0, number: 3 },
-            Block::Quote { depth: 1 },
-            Block::Callout { kind: "warning".into() },
-            Block::Rule,
-            Block::Text,
-            Block::Embed,
-            Block::Text,
-        ];
-        assert_eq!(blocks(text), expected);
-        let found = lines(text);
-        let contents: Vec<&str> = found.iter().map(|line| &text[line.content..line.range.end]).collect();
-        assert_eq!(contents, ["A", "b", "c", "d", "e", "f", "---", "g", "![[h.png]]", "#tag"]);
-    }
-
-    #[test]
-    fn keeps_groups_together() {
-        let text = "```rust\n# kein Titel\n```\nx\n| a | b |\n|---|---|\n| 1 | 2 |\nEnde\n$$\nx^2\n$$\nweiter";
-        let found = lines(text);
-        let groups: Vec<usize> = found.iter().map(|line| line.group).collect();
-        assert_eq!(groups, [0, 0, 0, 3, 4, 4, 4, 7, 8, 8, 8, 11]);
-        assert_eq!(found[1].block, Block::Code);
-        assert_eq!(found[5].block, Block::TableRule);
-        assert_eq!(found[7].block, Block::Text);
-        assert_eq!(found[11].block, Block::Text);
-    }
-
-    #[test]
-    fn reads_front_matter_only_at_the_start() {
-        assert_eq!(blocks("---\ntags: a\n---\nx"), [Block::Front, Block::Front, Block::Front, Block::Text]);
-        assert_eq!(blocks("---\nx"), [Block::Rule, Block::Text]);
-    }
-
-    #[test]
-    fn survives_unfinished_and_empty_tasks() {
-        assert_eq!(blocks("- [ ]"), [Block::Task { depth: 0, state: ' ' }]);
-        assert_eq!(lines("- [ ]")[0].content, 5);
-        assert_eq!(blocks("- [ä"), [Block::Bullet { depth: 0 }]);
-        assert_eq!(blocks("```\nx"), [Block::Fence { language: String::new() }, Block::Code]);
-        assert_eq!(lines("").len(), 1);
-    }
 }

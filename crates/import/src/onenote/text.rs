@@ -3,7 +3,7 @@ use super::math::{OPEN, Sign, latex};
 use onenote_parser::contents::RichText;
 use onenote_parser::property::common::ColorRef;
 use std::ops::Range;
-use vibenote_core::markdown::Style;
+use vibenote_core::markdown::{Lift, Style, Tint};
 
 const HIDDEN: char = '\u{fddf}';
 
@@ -40,13 +40,17 @@ pub fn runs(text: &RichText) -> Vec<Vec<Run>> {
                 under: format.underline() && !format.hyperlink(),
                 marked: matches!(format.highlight(), Some(ColorRef::Manual { .. })),
                 code: format.font().is_some_and(typewriter),
+                color: tint(format.font_color()).filter(|tint| !heading(base.style_id()) && !format.hyperlink() && !plain(*tint)),
+                glow: tint(format.highlight()).filter(|tint| *tint != YELLOW),
+                ..Style::default()
             });
             let link = links.iter().find(|(range, _)| range.contains(&start)).map(|(_, link)| link.clone()).filter(|link| !link.is_empty());
-            let part = match format {
-                Some(format) if format.superscript() => raised(part, HIGH),
-                Some(format) if format.subscript() => raised(part, LOW),
-                _ => part.to_string(),
+            let (part, lift) = match format {
+                Some(format) if format.superscript() => raised(part, HIGH, Lift::Up),
+                Some(format) if format.subscript() => raised(part, LOW, Lift::Down),
+                _ => (part.to_string(), Lift::None),
             };
+            let style = Style { lift, ..style };
             for (row, piece) in part.split(['\u{b}', '\n', '\r']).enumerate() {
                 if row > 0 {
                     out.push(Vec::new());
@@ -137,9 +141,20 @@ fn address(target: &str) -> String {
 const HIGH: &str = "0⁰1¹2²3³4⁴5⁵6⁶7⁷8⁸9⁹+⁺-⁻−⁻=⁼(⁽)⁾nⁿiⁱ";
 const LOW: &str = "0₀1₁2₂3₃4₄5₅6₆7₇8₈9₉+₊-₋−₋=₌(₍)₎aₐeₑoₒxₓnₙiᵢkₖmₘ";
 
-fn raised(text: &str, table: &str) -> String {
+const YELLOW: Tint = Tint([255, 255, 0]);
+
+fn tint(color: Option<ColorRef>) -> Option<Tint> {
+    if let Some(ColorRef::Manual { r, g, b }) = color { Some(Tint([r, g, b])) } else { None }
+}
+
+fn plain(Tint([r, g, b]): Tint) -> bool {
+    let (least, most) = (r.min(g).min(b), r.max(g).max(b));
+    most - least < 12 && !(80..=235).contains(&most)
+}
+
+fn raised(text: &str, table: &str, lift: Lift) -> (String, Lift) {
     let letters: Vec<char> = table.chars().collect();
     let swap = |letter: char| letters.chunks(2).find(|pair| pair[0] == letter).map(|pair| pair[1]);
     let swapped: Option<String> = text.chars().map(swap).collect();
-    swapped.unwrap_or_else(|| text.into())
+    swapped.map_or_else(|| (text.into(), lift), |text| (text, Lift::None))
 }

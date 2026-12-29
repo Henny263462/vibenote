@@ -66,6 +66,21 @@ pub fn accent_of(main: Rgba, dark: bool, panel: Rgba) -> (Rgba, Rgba) {
     (accent, mix(main, end, 0.12))
 }
 
+pub fn readable(color: Rgba, dark: bool, panel: Rgba) -> Rgba {
+    let end = if dark { 1. } else { 0. };
+    let mut steps = (0..=20).map(|step| mix(color, end, step as f32 * 0.05));
+    steps.find(|color| contrast(*color, panel) >= 4.5).unwrap_or(mix(color, end, 1.))
+}
+
+pub fn glow(color: Rgba, dark: bool) -> Rgba {
+    if !dark {
+        return Rgba { a: (light(color) * 1.6).clamp(0.4, 1.), ..color };
+    }
+    let (least, most) = (color.r.min(color.g).min(color.b) * 0.75, color.r.max(color.g).max(color.b));
+    let part = |value: f32| (value - least) / (most - least).max(0.01);
+    Rgba { r: part(color.r), g: part(color.g), b: part(color.b), a: 0.36 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -78,6 +93,10 @@ mod tests {
                 assert!(contrast(accent_of(main, dark, panel).0, panel) >= 5., "{name} {dark}");
             }
             assert!(vibenote_lang::known(name));
+        }
+        for color in [0x000000, 0xffffff, 0x1f2937, 0xffe066] {
+            assert!(contrast(readable(gpui::rgb(color), true, gpui::rgb(0x1f2124)), gpui::rgb(0x1f2124)) >= 4.5);
+            assert!(contrast(readable(gpui::rgb(color), false, gpui::rgb(0xfcfcfc)), gpui::rgb(0xfcfcfc)) >= 4.5);
         }
         assert!(TONES.iter().all(|tone| vibenote_lang::known(tone.name)));
     }

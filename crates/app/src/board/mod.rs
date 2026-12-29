@@ -17,6 +17,7 @@ mod keys;
 mod maker;
 mod mouse;
 mod paint;
+mod paints;
 mod pen;
 mod pens;
 mod pick;
@@ -39,6 +40,7 @@ mod view;
 pub use attach::{How, launch};
 pub use edit::{Edit, Place};
 pub use mouse::Drag;
+pub use paints::{GLOWS, INKS, glow_of, ink_of};
 pub use pick::Picked;
 pub use spelling::Fixes;
 pub use suggest::Suggest;
@@ -122,6 +124,7 @@ pub struct Board {
     reveal: bool,
     ready: bool,
     aim: Option<(String, usize)>,
+    counted: std::cell::Cell<(u64, usize)>,
     glance: Option<(String, usize)>,
     turned: BTreeMap<String, usize>,
     pub charts: std::cell::RefCell<HashMap<(String, usize), crate::chart::Live>>,
@@ -193,6 +196,7 @@ impl Board {
             reveal: false,
             ready: false,
             aim: None,
+            counted: Default::default(),
             glance: None,
             turned: BTreeMap::new(),
             charts: Default::default(),

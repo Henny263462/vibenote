@@ -38,6 +38,7 @@ impl Board {
         let room = if self.area.size.width > px(0.) { self.area.size.width } else { window.viewport_size().width }.as_f32() - 18.;
         let plain = |id: &'static str| match id {
             SPLIT => 12.,
+            "text.color" | "text.marker" => 45.,
             STYLE => STYLE_WIDE + 1.,
             PENS => (saved.quills.len().min(7) + 1) as f32 * 31.,
             _ => 31.,

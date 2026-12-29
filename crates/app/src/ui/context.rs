@@ -1,12 +1,14 @@
 use super::menu::{Entry, Menu};
 use super::window::Main;
-use crate::board::{Board, How};
+use crate::board::{Board, GLOWS, How, INKS, glow_of, ink_of};
 use crate::book::book;
 use crate::strips;
+use crate::theme::colors;
 use gpui::{Context, Entity, Pixels, Point};
 use std::path::PathBuf;
 use std::rc::Rc;
 use vibenote_core::ink::Spot;
+use vibenote_core::markdown::What;
 use vibenote_core::vault::Form;
 use vibenote_dig::Sort;
 use vibenote_lang::t;
@@ -101,7 +103,10 @@ impl Main {
         } else if writing && board.in_table() {
             return self.table_menu(at, entity, ids, cx);
         } else if some {
-            ids.extend(["|", "text.bold", "text.italic", "text.marker", "text.link", "text.clear"]);
+            ids.extend(["|", "text.bold", "text.italic", "text.link", "text.clear", "|"]);
+            let mut entries = list(&ids, cx);
+            entries.extend(self.tints(entity, cx));
+            return Menu::new(at, entries);
         } else {
             ids.extend(["edit.paste.plain", "|", "insert.file", "insert.table", "insert.math", "insert.code", "insert.callout", "page.template"]);
             if board.page.layout.items.iter().any(|item| item.locked) {
@@ -109,6 +114,22 @@ impl Main {
             }
         }
         Menu::new(at, list(&ids, cx))
+    }
+
+    fn tints(&self, entity: &Entity<Board>, cx: &Context<Self>) -> Vec<Entry> {
+        let c = colors(cx);
+        let row = |what: What, list: &'static [&'static str]| {
+            let dot = |color: &'static str| {
+                let board = entity.clone();
+                let act: super::menu::Act = Rc::new(move |main, _, cx| {
+                    main.menu = None;
+                    board.update(cx, |board, cx| board.tint(what, color, cx));
+                });
+                (if what == What::Color { ink_of(color, &c) } else { glow_of(color, &c) }.into(), false, act)
+            };
+            Entry::Dots(list.iter().take(9).map(|color| dot(color)).collect())
+        };
+        vec![Entry::Note(t("Text color").into()), row(What::Color, INKS), Entry::Note(t("Marker").into()), row(What::Mark, GLOWS)]
     }
 
     pub(super) fn file_menu(&self, at: Point<Pixels>, board: &Entity<Board>, paths: &[PathBuf], spot: Option<Spot>) -> Menu {
@@ -164,7 +185,7 @@ impl Main {
                 strips::PENS => entries.push(Entry::of("tool.pen", cx)),
                 strips::FORMS => entries.extend(list(&["tool.line", "tool.arrow", "tool.rect", "tool.ellipse", "tool.triangle"], cx)),
                 strips::STYLE => entries.extend(list(&["text.plain", "text.h1", "text.h2", "text.h3", "text.h4"], cx)),
-                strips::FORMAT | strips::COLOR => {
+                strips::FORMAT | strips::COLOR | strips::SPREAD => {
                     let (board, (icon, title)) = (board.clone(), strips::face(id));
                     entries.push(Entry::keyed(icon, title, "›", move |main, _, cx| main.menu = Some(main.style_menu(at, &board, id, cx))));
                 }
