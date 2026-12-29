@@ -155,6 +155,7 @@ impl Board {
             live.stage = self.show.is_some();
             figure.paint(area, live, mouse.filter(|mouse| area.contains(mouse)), z, c, window, cx);
         });
+        self.paint_slips(item, laid, c, window);
     }
 
     fn marks_for(&self, key: &str, c: &Colors) -> Vec<(Bounds<Pixels>, gpui::Hsla)> {

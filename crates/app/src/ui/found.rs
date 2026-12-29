@@ -165,6 +165,6 @@ impl Main {
             let filter = t(filter);
             Entry::keyed(icon, t(title), filter, move |main, window, cx| main.side.update(cx, |side, cx| side.add_filter(filter, window, cx)))
         };
-        Menu { at, entries: FILTERS.iter().map(entry).collect() }
+        Menu::new(at, FILTERS.iter().map(entry).collect())
     }
 }

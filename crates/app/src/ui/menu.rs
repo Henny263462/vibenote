@@ -12,6 +12,7 @@ pub enum Entry {
     Row { icon: &'static str, title: String, keys: String, bad: bool, act: Act },
     Check { icon: &'static str, title: String, on: bool, act: Act },
     Split,
+    Note(String),
     Dots(Vec<(gpui::Hsla, bool, Act)>),
     Colors(String),
     Icons(String),
@@ -20,6 +21,25 @@ pub enum Entry {
 pub struct Menu {
     pub at: Point<Pixels>,
     pub entries: Vec<Entry>,
+    pub mark: Option<usize>,
+}
+
+impl Menu {
+    pub fn new(at: Point<Pixels>, entries: Vec<Entry>) -> Self {
+        Self { at, entries, mark: None }
+    }
+
+    pub fn step(&mut self, down: bool) {
+        let rows: Vec<usize> = (0..self.entries.len()).filter(|index| self.entries[*index].act().is_some()).collect();
+        let now = self.mark.and_then(|mark| rows.iter().position(|row| *row == mark));
+        let next = match (now, down) {
+            (Some(now), true) => (now + 1) % rows.len(),
+            (Some(now), false) => (now + rows.len() - 1) % rows.len(),
+            (None, true) => 0,
+            (None, false) => rows.len().saturating_sub(1),
+        };
+        self.mark = rows.get(next).copied();
+    }
 }
 
 const TINTS: &[&str] = &["", "#e5484d", "#f0a020", "#2fa866", "#14a3b8", "#2f7de1", "#7a5af8", "#d6409f"];
@@ -27,6 +47,13 @@ const SYMBOLS: &[&str] =
     &["", "book", "school", "work", "home", "code", "flask", "heart", "bulb", "globe", "music", "sport", "plane", "calc", "language", "atom"];
 
 impl Entry {
+    pub fn act(&self) -> Option<&Act> {
+        match self {
+            Self::Row { act, .. } | Self::Check { act, .. } => Some(act),
+            _ => None,
+        }
+    }
+
     pub fn new(icon: &'static str, title: &str, act: impl Fn(&mut Main, &mut Window, &mut Context<Main>) + 'static) -> Self {
         Self::Row { icon, title: title.into(), keys: String::new(), bad: false, act: Rc::new(act) }
     }
@@ -54,7 +81,12 @@ impl Entry {
 
 impl Main {
     pub(super) fn draw_menu(&self, menu: &Menu, c: &Colors, cx: &mut Context<Self>) -> Div {
-        let rows: Vec<_> = menu.entries.iter().enumerate().map(|(index, entry)| self.entry(index, entry, c, cx)).collect();
+        let rows: Vec<_> = menu
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| self.entry(index, entry, c, cx).when(menu.mark == Some(index), |row| row.bg(c.hover)))
+            .collect();
         let list = card(c)
             .id("menu")
             .occlude()
@@ -76,6 +108,7 @@ impl Main {
         let row = div().id(("entry", index));
         match entry {
             Entry::Split => row.h(px(1.)).my(px(5.)).mx(px(6.)).bg(c.line),
+            Entry::Note(text) => row.px(px(8.)).py(px(5.)).text_color(c.low).child(text.clone()),
             Entry::Colors(path) => row.flex().gap(px(3.)).px(px(7.)).py(px(5.)).children(TINTS.iter().enumerate().map(|(index, tint)| {
                 let path = path.clone();
                 let color = gpui::Rgba::try_from(*tint).unwrap_or(c.low);

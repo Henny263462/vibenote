@@ -75,6 +75,7 @@ impl Main {
                 theme::apply(window, cx);
             }
             "app.graph" => self.net(window, cx),
+            "spell.language" => self.menu = self.language_menu(window.mouse_position(), cx),
             "view.full" => crate::ui::stage::flip(window),
             "view.present" | "view.present.here" => self.present(id.ends_with("here"), window, cx),
             "view.end" => self.end_present(window, cx),

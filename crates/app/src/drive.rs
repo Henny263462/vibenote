@@ -33,6 +33,7 @@ enum Step {
     Open(String),
     Shot(String),
     Desk(Option<[f32; 2]>, String),
+    Roll(f32),
     Wait(u64),
     Bench(usize),
 }
@@ -202,6 +203,13 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
                 if !path.is_empty() {
                     window.render_to_image().expect("image").save(path).expect("shot");
                 }
+            });
+        }
+        Step::Roll(by) => {
+            let Some(handle) = main.read(cx).desk_window() else { return };
+            let _ = handle.update(cx, |_, window, cx| {
+                scroll([600., 400.], [0., -by], false, window, cx);
+                draw(window, cx);
             });
         }
         Step::Bench(count) => {

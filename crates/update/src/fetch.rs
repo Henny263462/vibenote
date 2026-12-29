@@ -48,17 +48,21 @@ pub fn look(home: &str, channel: Channel, now: &Version) -> Result<Option<Offer>
 }
 
 pub fn fetch(offer: &Offer, target: &Path, count: &Count) -> Result<()> {
-    let done = load(offer, target, count);
+    pull(&offer.url, offer.size, &offer.hash, target, count)
+}
+
+pub fn pull(url: &str, size: u64, hash: &str, target: &Path, count: &Count) -> Result<()> {
+    let done = load(url, size, hash, target, count);
     if done.is_err() {
         let _ = std::fs::remove_file(target);
     }
     done
 }
 
-fn load(offer: &Offer, target: &Path, count: &Count) -> Result<()> {
+fn load(url: &str, most: u64, wanted: &str, target: &Path, count: &Count) -> Result<()> {
     let mut file = File::create(target).context(t("Nothing can be written into the folder of VibeNote"))?;
-    let answer = agent(&offer.url).get(&offer.url).call().context(t("The download could not be started"))?;
-    let mut body = answer.into_body().into_reader().take(offer.size + 1);
+    let answer = agent(url).get(url).call().context(t("The download could not be started"))?;
+    let mut body = answer.into_body().into_reader().take(most + 1);
     let (mut hash, mut chunk) = (Sha256::new(), vec![0; CHUNK]);
     loop {
         ensure!(!count.stop.load(Ordering::Relaxed), t("Cancelled"));
@@ -72,6 +76,6 @@ fn load(offer: &Offer, target: &Path, count: &Count) -> Result<()> {
     }
     file.sync_all()?;
     let found: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
-    ensure!(found == offer.hash, t("The downloaded file is damaged and was thrown away"));
+    ensure!(found == wanted, t("The downloaded file is damaged and was thrown away"));
     Ok(())
 }

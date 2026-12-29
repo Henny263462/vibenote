@@ -6113,6 +6113,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "spellbook"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
+dependencies = [
+ "foldhash",
+ "hashbrown 0.17.2",
+]
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7007,6 +7017,7 @@ dependencies = [
  "vibenote-dig",
  "vibenote-import",
  "vibenote-lang",
+ "vibenote-spell",
  "vibenote-update",
  "windows-sys 0.61.2",
  "winresource",
@@ -7066,6 +7077,18 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "sys-locale",
+]
+
+[[package]]
+name = "vibenote-spell"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "encoding_rs",
+ "spellbook",
+ "tempfile",
+ "vibenote-core",
+ "windows 0.62.2",
 ]
 
 [[package]]

@@ -98,7 +98,17 @@ pub const VIEW: &[Item] = &[
     ("pick.unlock", false),
 ];
 
-pub const REVIEW: &[Item] = &[("text.find", true), ("text.replace", true), (SPLIT, true), ("page.history", true)];
+pub const REVIEW: &[Item] = &[
+    ("spell.on", true),
+    ("spell.language", true),
+    ("spell.next", true),
+    ("spell.last", true),
+    (SPLIT, true),
+    ("text.find", true),
+    ("text.replace", true),
+    (SPLIT, true),
+    ("page.history", true),
+];
 
 pub const TABLE: &[Item] = &[
     ("table.row.above", true),
@@ -155,6 +165,10 @@ const LABELS: &[(&str, &str)] = &[
     ("tool.lasso", "Lasso"),
     ("tool.hand", "Move"),
     (FORMS, "Shapes"),
+    ("spell.on", "Spelling"),
+    ("spell.next", "Next mistake"),
+    ("spell.last", "Previous"),
+    ("spell.language", "Language"),
     ("text.find", "Find"),
     ("text.replace", "Replace"),
     ("page.history", "Versions"),

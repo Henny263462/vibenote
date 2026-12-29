@@ -23,6 +23,7 @@ A text box beside the main text, also Markdown.
 
 - The file name is the title. Do not repeat it as the first heading.
 - `created`, `paper` (`plain`, `dots`, `grid`, `lines`) and `width` (of the main text, 720 by default) are optional.
+- `lang` sets the language of the spelling check for the whole page, such as `de-DE` or `en-US`. `none` turns it off. Without it, VibeNote finds the language of every paragraph.
 - A box starts with a `<div>` with `left` and `top` at the start of a line and ends with `</div>` at the start of a line. Keep the blank lines inside. `id` may be missing in new boxes.
 - The point 0, 0 is the top left corner of the main text. Lengths are pixels. The main text grows downwards, so put boxes to its right (`left` from 760).
 - A box that only holds `![[picture.png]]`, `![[paper.pdf#page=2]]` or `![[report.docx]]` is a picture, a PDF page or a file.

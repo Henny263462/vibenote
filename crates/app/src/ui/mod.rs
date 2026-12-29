@@ -1,6 +1,7 @@
 mod acts;
 mod cells;
 mod context;
+mod fixes;
 mod found;
 pub mod graph;
 mod history;
@@ -15,6 +16,7 @@ mod picks;
 mod settings;
 mod shortcuts;
 mod side;
+mod spelling;
 mod stage;
 mod tabs;
 mod trash;
@@ -24,7 +26,8 @@ mod welcome;
 pub mod widgets;
 pub mod window;
 
-const UPDATES: usize = 2;
+const SPELLING: usize = 2;
+const UPDATES: usize = 3;
 
 #[derive(Clone, Debug)]
 pub enum Ask {

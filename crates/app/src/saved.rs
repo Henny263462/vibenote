@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use vibenote_core::model::{Nib, Paper};
+use vibenote_spell::Rules;
 use vibenote_update::Channel;
 
 const RECENT: usize = 12;
@@ -40,6 +41,30 @@ pub struct Desk {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct Spelling {
+    pub on: bool,
+    pub languages: Option<Vec<String>>,
+    pub own: BTreeSet<String>,
+    pub doubles: bool,
+    pub spaces: bool,
+    pub capitals: bool,
+    pub quotes: bool,
+}
+
+impl Default for Spelling {
+    fn default() -> Self {
+        Self { on: true, languages: None, own: BTreeSet::new(), doubles: true, spaces: true, capitals: true, quotes: true }
+    }
+}
+
+impl Spelling {
+    pub fn rules(&self) -> Rules {
+        Rules { words: true, doubles: self.doubles, spaces: self.spaces, capitals: self.capitals }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Saved {
     pub look: Look,
     pub accent: String,
@@ -53,6 +78,7 @@ pub struct Saved {
     pub keys: BTreeMap<String, String>,
     pub flipped: BTreeSet<String>,
     pub slim: bool,
+    pub spelling: Spelling,
     pub quills: Vec<Quill>,
     pub quill: usize,
     pub rub_parts: bool,
@@ -81,6 +107,7 @@ impl Default for Saved {
             keys: BTreeMap::new(),
             flipped: BTreeSet::new(),
             slim: false,
+            spelling: Spelling::default(),
             quills: vec![
                 quill(Nib::Pen, "auto", 2.5),
                 quill(Nib::Pen, "#d9501c", 2.5),

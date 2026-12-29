@@ -67,6 +67,7 @@ impl Board {
             .hover(move |style| style.bg(hover))
             .tooltip(tip(t("Reset to 100 %"), ""))
             .child(shield())
+            .child(self.count(c))
             .child(format!("{} %", (self.view.zoom * 100.).round()))
             .on_click(cx.listener(|board, _, window, cx| {
                 board.run("view.reset", window, cx);
@@ -81,7 +82,7 @@ impl Board {
             .map(|text| text.split_whitespace().filter(|word| word.chars().any(char::is_alphanumeric)).count())
             .sum::<usize>();
         let label = many(text, "1 word", "{} words");
-        div().absolute().left(px(18.)).bottom(px(22.)).text_size(px(12.)).text_color(c.low).child(label)
+        div().pr(px(10.)).mr(px(10.)).border_r_1().border_color(c.line).text_color(c.low).child(label)
     }
 }
 
@@ -90,6 +91,7 @@ impl Render for Board {
         let c = colors(cx);
         self.look_for(cx);
         self.leave_table();
+        self.look_over(cx);
         let slim = self.book.read(cx).saved.slim;
         let canvas = super::canvas::Canvas(cx.entity());
         let shows = self.show.is_some();
@@ -119,7 +121,6 @@ impl Render for Board {
                     .min_h_0()
                     .overflow_hidden()
                     .child(canvas)
-                    .child(self.count(&c))
                     .child(self.chip(&c, cx))
                     .children(self.picked_card(&c, cx))
                     .children(self.hints(&c, cx))

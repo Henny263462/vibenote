@@ -33,7 +33,11 @@ impl Shaped {
     }
 
     pub fn bars(&self, range: Range<usize>, more: Pixels) -> Vec<Bounds<Pixels>> {
-        let (from, to) = (self.spot(range.start), self.spot(range.end));
+        let (mut from, to) = (self.spot(range.start), self.spot(range.end));
+        let next = self.line.text.get(range.start..).and_then(|rest| rest.chars().next()).map(|first| range.start + first.len_utf8());
+        if next.filter(|next| *next <= range.end).is_some_and(|next| self.spot(next).y > from.y) {
+            from = point(px(0.), from.y + self.high);
+        }
         let mut out = Vec::new();
         let mut y = from.y;
         while y <= to.y + px(0.5) {
@@ -134,6 +138,11 @@ impl Sheet {
             out.extend(text.bars(from..to, more).into_iter().map(|area| Bounds::new(chunk.area.origin + area.origin, area.size)));
         }
         out
+    }
+
+    pub fn seen(&self, from: Pixels, to: Pixels) -> Range<usize> {
+        let seen = || self.own().filter(|chunk| chunk.area.top() < to && chunk.area.bottom() > from);
+        seen().map(|chunk| chunk.src.start).min().unwrap_or(0)..seen().map(|chunk| chunk.src.end).max().unwrap_or(0)
     }
 
     pub fn target(&self, spot: Point<Pixels>) -> Option<Target> {

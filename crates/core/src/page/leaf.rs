@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use vibenote_lang::{t, tf};
 
+pub(super) const LANGUAGE: &str = "lang";
 const INK_ID: &str = "ink";
 const PAGED: &[&str] = &["docx", "docm", "doc", "rtf", "odt", "pptx", "pptm", "ppt", "ppsx", "odp", "xlsx", "xlsm", "xls", "ods"];
 
@@ -27,6 +28,9 @@ pub(super) fn load(vault: &Vault, path: &str) -> Result<Page> {
     layout.created = front.created.as_deref().and_then(moment).or_else(born).unwrap_or(layout.created);
     if let Some(created) = front.created {
         layout.rest.insert("created".into(), created.into());
+    }
+    if let Some(language) = front.language {
+        layout.rest.insert(LANGUAGE.into(), language.into());
     }
     if front.width.is_some() {
         layout.rest.insert("width".into(), true.into());
@@ -130,7 +134,18 @@ impl Page {
         let body = Doc { main, boxes: boxes.collect() }.write();
         let width = self.item(MAIN).and_then(|item| item.w).filter(|width| self.layout.rest.contains_key("width") || *width != DOC_WIDTH);
         let created = self.layout.rest.get("created").and_then(Value::as_str).map(String::from);
-        Front { created, paper: self.layout.background, width }.put(&body)
+        Front { created, paper: self.layout.background, width, language: self.language().map(String::from) }.put(&body)
+    }
+
+    pub fn language(&self) -> Option<&str> {
+        self.layout.rest.get(LANGUAGE).and_then(Value::as_str)
+    }
+
+    pub fn speak(&mut self, language: Option<&str>) {
+        match language {
+            Some(language) => drop(self.layout.rest.insert(LANGUAGE.into(), language.into())),
+            None => drop(self.layout.rest.remove(LANGUAGE)),
+        }
     }
 
     fn content(&self, item: &Item) -> String {

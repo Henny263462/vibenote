@@ -55,7 +55,7 @@ A text box beside it.
 </div>
 ```
 
-**Front matter.** VibeNote reads `created`, `paper` (`dots`, `grid`, `lines`) and `width` (of the main text, 720 when missing), and `tags` and `aliases` as in Obsidian. The rest is shown as it is.
+**Front matter.** VibeNote reads `created`, `paper` (`dots`, `grid`, `lines`) and `width` (of the main text, 720 when missing), and `tags` and `aliases` as in Obsidian. `lang` is the language of the spelling check, such as `de-DE`, or `none` to turn it off. The rest is shown as it is.
 
 **Main text.** Everything outside of boxes. A page without boxes is a plain Markdown file. Text that another program adds after the boxes joins the main text.
 

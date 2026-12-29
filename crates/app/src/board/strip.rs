@@ -36,6 +36,7 @@ struct Now {
     look: Option<Look>,
     style: Style,
     finger: bool,
+    spells: bool,
 }
 
 impl Board {
@@ -63,6 +64,7 @@ impl Board {
     fn is_on(&self, id: &str, now: &Now) -> bool {
         let (look, style) = (now.look, now.style);
         match id {
+            "spell.on" => now.spells,
             "text.bold" => style.bold,
             "text.italic" => style.italic,
             "text.under" => style.under,
@@ -133,6 +135,7 @@ impl Board {
             look: self.edit.as_ref().filter(|_| self.is_writing()).map(|edit| edit.buffer.look()),
             style: self.style_here(),
             finger: saved.finger,
+            spells: saved.spelling.on,
         };
         let advanced = self.mode == Mode::Table && self.here().is_some_and(|(table, _)| table.grid.look.is_some());
         let mut ids = strips::visible(&saved, strip, &strips::items(strip));

@@ -42,7 +42,7 @@ impl Main {
         }
         let turn = if advanced { "table.simple" } else { "table.advance" };
         entries.extend(list(&["|", turn, "|", "table.row.delete", "table.column.delete", "table.delete"], cx));
-        Menu { at, entries }
+        Menu::new(at, entries)
     }
 
     pub(super) fn style_menu(&self, at: Point<Pixels>, board: &Entity<Board>, id: &str, cx: &Context<Self>) -> Menu {
@@ -53,9 +53,9 @@ impl Main {
 
     fn part_menu(&self, at: Point<Pixels>, board: &Entity<Board>, part: Part, whole: bool, cx: &Context<Self>) -> Menu {
         if part == Part::Align {
-            return Menu { at, entries: list(&["table.align.left", "table.align.center", "table.align.right"], cx) };
+            return Menu::new(at, list(&["table.align.left", "table.align.center", "table.align.right"], cx));
         }
-        let Some((table, spot)) = board.read(cx).here() else { return Menu { at, entries: Vec::new() } };
+        let Some((table, spot)) = board.read(cx).here() else { return Menu::new(at, Vec::new()) };
         let style = table.grid.style(spot);
         let own = board.clone();
         let mut entries = vec![
@@ -89,7 +89,7 @@ impl Main {
             let dots = FILLS.iter().map(|(name, color)| (gpui::rgb(*color).into(), now == *name, act(name.to_string()))).collect();
             entries.push(Entry::Dots(dots));
             entries.push(Entry::Check { icon: "x", title: t("No color").into(), on: now.is_empty(), act: act(String::new()) });
-            return Menu { at, entries };
+            return Menu::new(at, entries);
         }
         let mut add = |icon: &'static str, title: String, on: bool, value: String| entries.push(Entry::Check { icon, title, on, act: act(value) });
         let now = style.format.unwrap_or_default();
@@ -100,6 +100,6 @@ impl Main {
         let base = if now.is_empty() { "0" } else { &now };
         add("plus", t("More decimals").into(), false, with_places(base, places(base) + 1));
         add("minus", t("Fewer decimals").into(), false, with_places(base, places(base).saturating_sub(1)));
-        Menu { at, entries }
+        Menu::new(at, entries)
     }
 }

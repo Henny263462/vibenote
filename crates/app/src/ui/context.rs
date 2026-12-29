@@ -66,11 +66,14 @@ impl Main {
                 entries.push(Entry::of("book.convert", cx));
             }
         }
-        Menu { at, entries }
+        Menu::new(at, entries)
     }
 
     pub(super) fn board_menu(&self, at: Point<Pixels>, entity: &Entity<Board>, cx: &Context<Self>) -> Menu {
         let board = entity.read(cx);
+        if let Some(fixes) = &board.fixes {
+            return self.fix_menu(at, entity, fixes, cx);
+        }
         let mut ids: Vec<&'static str> = Vec::new();
         if board.aimed.is_some() {
             ids.extend(["file.open", "file.reveal"]);
@@ -78,10 +81,10 @@ impl Main {
                 ids.push("file.switch");
             }
             ids.extend(["|", "file.remove"]);
-            return Menu { at, entries: list(&ids, cx) };
+            return Menu::new(at, list(&ids, cx));
         }
         if board.charted.is_some() {
-            return Menu { at, entries: list(&["chart.edit", "chart.text", "|", "chart.delete"], cx) };
+            return Menu::new(at, list(&["chart.edit", "chart.text", "|", "chart.delete"], cx));
         }
         if board.picked_file().is_some() {
             ids.extend(["file.open", "file.reveal", "|"]);
@@ -105,7 +108,7 @@ impl Main {
                 ids.extend(["|", "pick.unlock"]);
             }
         }
-        Menu { at, entries: list(&ids, cx) }
+        Menu::new(at, list(&ids, cx))
     }
 
     pub(super) fn file_menu(&self, at: Point<Pixels>, board: &Entity<Board>, paths: &[PathBuf], spot: Option<Spot>) -> Menu {
@@ -123,7 +126,7 @@ impl Main {
                 board.update(cx, |board, cx| board.add_as(paths.clone(), spot, how, cx));
             }));
         }
-        Menu { at, entries }
+        Menu::new(at, entries)
     }
 
     pub(super) fn strip_menu(&self, at: Point<Pixels>, strip: &'static str, cx: &Context<Self>) -> Menu {
@@ -150,7 +153,7 @@ impl Main {
         entries.push(Entry::new("restore", t("Restore defaults"), move |_, _, cx| {
             book(cx).update(cx, |book, cx| book.set(cx, |saved| strips::reset(saved, strip)));
         }));
-        Menu { at, entries }
+        Menu::new(at, entries)
     }
 
     pub(super) fn rest_menu(&self, at: Point<Pixels>, board: &Entity<Board>, ids: &[&'static str], cx: &Context<Self>) -> Menu {
@@ -168,7 +171,7 @@ impl Main {
                 _ => entries.push(Entry::of(id, cx)),
             }
         }
-        Menu { at, entries }
+        Menu::new(at, entries)
     }
 
     pub(super) fn more_menu(&self, at: Point<Pixels>, cx: &Context<Self>) -> Menu {
@@ -179,7 +182,7 @@ impl Main {
             ids.extend(["|", "page.free"]);
         }
         ids.extend(["|", "page.template", "page.history", "page.markdown", "page.html", "page.reveal", "|", "page.delete"]);
-        Menu { at, entries: list(&ids, cx) }
+        Menu::new(at, list(&ids, cx))
     }
 }
 

@@ -58,6 +58,8 @@ impl Board {
         }
         if text == " " && !mark {
             self.work_out(start, cx);
+        } else if matches!(text, "\"" | "'") && !mark {
+            self.curl(start, cx);
         }
     }
 

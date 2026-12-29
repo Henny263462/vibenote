@@ -1,5 +1,6 @@
 use super::Ask;
 use super::import::Import;
+use super::menu::Entry;
 use super::palette::Palette;
 use super::trash::Trash;
 use super::window::Main;
@@ -60,6 +61,25 @@ impl Main {
         let view = cx.new(Trash::new);
         window.focus(&self.focus, cx);
         self.lay_over(view, window, cx);
+    }
+
+    pub(super) fn menu_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(menu) = self.menu.as_mut().filter(|_| !event.keystroke.modifiers.modified()) else { return };
+        match event.keystroke.key.as_str() {
+            "escape" => self.menu = None,
+            "down" => menu.step(true),
+            "up" => menu.step(false),
+            "enter" => {
+                let Some(act) = menu.mark.and_then(|mark| menu.entries[mark].act().cloned()) else { return };
+                if matches!(menu.mark.map(|mark| &menu.entries[mark]), Some(Entry::Row { .. })) {
+                    self.menu = None;
+                }
+                act(self, window, cx);
+            }
+            _ => return,
+        }
+        cx.stop_propagation();
+        cx.notify();
     }
 
     pub(super) fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {

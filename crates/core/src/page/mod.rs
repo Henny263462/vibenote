@@ -122,7 +122,12 @@ impl Page {
     pub fn is_changed(&self) -> bool {
         self.live_texts() != self.disk.texts
             || !Arc::ptr_eq(&self.strokes, &self.disk.strokes) && self.strokes != self.disk.strokes
-            || self.disk.layout.as_ref().is_none_or(|old| old.items != self.layout.items || old.background != self.layout.background)
+            || self.disk.layout.as_ref().is_none_or(|old| !self.is_like(old))
+    }
+
+    fn is_like(&self, old: &Layout) -> bool {
+        let language = |layout: &Layout| layout.rest.get(leaf::LANGUAGE).cloned();
+        old.items == self.layout.items && old.background == self.layout.background && language(old) == language(&self.layout)
     }
 
     fn live_texts(&self) -> BTreeMap<String, Arc<str>> {

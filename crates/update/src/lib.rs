@@ -6,7 +6,7 @@ mod swap;
 mod tests;
 
 pub use entry::note;
-pub use fetch::{Count, fetch, look};
+pub use fetch::{Count, fetch, look, pull};
 pub use pick::{Channel, Offer};
 pub use semver::Version;
 pub use swap::{beside, swap, sweep};

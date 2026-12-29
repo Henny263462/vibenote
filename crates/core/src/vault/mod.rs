@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use vibenote_lang::tf;
 
 const GUIDE: &str = include_str!("../../assets/AGENTS.md");
-const OLD: [&str; 2] = [include_str!("../../assets/agents-1.md"), include_str!("../../assets/agents-2.md")];
+const OLD: [&str; 3] = [include_str!("../../assets/agents-1.md"), include_str!("../../assets/agents-2.md"), include_str!("../../assets/agents-3.md")];
 
 #[derive(Clone, Debug)]
 pub struct Vault {

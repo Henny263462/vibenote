@@ -6,6 +6,7 @@ pub struct Front {
     pub created: Option<String>,
     pub paper: Paper,
     pub width: Option<f32>,
+    pub language: Option<String>,
 }
 
 const LINE: &str = "---";
@@ -54,6 +55,7 @@ impl Front {
                 Ok(width) if (100. ..10_000.).contains(&width) => self.width = Some(width),
                 _ => return false,
             },
+            "lang" if is_language(value) => self.language = Some(value.into()),
             _ => return false,
         }
         true
@@ -76,6 +78,9 @@ impl Front {
         if let Some(width) = self.width {
             own.push_str(&format!("width: {width}\n"));
         }
+        if let Some(language) = &self.language {
+            own.push_str(&format!("lang: {language}\n"));
+        }
         if own.is_empty() {
             return text.into();
         }
@@ -84,6 +89,12 @@ impl Front {
             None => format!("{LINE}\n{own}{LINE}\n{text}"),
         }
     }
+}
+
+fn is_language(value: &str) -> bool {
+    let mut parts = value.split('-');
+    let first = parts.next().is_some_and(|part| (2..=4).contains(&part.len()) && part.bytes().all(|byte| byte.is_ascii_lowercase()));
+    first && parts.all(|part| (2..=8).contains(&part.len()) && part.bytes().all(|byte| byte.is_ascii_alphanumeric()))
 }
 
 fn reads(inner: &str) -> bool {

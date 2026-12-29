@@ -30,6 +30,7 @@ vibenote-dig = { path = "../dig" }
 vibenote-core = { path = "../core" }
 vibenote-import = { path = "../import" }
 vibenote-lang = { path = "../lang" }
+vibenote-spell = { path = "../spell" }
 vibenote-update = { path = "../update" }
 unicode-normalization = "0.1"
 windows-sys = { version = "0.61", features = [

@@ -17,7 +17,7 @@ For Windows 10 and 11, 64-bit:
 - [VibeNote-Setup.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote-Setup.exe) installs it for your account, without administrator rights. You get a start menu entry and can remove it in the Windows settings. Your notebooks stay when you do.
 - [VibeNote.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe) is the portable version: one file that runs from anywhere.
 
-Version 0.1.0 is older than this text. Files, charts, calculating, presenting and the one-file pages are only in the [dev builds](https://github.com/Henny263462/vibenote/releases) until the next release.
+Version 0.1.0 is older than this text. Files, charts, calculating, presenting, the tool tabs, the spelling check and the one-file pages are only in the [dev builds](https://github.com/Henny263462/vibenote/releases) until the next release.
 
 The files are not signed, so Windows may warn you on the first start. Choose "More info" and then "Run anyway" if you trust them, or [build it yourself](#build).
 
@@ -32,7 +32,7 @@ Under Settings, Updates you can turn this off or change the channel:
 | Dev | A new build after every push to `main`. It may have bugs. Also under [Releases](https://github.com/Henny263462/vibenote/releases) |
 
 If you go back from Dev to Release, you keep your build until a newer release is out. Version 0.1.0 cannot update itself yet, so load the next one by hand.
-The check asks GitHub for the list of versions and sends nothing about you or your notes. A program you built yourself does not update.
+The check asks GitHub for the list of versions and sends nothing about you or your notes. Spelling dictionaries also come from GitHub, but only when you choose one. A program you built yourself does not update.
 
 ## What it does
 
@@ -48,6 +48,13 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Formula editor with buttons for fractions, roots, integrals, Greek letters and more. You can also just type `sqrt`, `pi` or `/`. The page keeps plain LaTeX
 - `[[Links]]` with completion, `![[embeds]]`, `#tags`, aliases; renaming a page updates every link to it
 - `/` opens a menu for everything you can insert
+
+**Spelling**
+- Checks while you type, without the internet. Right-click a marked word for suggestions or to add it to your dictionary, or go from mistake to mistake with `F7`
+- German and English on the same page: VibeNote finds the language of every paragraph. You can also set one for a page
+- Uses the languages of Windows and loads 21 more dictionaries on request
+- Marks repeated words, double spaces and small letters after a sentence, and turns straight quotes into the right ones for the language
+- Leaves code, formulas and links alone. It does not check grammar
 
 **Tables and charts**
 - Right-click a table to turn it into an advanced one: formulas such as `=SUM(B2:B5)`, number formats, cell colours, sorting, totals. Click or drag cells to put them into a formula
@@ -77,7 +84,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Every command in one palette (`Ctrl P`), every shortcut can be changed
 
 **Yours to arrange**
-- One tool bar with modes for text, drawing, inserting and viewing; right-click it to choose what it shows
+- Tabs for Start, Insert, Draw, Review and View with their tools below, and one more while you are in a table. Right-click the tools to choose what is shown, double-click a tab to fold them away
 - Dark and light, ten accent colours, six background tones
 - Touch: move with one finger, zoom with two, hold for the menu
 
@@ -141,7 +148,8 @@ Neither exists yet. The documents describe the plan.
 | --- | --- |
 | `crates/core` | Files, pages, Markdown, text editing, search, ink, calculating, formulas. No window, fully tested |
 | `crates/dig` | Text and pages of PDF and Office files |
-| `crates/lang` | The languages. One JSON file for each |
+| `crates/lang` | The languages of the interface. One JSON file for each |
+| `crates/spell` | Spelling: finds words and languages, asks Windows or a dictionary, own rules |
 | `crates/import` | Import from Obsidian and OneNote. Reads OneNote files with [onenote_parser](https://github.com/msiemens/onenote.rs) |
 | `crates/update` | Finds, loads and installs new versions |
 | `crates/app` | The program |

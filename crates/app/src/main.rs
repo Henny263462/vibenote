@@ -17,6 +17,7 @@ mod pointer;
 mod renew;
 mod saved;
 mod sheet;
+mod speller;
 mod strips;
 mod theme;
 mod tones;
@@ -36,6 +37,7 @@ fn main() {
         assets::load_fonts(cx);
         Book::install(cx);
         renew::Renew::install(cx);
+        speller::Speller::install(cx);
         if let Some(folder) = folder {
             book(cx).update(cx, |book, cx| book.open(&folder, cx));
         }

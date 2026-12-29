@@ -171,3 +171,22 @@ fn history_follows_a_new_name() {
     page.return_to(&versions[0]).unwrap();
     assert_eq!(&*page.texts[""], "alt");
 }
+
+#[test]
+fn keeps_the_language_of_a_page() {
+    let (_keep, vault) = vault(&[("A.md", "Hallo"), ("B.md", "---\nlang: Klingon 1\n---\nHallo")]);
+    let mut page = Page::load(&vault, "A.md").unwrap();
+    assert_eq!(page.language(), None);
+    page.speak(Some("en-US"));
+    assert!(page.is_changed());
+    page.save(&vault).unwrap();
+    assert!(files::read_text(&vault.at("A.md")).unwrap().contains("lang: en-US\n"));
+    let mut page = Page::load(&vault, "A.md").unwrap();
+    assert_eq!((page.language(), &*page.texts[""]), (Some("en-US"), "Hallo"));
+    page.speak(None);
+    page.save(&vault).unwrap();
+    assert!(!files::read_text(&vault.at("A.md")).unwrap().contains("lang"));
+    let other = Page::load(&vault, "B.md").unwrap();
+    assert_eq!(other.language(), None);
+    assert!(other.texts[""].contains("lang: Klingon 1"));
+}

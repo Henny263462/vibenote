@@ -24,6 +24,7 @@ mod run;
 mod screen;
 mod show;
 mod signs;
+mod spelling;
 mod stage;
 mod strip;
 mod strokes;
@@ -39,12 +40,14 @@ pub use attach::{How, launch};
 pub use edit::{Edit, Place};
 pub use mouse::Drag;
 pub use pick::Picked;
+pub use spelling::Fixes;
 pub use suggest::Suggest;
 pub use view::View;
 
 use crate::book::{Book, Told, book};
 use crate::pictures::Pictures;
 use crate::sheet::{Shapes, Sheet};
+use crate::speller::speller;
 use crate::strips::Mode;
 use gpui::{App, Bounds, Context, Entity, EventEmitter, FocusHandle, Focusable, Pixels, Point, SharedString, Subscription, Task, Window};
 use std::collections::{BTreeMap, HashMap};
@@ -125,6 +128,8 @@ pub struct Board {
     pub aimed: Option<attach::Aimed>,
     pub find: Option<find::Find>,
     pub show: Option<show::Show>,
+    pub fixes: Option<Fixes>,
+    slips: HashMap<String, spelling::Seen>,
     settle: bool,
     pulse: Option<Task<()>>,
     saving: Option<Task<()>>,
@@ -145,6 +150,7 @@ impl Board {
         let (focus, book) = (cx.focus_handle(), book(cx));
         let watch = vec![
             cx.observe(&book, |_, _, cx| cx.notify()),
+            cx.observe(&speller(cx), |_, _, cx| cx.notify()),
             cx.subscribe(&book, |board, _, told: &Told, cx| board.hear(told, cx)),
             cx.on_focus(&focus, window, |board, _, cx| board.beat(cx)),
             cx.on_blur(&focus, window, |board, _, cx| {
@@ -193,6 +199,8 @@ impl Board {
             aimed: None,
             find: None,
             show: None,
+            fixes: None,
+            slips: HashMap::new(),
             settle: false,
             pulse: None,
             saving: None,

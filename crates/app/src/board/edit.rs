@@ -21,6 +21,7 @@ pub struct Edit {
     pub buffer: Buffer,
     pub marked: Option<Range<usize>>,
     pub goal: Option<Pixels>,
+    pub fresh: bool,
 }
 
 impl Board {
@@ -44,7 +45,7 @@ impl Board {
         };
         buffer.go(at, false);
         self.picked.clear();
-        self.edit = Some(Edit { place, buffer, marked: None, goal: None });
+        self.edit = Some(Edit { place, buffer, marked: None, goal: None, fresh: false });
         self.lit = true;
         cx.notify();
     }
@@ -83,6 +84,7 @@ impl Board {
         }
         edit.goal = None;
         let changed = old.0 != edit.buffer.text;
+        edit.fresh = changed && typing;
         if changed && edit.place != Place::Title {
             if let Place::Fresh(spot) = edit.place {
                 self.keep_past(false);

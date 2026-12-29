@@ -274,6 +274,7 @@ impl Render for Main {
             .text_size(px(14.))
             .line_height(px(20.))
             .track_focus(&self.focus)
+            .capture_key_down(cx.listener(Self::menu_key))
             .on_key_down(cx.listener(Self::key))
             .child(self.header(ready, window, cx))
             .map(|page| if ready { page.child(body) } else { page.child(self.welcome.clone()) })

@@ -185,7 +185,7 @@ impl Board {
             Over::Nothing => self.start(Place::Fresh(snap(self.spot(at))), 0, cx),
             _ => {}
         }
-        cx.emit(Said::Menu(at));
+        self.open_menu(at, cx);
     }
 
     pub(super) fn moved(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {

@@ -4,6 +4,7 @@ use super::widgets::{heading, icon};
 use super::window::Main;
 use crate::book::book;
 use crate::renew::{VERSION, renew};
+use crate::speller::speller;
 use crate::theme::{Colors, FONT, colors};
 use gpui::{
     AnyWindowHandle, Bounds, Context, Div, Entity, EventEmitter, FocusHandle, FontWeight, SharedString, Subscription, TitlebarOptions, Window,
@@ -15,6 +16,7 @@ use vibenote_lang::t;
 const PARTS: &[(&str, &str)] = &[
     ("palette", "Appearance"),
     ("keyboard", "Keyboard"),
+    ("spell", "Spelling"),
     ("download", "Updates"),
     ("plug", "Extensions"),
     ("sync", "Sync"),
@@ -26,7 +28,7 @@ pub struct Settings {
     pub(super) catch: Option<&'static str>,
     pub(super) clash: Option<(&'static str, String)>,
     pub(super) focus: FocusHandle,
-    _watch: [Subscription; 2],
+    _watch: [Subscription; 3],
 }
 
 pub struct Desk {
@@ -39,7 +41,11 @@ impl EventEmitter<Ask> for Settings {}
 
 impl Settings {
     pub fn new(part: usize, cx: &mut Context<Self>) -> Self {
-        let watch = [cx.observe(&renew(cx), |_, _, cx| cx.notify()), cx.observe(&book(cx), |_, _, cx| cx.notify())];
+        let watch = [
+            cx.observe(&speller(cx), |_, _, cx| cx.notify()),
+            cx.observe(&renew(cx), |_, _, cx| cx.notify()),
+            cx.observe(&book(cx), |_, _, cx| cx.notify()),
+        ];
         Self { part, catch: None, clash: None, focus: cx.focus_handle(), _watch: watch }
     }
 
@@ -78,8 +84,9 @@ impl Settings {
         match self.part {
             0 => self.look(c, cx),
             1 => self.keys(c, cx),
-            2 => self.updates(c, cx),
-            3 => self.text(
+            2 => self.spelling(c, cx),
+            3 => self.updates(c, cx),
+            4 => self.text(
                 &[
                     t("Extensions come in a later version."),
                     t("The plan is small WebAssembly modules that run isolated and only get what you allow: their own commands, page views, code blocks and imports."),
@@ -87,7 +94,7 @@ impl Settings {
                 ],
                 c,
             ),
-            4 => self.text(
+            5 => self.text(
                 &[
                     t("Sync between devices comes in a later version, with a server you can host yourself."),
                     t("Your notebook is a normal folder. Until then every service that syncs folders works. VibeNote notices outside changes and does not overwrite them."),
@@ -100,7 +107,7 @@ impl Settings {
                     &format!("VibeNote {VERSION}"),
                     t("Free software under the AGPL 3.0, written entirely in Rust."),
                     t("Fonts: Inter and JetBrains Mono (SIL Open Font License). Icons: Lucide (ISC)."),
-                    t("VibeNote only asks GitHub for new versions. You can turn that off under Updates. Your notes never leave this computer."),
+                    t("VibeNote only asks GitHub for new versions, which you can turn off under Updates, and for dictionaries when you download one. Your notes never leave this computer."),
                 ],
                 c,
             ),
