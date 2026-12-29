@@ -108,7 +108,7 @@ impl Lay<'_, '_> {
 
     pub(super) fn single(&mut self, line: &Line, left: Pixels) {
         let c = self.desk.colors;
-        let free = Cast::plain(c.text.into());
+        let free = Cast { joint: true, ..Cast::plain(c.text.into()) };
         let plain = Cast { align: self.align, ..free };
         let step = |depth: u8, desk: &Desk| left + desk.px(24.) * (depth as f32 + 1.);
         match &line.block {

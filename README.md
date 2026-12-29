@@ -59,6 +59,10 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Marks repeated words, double spaces and small letters after a sentence, and turns straight quotes into the right ones for the language
 - Leaves code, formulas and links alone. It does not check grammar
 
+**Learning**
+- Write `question :: answer` anywhere and you have a flashcard. `:::` asks in both directions, a line with only `?` splits longer cards, and on pages tagged `#cards` highlighted words become gaps. It is the format of the Spaced Repetition plugin for Obsidian
+- `F4` asks what is due, for the notebook, a section or a page. VibeNote plans the next time for each card with FSRS, the method newer versions of Anki use. Cards show formulas, pictures, tables and code
+
 **Tables and charts**
 - Right-click a table to turn it into an advanced one: formulas such as `=SUM(B2:B5)`, number formats, cell colours, sorting, totals. Click or drag cells to put them into a formula
 - Cells copied from Excel arrive as a table

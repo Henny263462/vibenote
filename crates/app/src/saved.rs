@@ -82,6 +82,7 @@ pub struct Saved {
     pub flipped: BTreeSet<String>,
     pub slim: bool,
     pub share: f32,
+    pub fresh: usize,
     pub spelling: Spelling,
     pub quills: Vec<Quill>,
     pub quill: usize,
@@ -115,6 +116,7 @@ impl Default for Saved {
             flipped: BTreeSet::new(),
             slim: false,
             share: 0.5,
+            fresh: 20,
             spelling: Spelling::default(),
             quills: vec![
                 quill(Nib::Pen, "auto", 2.5),

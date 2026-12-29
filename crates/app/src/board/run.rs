@@ -131,6 +131,12 @@ impl Board {
             "insert.code" => block(self, "```\n\n```", 4, cx),
             "insert.math" => self.make_formula(true, cx),
             "insert.line" => block(self, "---\n", 4, cx),
+            "insert.card" if self.edit.as_ref().is_some_and(|edit| !edit.buffer.range().is_empty()) => self.alter(true, cx, |buffer| {
+                let end = buffer.range().end;
+                buffer.go(end, false);
+                buffer.insert(" :: ");
+            }),
+            "insert.card" => block(self, " :: ", 0, cx),
             "insert.callout" => block(self, "> [!info] ", 10, cx),
             "text.up" => self.alter(false, cx, |buffer| buffer.move_lines(false)),
             "text.down" => self.alter(false, cx, |buffer| buffer.move_lines(true)),

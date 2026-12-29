@@ -1,5 +1,6 @@
 use super::Ask;
 use super::import::Import;
+use super::learn::Learn;
 use super::menu::Entry;
 use super::palette::Palette;
 use super::press::Press;
@@ -74,6 +75,12 @@ impl Main {
         let page = page.or_else(|| Page::load(book(cx).read(cx).vault.as_ref()?, &path).ok()).filter(|_| !whole);
         let view = cx.new(|cx| Press::new(path, page, window, cx));
         window.focus(&self.focus, cx);
+        self.lay_over(view, window, cx);
+    }
+
+    pub(super) fn learn(&mut self, path: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_boards(cx);
+        let view = cx.new(|cx| Learn::new(path.as_deref(), window, cx));
         self.lay_over(view, window, cx);
     }
 

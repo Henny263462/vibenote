@@ -1,3 +1,4 @@
+use crate::cards::{self, Card};
 use crate::files;
 use crate::markdown::{Block, Target, lines, pieces};
 use crate::model::{Kind, LAYOUT, Layout};
@@ -51,6 +52,7 @@ pub struct Note {
     pub tags: Vec<String>,
     pub aliases: Vec<String>,
     pub todos: Vec<Todo>,
+    pub cards: Vec<Card>,
     pub titles: Vec<Title>,
     pub changed: Option<SystemTime>,
     pub(super) stamp: u64,
@@ -106,6 +108,7 @@ impl Note {
             tags: Vec::new(),
             aliases: Vec::new(),
             todos: Vec::new(),
+            cards: Vec::new(),
             titles: Vec::new(),
             changed: None,
             stamp,
@@ -177,6 +180,8 @@ impl Note {
                 }
             }
         }
+        let blanks = cards::has_tag(&self.tags);
+        self.cards = parts.iter().flat_map(|part| cards::find(&part.text, &part.src, blanks)).collect();
         self.parts = parts;
         self.body = Body::new(rows);
     }

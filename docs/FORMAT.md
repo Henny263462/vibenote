@@ -213,6 +213,21 @@ Lines VibeNote does not know stay in the file. The German names of types and sty
 
 A code block with the language `mermaid` is drawn as a [Mermaid](https://mermaid.js.org) diagram, as on GitHub and in Obsidian: flowcharts, sequence, class and state diagrams, mind maps, timelines, schedules and more. If a line is wrong, VibeNote names it below the block.
 
+### Flashcards
+
+```markdown
+der Hund :: the dog
+le chien ::: the dog
+
+What is the derivative of $x^2$?
+?
+$2x$
+```
+
+`::` asks for the right side, `:::` for both sides. A line with only `?` splits the paragraph above from the paragraph below, `??` asks both ways. An empty line ends the card. On pages with the tag `#cards`, `#flashcards` or `#karten`, every `==highlighted==` word of a line is a gap to fill. The Spaced Repetition plugin for Obsidian reads the same cards.
+
+What you know is not in your pages but in `.vibenote/cards.json`: for each card the next date and the values of [FSRS](https://github.com/open-spaced-repetition). The key of a card comes from its text. If you change only the question or only the answer, the card keeps its history.
+
 ### Results in the text
 
 `1+2=` and a space writes the answer into the text. The file then holds `1+2= 3`, nothing is hidden.

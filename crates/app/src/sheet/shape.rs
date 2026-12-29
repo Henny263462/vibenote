@@ -16,11 +16,12 @@ pub struct Cast {
     pub color: Hsla,
     pub struck: bool,
     pub align: Align,
+    pub joint: bool,
 }
 
 impl Cast {
     pub fn plain(color: Hsla) -> Self {
-        Self { mono: false, weight: 400., size: 15., high: 24., color, struck: false, align: Align::Left }
+        Self { mono: false, weight: 400., size: 15., high: 24., color, struck: false, align: Align::Left, joint: false }
     }
 
     pub fn heading(level: u8, color: Hsla) -> Self {
@@ -93,7 +94,8 @@ impl Desk<'_> {
 
     pub fn stand_in(&mut self, text: &str, long: Option<usize>, cast: Cast, width: Option<Pixels>, mode: Mode) -> Rc<Shaped> {
         let mut hasher = DefaultHasher::new();
-        (text, long, cast.mono, cast.weight.to_bits(), cast.size.to_bits(), cast.struck, mode as u8, cast.align as u8, self.stage).hash(&mut hasher);
+        (text, long, cast.mono, cast.weight.to_bits(), cast.size.to_bits(), cast.struck, mode as u8, cast.align as u8, cast.joint, self.stage)
+            .hash(&mut hasher);
         (width.map(|width| width.as_f32().to_bits()), self.zoom.to_bits(), self.letters.to_bits(), self.colors.dark, self.names, self.font)
             .hash(&mut hasher);
         [cast.color.h, cast.color.s, cast.color.l, cast.color.a].map(f32::to_bits).hash(&mut hasher);
@@ -121,6 +123,7 @@ impl Desk<'_> {
         } else {
             pieces(text)
         };
+        let joint = if cast.joint && mode == Mode::Hide { vibenote_core::cards::joint(text) } else { None };
         for piece in list {
             let run = self.run(&piece, cast);
             if piece.tag || piece.mark && mode == Mode::Hide || piece.style.note && self.stage {
@@ -135,6 +138,15 @@ impl Desk<'_> {
                 formulas.push((press.text.len(), image, area, drop));
                 high = high.max(area.height + self.px(6.));
                 press.add(piece.range, &"\u{a0}".repeat(count), true, run);
+                continue;
+            }
+            if let Some((range, both)) = joint.clone().filter(|(range, _)| piece.range.start <= range.start && range.end <= piece.range.end) {
+                press.add(piece.range.start..range.start, &text[piece.range.start..range.start], false, run.clone());
+                let sign = if both { "↔" } else { "→" };
+                let pad = |on: bool| if on { "" } else { " " };
+                let sign = format!("{}{sign}{}", pad(text[..range.start].ends_with(' ')), pad(text[range.end..].starts_with(' ')));
+                press.add(range.clone(), &sign, true, TextRun { color: self.colors.accent.into(), ..run.clone() });
+                press.add(range.end..piece.range.end, &text[range.end..piece.range.end], false, run);
                 continue;
             }
             let start = press.text.len();

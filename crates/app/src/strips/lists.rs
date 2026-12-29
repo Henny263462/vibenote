@@ -8,6 +8,7 @@ pub const RIGHT: &[Item] = &[
     ("app.search", false),
     ("app.open", true),
     ("app.graph", true),
+    ("cards.learn", true),
     ("app.look", false),
     ("view.present", false),
     ("view.full", false),
@@ -79,6 +80,7 @@ pub const INSERT: &[Item] = &[
     ("insert.code", true),
     ("insert.callout", true),
     ("insert.fold", true),
+    ("insert.card", true),
     (SPREAD, true),
     ("insert.contents", true),
     ("insert.line", true),
@@ -122,6 +124,9 @@ pub const REVIEW: &[Item] = &[
     ("text.replace", true),
     (SPLIT, true),
     ("page.history", true),
+    (SPLIT, true),
+    ("cards.learn", true),
+    ("cards.page", false),
 ];
 
 pub const TABLE: &[Item] = &[
@@ -162,6 +167,9 @@ const LABELS: &[(&str, &str)] = &[
     ("insert.callout", "Note box"),
     ("insert.line", "Divider"),
     ("insert.fold", "Section"),
+    ("insert.card", "Flashcard"),
+    ("cards.learn", "Learn"),
+    ("cards.page", "Learn this page"),
     ("insert.contents", "Contents"),
     (SPREAD, "Columns"),
     ("insert.date", "Date"),

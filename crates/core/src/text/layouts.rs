@@ -109,9 +109,9 @@ fn builds_and_changes_columns() {
 
 #[test]
 fn folds_open_and_shut() {
-    assert_eq!(after("> [!tip] a|", |b| drop(b.fold(3))), "> [!tip]- a|");
-    assert_eq!(after("> [!tip]- a|", |b| drop(b.fold(3))), "> [!tip]+ a|");
-    assert_eq!(after("> [!tip]+ a\n> b|\nc", |b| drop(b.fold(3))), "> [!tip]- a|\n> b\nc");
+    assert_eq!(after("> [!tip] a|", |b| _ = b.fold(3)), "> [!tip]- a|");
+    assert_eq!(after("> [!tip]- a|", |b| _ = b.fold(3)), "> [!tip]+ a|");
+    assert_eq!(after("> [!tip]+ a\n> b|\nc", |b| _ = b.fold(3)), "> [!tip]- a|\n> b\nc");
     assert_eq!(after("|a\nb|", |b| b.fold_rows("T")), "> [!section]+ |T|\n> a\n> b");
 }
 

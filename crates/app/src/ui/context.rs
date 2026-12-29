@@ -60,6 +60,12 @@ impl Main {
                 entries.push(Entry::Icons(own()));
             }
             let path = own();
+            let base = path.as_str();
+            let inside = |other: &str| other == base || other.strip_prefix(base).is_some_and(|rest| rest.starts_with('/'));
+            if shelf.index.notes.values().any(|note| !note.cards.is_empty() && inside(&note.path)) {
+                let path = own();
+                entries.push(Entry::new("cards", t("Learn flashcards"), move |main, window, cx| main.learn(Some(path.clone()), window, cx)));
+            }
             entries.push(Entry::new("print", t("Print or save as PDF"), move |main, window, cx| main.print(path.clone(), window, cx)));
             entries.push(reveal(own()));
             entries.push(Entry::Split);

@@ -1,4 +1,5 @@
 pub mod calc;
+pub mod cards;
 pub mod chart;
 pub mod diagram;
 pub mod export;

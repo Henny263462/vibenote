@@ -75,6 +75,8 @@ impl Main {
                 book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.look = look));
                 theme::apply(window, cx);
             }
+            "cards.learn" => self.learn(None, window, cx),
+            "cards.page" => self.learn(self.here(cx), window, cx),
             "app.graph" => self.net(window, cx),
             "spell.language" => self.menu = self.language_menu(window.mouse_position(), cx),
             "view.twin" => self.flip_pair(window, cx),
