@@ -73,7 +73,7 @@ impl Board {
     }
 
     fn is_free(&self, item: &Item) -> bool {
-        item.kind != Kind::Ink && !item.locked && !self.page.is_main(&item.id)
+        item.kind != Kind::Ink && !item.locked
     }
 
     pub fn pick_all(&mut self, cx: &mut Context<Self>) {

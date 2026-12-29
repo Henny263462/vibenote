@@ -60,7 +60,7 @@ fn turns_a_canvas_into_a_free_page() {
     obsidian(&vault, &source, &Count::default()).unwrap();
     let page = Page::load(&vault, "Mein Vault/Mathe/Karte.md").unwrap();
     let texts: Vec<&str> = page.layout.items.iter().filter_map(|item| page.text(item)).map(|text| &**text).collect();
-    assert_eq!(texts, ["", "Plan", "# Start\nlos", "![[Mathe/Ableitung]]", "https://example.org", "dann"]);
+    assert_eq!(texts, ["Plan", "# Start\nlos", "![[Mathe/Ableitung]]", "https://example.org", "dann"]);
     let image = page.layout.items.iter().find(|item| item.kind == Kind::Image).unwrap();
     assert_eq!((image.x, image.w), (440., Some(300.)));
     assert!(image.src == "Bilder/foto.png");

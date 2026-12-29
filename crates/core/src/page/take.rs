@@ -1,4 +1,4 @@
-use super::{DOC_WIDTH, MAIN, Page};
+use super::{MAIN, Page};
 use crate::model::{Item, Kind};
 use crate::refs::swap;
 use crate::vault::{Form, Vault, join, split};
@@ -49,8 +49,8 @@ impl Page {
         let mut carry = Carry { vault, source, done, failed: None };
         self.layout.background = source.layout.background;
         self.strokes = source.strokes.clone();
-        self.layout.items.retain(|item| item.id == MAIN);
-        self.texts.retain(|src, _| src.is_empty());
+        self.layout.items.clear();
+        self.texts.clear();
         let mut items: Vec<&Item> = source.layout.items.iter().filter(|item| item.kind != Kind::Ink).collect();
         items.sort_by_key(|item| item.z);
         let main = match source.form {
@@ -60,7 +60,7 @@ impl Page {
                 let near =
                     items.iter().filter(|item| item.kind == Kind::Text && !item.locked && item.x.abs() <= 80. && (-40. ..=120.).contains(&item.y));
                 near.min_by(|a, b| a.y.total_cmp(&b.y)).copied().filter(|main| {
-                    let right = main.x + main.w.unwrap_or(DOC_WIDTH);
+                    let right = main.x + source.limit(main);
                     items.iter().all(|item| item.id == main.id || item.locked || item.x > right || item.y < main.y)
                 })
             }
@@ -76,10 +76,8 @@ impl Page {
             });
             if main.is_some_and(|main| main.id == item.id) {
                 self.texts.insert(String::new(), text.unwrap_or_default());
-                let wide = item.w.unwrap_or(DOC_WIDTH);
-                if let Some(own) = self.item_mut(MAIN) {
-                    own.w = Some(wide);
-                }
+                let (x, y) = if own { (0., 0.) } else { (item.x, item.y) };
+                self.layout.items.push(Item { x, y, w: item.w, locked: item.locked, ..super::leaf::main_item() });
                 continue;
             }
             let mut new = Item { id: self.fresh(), x: item.x - shift[0], y: item.y - shift[1], z: self.top() + 1, ..item.clone() };

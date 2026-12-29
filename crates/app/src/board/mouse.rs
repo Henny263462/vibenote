@@ -6,7 +6,6 @@ use crate::sheet::Act;
 use gpui::{Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, Window, point, px};
 use vibenote_core::ink::{Frame, Spot, far};
 use vibenote_core::model::Kind;
-use vibenote_core::page::MAIN;
 
 pub enum Drag {
     Pan { from: Point<Pixels>, at: Spot },
@@ -119,7 +118,6 @@ impl Board {
                     None => {}
                 }
             }
-            _ if self.near_main(spot) && !keep => self.press_text(Place::Item(MAIN.into()), event, cx),
             _ => self.drag = Some(Drag::Marquee { from: spot, to: spot, keep }),
         }
     }
@@ -181,8 +179,7 @@ impl Board {
             Over::Grip(id) | Over::Thing(id) if !self.picked.items.contains(&id) => self.pick_item(&id, false, cx),
             Over::Stroke(id) => self.pick_stroke(&id, false, cx),
             Over::Hot(id, act) => self.aim_at(&id, &act, at, cx),
-            Over::Nothing if self.near_main(self.spot(at)) => self.begin_text(cx),
-            Over::Nothing => self.start(Place::Fresh(snap(self.spot(at))), 0, cx),
+            Over::Nothing => self.begin_at(at, cx),
             _ => {}
         }
         self.open_menu(at, cx);
@@ -258,7 +255,7 @@ impl Board {
         match self.drag.take() {
             Some(Drag::Marquee { from, keep, .. }) if far(from, spot) * z > 5. => self.pick_frame(&Frame::between(from, spot), keep, cx),
             Some(Drag::Marquee { keep: true, .. }) => {}
-            Some(Drag::Marquee { from, .. }) => self.start(Place::Fresh(snap(from)), 0, cx),
+            Some(Drag::Marquee { from, .. }) => self.begin_at(self.dot(from), cx),
             Some(Drag::Lasso(spots)) if spots.len() > 2 => self.pick_loop(&spots, cx),
             Some(Drag::Draw(draw)) => self.end_draw(draw, cx),
             Some(Drag::Rub { hit, .. }) => {
@@ -288,8 +285,4 @@ impl Board {
         self.scroll(by, cx);
         self.mouse = event.position;
     }
-}
-
-pub fn snap(spot: Spot) -> Spot {
-    [spot[0].round().max(-40.), (spot[1] - 12.).round()]
 }

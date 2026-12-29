@@ -49,8 +49,31 @@ fn leaves_plain_files_as_they_are() {
     ] {
         let (_keep, vault) = vault(&[("A.md", text)]);
         let page = Page::load(&vault, "A.md").unwrap();
-        assert_eq!((page.layout.items.len(), page.source().as_str()), (1, text));
+        let boxes = usize::from(!text.trim().is_empty());
+        assert_eq!((page.layout.items.len(), page.source().as_str(), page.is_changed()), (boxes, text, false));
     }
+}
+
+#[test]
+fn moves_and_drops_the_plain_text_like_any_box() {
+    let (_keep, vault) = vault(&[("A.md", "Hallo")]);
+    let mut page = Page::load(&vault, "A.md").unwrap();
+    assert!(page.is_simple());
+    page.add_text("Zwei", 10., 90.);
+    let main = page.item_mut(MAIN).unwrap();
+    (main.x, main.y, main.w, main.locked) = (40., 25.5, Some(300.), true);
+    page.save(&vault).unwrap();
+    let raw = files::read_text(&vault.at("A.md")).unwrap();
+    assert!(raw.starts_with("---\nleft: 40\ntop: 25.5\nwidth: 300\nlocked: true\n---\nHallo\n"), "{raw}");
+    let mut again = Page::load(&vault, "A.md").unwrap();
+    assert_eq!(again.item(MAIN), page.item(MAIN));
+    again.item_mut(MAIN).unwrap().locked = false;
+    again.remove(MAIN);
+    assert!(again.is_changed());
+    again.save(&vault).unwrap();
+    let raw = files::read_text(&vault.at("A.md")).unwrap();
+    assert!(raw.starts_with("<div id=\"b1\" style=\"left: 10px; top: 90px\">"), "{raw}");
+    assert_eq!(Page::load(&vault, "A.md").unwrap().layout.items.len(), 1);
 }
 
 #[test]
@@ -68,6 +91,7 @@ fn survives_risky_texts() {
         for text in risky {
             let (_keep, vault) = vault(&[("A.md", "")]);
             let mut page = Page::load(&vault, "A.md").unwrap();
+            assert_eq!(page.begin([0., 0.]), MAIN);
             page.texts.insert(String::new(), main.into());
             page.add_text(text, 10., 20.);
             page.add_text("Ende", 10., 90.);

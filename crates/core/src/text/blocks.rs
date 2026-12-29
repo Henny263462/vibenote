@@ -1,5 +1,6 @@
 use super::Buffer;
 use crate::markdown::{Block, Line, lines};
+use std::ops::Range;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Look {
@@ -74,8 +75,19 @@ impl Buffer {
         true
     }
 
-    pub fn put_block(&mut self, text: &str, cursor: usize) {
+    fn outer(&self) -> Range<usize> {
         let line = self.line(self.head);
+        let lines = lines(&self.text);
+        let Some(own) = lines.iter().find(|own| own.range.start == line.start).map(|own| own.group) else { return line };
+        let group: Vec<_> = lines.iter().filter(|other| other.group == own).collect();
+        match (group.first(), group.last()) {
+            (Some(first), Some(last)) if matches!(first.block, Block::Fence { .. } | Block::MathFence) => first.range.start..last.range.end,
+            _ => line,
+        }
+    }
+
+    pub fn put_block(&mut self, text: &str, cursor: usize) {
+        let line = self.outer();
         let blank = self.text[line.clone()].trim().is_empty();
         let place = if blank { line.start } else { line.end };
         let front = if blank { "" } else { "\n" };

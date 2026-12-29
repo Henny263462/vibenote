@@ -134,6 +134,7 @@ fn moves_lines() {
 fn puts_blocks_on_their_own_line() {
     assert_eq!(after("a|", |b| b.put_block("---", 3)), "a\n---|\n");
     assert_eq!(after("|", |b| b.put_block("```\n\n```", 4)), "```\n|\n```\n");
+    assert_eq!(after("```\na|b\n```\nc", |b| b.put_block("---", 3)), "```\nab\n```\n---|\nc");
 }
 
 #[test]

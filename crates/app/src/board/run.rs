@@ -134,7 +134,10 @@ impl Board {
             "insert.callout" => block(self, "> [!info] ", 10, cx),
             "text.up" => self.alter(false, cx, |buffer| buffer.move_lines(false)),
             "text.down" => self.alter(false, cx, |buffer| buffer.move_lines(true)),
-            _ => return false,
+            _ => match vibenote_core::diagram::sample(id) {
+                Some(text) => block(self, &text, 11, cx),
+                None => return false,
+            },
         }
         true
     }

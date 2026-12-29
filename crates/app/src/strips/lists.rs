@@ -1,4 +1,4 @@
-use super::{COLOR, FORMAT, FORMS, Item, PENS, SPLIT, SPREAD, STYLE};
+use super::{COLOR, DIAGRAM, FORMAT, FORMS, Item, PENS, SPLIT, SPREAD, STYLE};
 use vibenote_lang::t;
 
 pub const LEFT: &[Item] = &[("app.side", true), ("go.back", true), ("go.on", true)];
@@ -74,6 +74,7 @@ pub const INSERT: &[Item] = &[
     ("insert.table", true),
     ("insert.sheet", true),
     ("insert.chart", true),
+    (DIAGRAM, true),
     ("insert.math", true),
     ("insert.code", true),
     ("insert.callout", true),
@@ -153,6 +154,7 @@ const LABELS: &[(&str, &str)] = &[
     ("insert.table", "Table"),
     ("insert.sheet", "Advanced table"),
     ("insert.chart", "Chart"),
+    (DIAGRAM, "Diagram"),
     ("insert.math", "Formula"),
     ("insert.code", "Code"),
     ("insert.callout", "Note box"),

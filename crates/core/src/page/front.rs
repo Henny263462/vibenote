@@ -5,7 +5,10 @@ use jiff::{Timestamp, civil};
 pub struct Front {
     pub created: Option<String>,
     pub paper: Paper,
+    pub left: Option<f32>,
+    pub top: Option<f32>,
     pub width: Option<f32>,
+    pub locked: bool,
     pub language: Option<String>,
 }
 
@@ -55,6 +58,11 @@ impl Front {
                 Ok(width) if (100. ..10_000.).contains(&width) => self.width = Some(width),
                 _ => return false,
             },
+            "left" | "top" => match value.parse::<f32>() {
+                Ok(spot) if spot.abs() < 1e6 => *(if key == "left" { &mut self.left } else { &mut self.top }) = Some(spot),
+                _ => return false,
+            },
+            "locked" if value == "true" => self.locked = true,
             "lang" if is_language(value) => self.language = Some(value.into()),
             _ => return false,
         }
@@ -75,8 +83,13 @@ impl Front {
         if !paper.is_empty() {
             own.push_str(&format!("paper: {paper}\n"));
         }
-        if let Some(width) = self.width {
-            own.push_str(&format!("width: {width}\n"));
+        for (key, value) in [("left", self.left), ("top", self.top), ("width", self.width)] {
+            if let Some(value) = value {
+                own.push_str(&format!("{key}: {value}\n"));
+            }
+        }
+        if self.locked {
+            own.push_str("locked: true\n");
         }
         if let Some(language) = &self.language {
             own.push_str(&format!("lang: {language}\n"));

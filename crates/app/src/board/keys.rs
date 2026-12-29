@@ -75,7 +75,7 @@ impl Board {
             "escape" => {
                 let id = self.edit.as_ref().and_then(|edit| if let Place::Item(id) = &edit.place { Some(id.clone()) } else { None });
                 self.finish(cx);
-                if let Some(id) = id.filter(|id| !self.page.is_main(id) && self.page.item(id).is_some()) {
+                if let Some(id) = id.filter(|id| self.page.item(id).is_some()) {
                     self.pick_item(&id, false, cx);
                 }
             }

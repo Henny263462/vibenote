@@ -20,10 +20,14 @@ pub struct Found {
 }
 
 pub fn charts(text: &str) -> Vec<Found> {
+    fences(text, is_chart)
+}
+
+pub fn fences(text: &str, wanted: fn(&str) -> bool) -> Vec<Found> {
     let lines = lines(text);
     let mut out = Vec::new();
     for (index, line) in lines.iter().enumerate() {
-        if line.group != index || !matches!(&line.block, Block::Fence { language } if is_chart(language)) {
+        if line.group != index || !matches!(&line.block, Block::Fence { language } if wanted(language)) {
             continue;
         }
         let last = lines[index..].iter().take_while(|next| next.group == line.group).last().unwrap_or(line);

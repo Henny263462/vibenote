@@ -3691,6 +3691,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mermaid-svg"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "385c3195b4fe882d9f2f383060c9b1cb46511dfc5e2762dc617f132f2bb13543"
+dependencies = [
+ "thiserror 2.0.27",
+]
+
+[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7030,6 +7039,7 @@ dependencies = [
  "anyhow",
  "base64 0.22.1",
  "jiff 0.2.46",
+ "mermaid-svg",
  "regex",
  "roxmltree",
  "serde",

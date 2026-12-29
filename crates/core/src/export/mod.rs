@@ -2,7 +2,7 @@ mod html;
 
 use crate::ink::{bounds, frame, outlines};
 use crate::model::{Item, Kind, Nib};
-use crate::page::{Page, TEXT_WIDTH};
+use crate::page::Page;
 use crate::vault::Vault;
 use base64::{Engine, engine::general_purpose::STANDARD};
 
@@ -22,8 +22,8 @@ fn board(vault: &Vault, page: &Page) -> String {
     let mut out = String::new();
     let (mut wide, mut high) = (800f32, 400f32);
     for item in items {
-        let place = format!("left:{}px;top:{}px;width:{}px", item.x, item.y, item.w.unwrap_or(TEXT_WIDTH));
-        wide = wide.max(item.x + item.w.unwrap_or(TEXT_WIDTH));
+        let place = format!("left:{}px;top:{}px;width:{}px", item.x, item.y, page.limit(item));
+        wide = wide.max(item.x + page.limit(item));
         high = high.max(item.y + item.h.unwrap_or(400.));
         match item.kind {
             Kind::Text => {

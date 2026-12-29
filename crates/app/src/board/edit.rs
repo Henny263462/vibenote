@@ -1,13 +1,13 @@
 use super::{Board, Said};
-use gpui::{Bounds, Context, Pixels, point, px, size};
+use gpui::{Bounds, Context, Pixels, Point, point, px, size};
 use std::ops::Range;
 use vibenote_core::ink::Spot;
-use vibenote_core::model::Kind;
-use vibenote_core::page::MAIN;
+use vibenote_core::model::{Item, Kind};
 use vibenote_core::text::Buffer;
 
 pub const TITLE: f32 = -92.;
 pub const DATE: f32 = -46.;
+const NEAR: f32 = 64.;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Place {
@@ -64,7 +64,6 @@ impl Board {
             self.touch(cx);
         }
         if let Place::Item(id) = edit.place
-            && !self.page.is_main(&id)
             && edit.buffer.text.trim().is_empty()
         {
             self.page.remove(&id);
@@ -100,7 +99,7 @@ impl Board {
         if changed && edit.place != Place::Title {
             if let Place::Fresh(spot) = edit.place {
                 self.keep_past(false);
-                edit.place = Place::Item(self.page.add_text("", spot[0], spot[1]));
+                edit.place = Place::Item(self.page.begin(spot));
             } else {
                 let new = std::mem::replace(&mut edit.buffer, Buffer { text: old.0, anchor: old.1, head: old.2 });
                 self.edit = Some(edit);
@@ -134,15 +133,34 @@ impl Board {
         self.alter(false, cx, work);
     }
 
-    pub fn begin_text(&mut self, cx: &mut Context<Self>) {
-        if self.is_doc() {
-            let end = self.page.texts.get("").map_or(0, |text| text.len());
-            return self.start(Place::Item(MAIN.into()), end, cx);
+    pub(super) fn begin_at(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        match self.text_under(at) {
+            Some(place) => {
+                let index = self.index_at(&place, at);
+                self.start(place, index, cx);
+            }
+            None => self.start(Place::Fresh(self.free_place(at)), 0, cx),
         }
+    }
+
+    pub(super) fn free_place(&self, at: Point<Pixels>) -> Spot {
+        let [x, y] = self.spot(at);
+        let near = self.page.is_simple() && (-NEAR..NEAR * 2.).contains(&x) && y < NEAR;
+        if near { [0., 0.] } else { [x.round().max(-40.), (y - 12.).round()] }
+    }
+
+    pub(super) fn text_under(&self, at: Point<Pixels>) -> Option<Place> {
+        let spot = self.spot(at);
+        let over = |item: &&Item| item.kind == Kind::Text && !item.locked && self.frame_of(item).grow(4.).holds(spot);
+        let found = self.page.layout.items.iter().filter(over).max_by_key(|item| item.z)?;
+        Some(Place::Item(found.id.clone()))
+    }
+
+    pub fn begin_text(&mut self, cx: &mut Context<Self>) {
         let mut texts: Vec<_> = self.page.layout.items.iter().filter(|item| item.kind == Kind::Text).collect();
         texts.sort_by(|a, b| a.y.total_cmp(&b.y));
         match texts.first() {
-            Some(first) if first.y < 200. => {
+            Some(first) if first.y < 200. || self.is_doc() => {
                 let end = self.page.text(first).map_or(0, |text| text.len());
                 self.start(Place::Item(first.id.clone()), end, cx);
             }

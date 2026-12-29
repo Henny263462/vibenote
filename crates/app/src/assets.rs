@@ -3,6 +3,8 @@ use std::borrow::Cow;
 
 include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
+pub const INTER: &[u8] = include_bytes!("../assets/fonts/inter.ttf");
+
 pub struct Assets;
 
 impl AssetSource for Assets {
@@ -17,7 +19,7 @@ impl AssetSource for Assets {
 
 pub fn load_fonts(cx: &App) {
     let fonts = vec![
-        Cow::Borrowed(include_bytes!("../assets/fonts/inter.ttf").as_slice()),
+        Cow::Borrowed(INTER),
         Cow::Borrowed(include_bytes!("../assets/fonts/mono.ttf").as_slice()),
         Cow::Borrowed(include_bytes!("../assets/fonts/raised.ttf").as_slice()),
         Cow::Borrowed(include_bytes!("../assets/fonts/lowered.ttf").as_slice()),

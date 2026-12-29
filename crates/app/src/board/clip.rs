@@ -71,15 +71,10 @@ impl Board {
         }
         let Some(text) = item.text().map(|text| text.replace("\r\n", "\n")).filter(|text| !text.is_empty()) else { return };
         if self.edit.is_none() {
-            if self.is_doc() && (!self.area.contains(&self.mouse) || self.near_main(self.spot(self.mouse))) {
-                self.begin_text(cx);
+            if self.area.contains(&self.mouse) {
+                self.begin_at(self.mouse, cx);
             } else {
-                let spot = if self.area.contains(&self.mouse) {
-                    super::mouse::snap(self.spot(self.mouse))
-                } else {
-                    [0., self.content().bottom.max(0.) + 24.]
-                };
-                self.start(super::Place::Fresh(spot), 0, cx);
+                self.start(super::Place::Fresh([0., self.content().bottom.max(0.) + 24.]), 0, cx);
             }
         }
         let address = !plain && ["https://", "http://"].iter().any(|front| text.starts_with(front)) && !text.contains(char::is_whitespace);

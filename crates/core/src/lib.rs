@@ -1,5 +1,6 @@
 pub mod calc;
 pub mod chart;
+pub mod diagram;
 pub mod export;
 pub mod files;
 pub mod ids;

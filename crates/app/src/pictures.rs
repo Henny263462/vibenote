@@ -1,3 +1,5 @@
+use crate::diagram::Drawing;
+use crate::theme::Colors;
 use gpui::{App, AsyncApp, EntityId, Hsla, Pixels, RenderImage, Rgba, Size, Task, Window, px, size};
 use image::{Frame, RgbaImage, imageops::FilterType};
 use smallvec::smallvec;
@@ -27,6 +29,7 @@ pub struct Pictures {
     files: HashMap<Key, State>,
     last: HashMap<(PathBuf, u32), (Arc<RenderImage>, Size<Pixels>)>,
     formulas: HashMap<(String, bool, u32, u32), Option<Formula>>,
+    diagrams: HashMap<(String, [u32; 5]), Drawing>,
     wanted: Vec<Key>,
     infos: HashMap<PathBuf, Option<Arc<Info>>>,
     asked: Vec<PathBuf>,
@@ -157,6 +160,15 @@ impl Pictures {
             });
             self.files.insert(key, State::Loading(task));
         }
+    }
+
+    pub fn diagram(&mut self, text: &str, c: &Colors, unit: Pixels, room: Pixels, window: &Window) -> Drawing {
+        let (unit, scale) = (unit.as_f32(), window.scale_factor());
+        let key = (text.to_string(), [u32::from(c.panel), u32::from(c.accent), unit.to_bits(), room.as_f32().to_bits(), scale.to_bits()]);
+        if self.diagrams.len() > 200 {
+            self.diagrams.clear();
+        }
+        self.diagrams.entry(key).or_insert_with(|| crate::diagram::render(text, c, unit, room, scale)).clone()
     }
 
     pub fn formula(&mut self, text: &str, display: bool, letters: Pixels, color: Hsla, window: &Window) -> Option<Formula> {

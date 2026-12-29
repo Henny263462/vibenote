@@ -1,13 +1,23 @@
 use super::escape;
+use crate::chart::fences;
+use crate::diagram::{Look, draw, is_diagram};
 use crate::markdown::{Block, CLOSE, Lift, Line, Piece, Target, cells, lines, pieces};
 
 pub fn render(text: &str) -> String {
     let text = &crate::chart::without(&crate::sheet::flat(text));
     let lines = lines(text);
+    let drawn = fences(text, is_diagram);
     let (mut out, mut open, mut fold): (String, Vec<&str>, Option<bool>) = (String::new(), Vec::new(), None);
     for (index, line) in lines.iter().enumerate() {
         let content = &text[line.content..line.range.end];
         let (mut wanted, mut body) = block(line, content, index);
+        if let Some(found) = drawn.iter().find(|found| found.whole.contains(&line.range.start)) {
+            if found.whole.start != line.range.start {
+                continue;
+            }
+            let inner = &text[found.inner.clone()];
+            body = draw(inner, &Look::paper()).unwrap_or_else(|_| format!("<pre>{}</pre>", escape(inner)));
+        }
         if let Block::Callout { shut, .. } = &line.block {
             fold = *shut;
             shut_all(&mut out, &mut open);
@@ -118,6 +128,12 @@ mod tests {
         assert!(html.contains("<ul><li style=\"margin-left:0em\"><b>x</b></li>"));
         assert!(html.contains("<td>&lt;i&gt;</td>") && html.contains("&lt;script&gt;") && !html.contains("<script>"));
         assert_eq!(html.matches("<ul>").count(), html.matches("</ul>").count());
+    }
+
+    #[test]
+    fn draws_diagrams() {
+        let html = render("a\n```mermaid\nflowchart TD\n    A --> B\n```\nb\n```mermaid\nquark <\n```");
+        assert!(html.contains("<svg") && !html.contains("A --&gt; B") && html.contains("<pre>quark &lt;</pre>"), "{html}");
     }
 
     #[test]

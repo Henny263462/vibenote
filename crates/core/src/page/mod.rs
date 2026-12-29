@@ -107,7 +107,6 @@ impl Page {
             item.id = self.fresh();
             item.src = item.id.clone();
         }
-        item.w = Some(TEXT_WIDTH);
         item.z = self.top() + 1;
         self.texts.insert(item.src.clone(), text.into());
         let id = item.id.clone();
@@ -115,12 +114,25 @@ impl Page {
         id
     }
 
+    pub fn begin(&mut self, spot: [f32; 2]) -> String {
+        if self.form == Form::Board || self.layout.items.iter().any(|item| item.kind == Kind::Text) {
+            return self.add_text("", spot[0], spot[1]);
+        }
+        self.texts.insert(String::new(), "".into());
+        self.layout.items.push(Item { x: spot[0], y: spot[1], ..leaf::main_item() });
+        MAIN.into()
+    }
+
+    pub fn limit(&self, item: &Item) -> f32 {
+        item.w.unwrap_or(if self.is_main(&item.id) { DOC_WIDTH } else { TEXT_WIDTH })
+    }
+
     pub fn top(&self) -> i64 {
         self.layout.items.iter().map(|item| item.z).max().unwrap_or(0)
     }
 
     pub fn remove(&mut self, id: &str) {
-        self.layout.items.retain(|item| item.id != id || item.locked || self.form == Form::Doc && id == MAIN);
+        self.layout.items.retain(|item| item.id != id || item.locked);
     }
 
     pub fn is_changed(&self) -> bool {

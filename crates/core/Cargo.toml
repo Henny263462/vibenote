@@ -9,6 +9,7 @@ vibenote-lang = { path = "../lang" }
 anyhow = "1"
 base64 = "0.22"
 jiff = { version = "0.2", features = ["serde"] }
+mermaid-svg = "0.8"
 regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl", "perf"] }
 roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }

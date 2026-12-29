@@ -26,6 +26,7 @@ pub const FORMS: &str = "draw.forms";
 pub const STYLE: &str = "text.style";
 pub const FORMAT: &str = "table.format";
 pub const COLOR: &str = "table.color";
+pub const DIAGRAM: &str = "insert.diagram";
 pub const SPREAD: &str = "insert.columns";
 pub const SPLIT: &str = "";
 
@@ -75,6 +76,7 @@ pub fn face(id: &str) -> (&'static str, &'static str) {
         STYLE => ("heading", t("Text style")),
         FORMAT => ("percent", t("Number format")),
         SPREAD => ("split", t("Columns")),
+        DIAGRAM => ("diagram", t("Diagram")),
         COLOR => ("palette", t("Cell color")),
         _ => find(id).map_or(("", ""), |command| (command.icon, command.name())),
     }

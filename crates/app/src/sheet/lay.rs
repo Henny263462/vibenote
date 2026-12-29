@@ -228,11 +228,7 @@ impl Lay<'_, '_> {
                 self.y += area.size.height + self.desk.px(16.);
                 self.decos.push(Deco::Picture { area, image });
             }
-            None => {
-                let line = self.desk.label(t("Formula incomplete"), Cast { size: 13., ..Cast::plain(c.danger.into()) });
-                self.decos.push(Deco::Label { line: Box::new(line), at: point(px(0.), self.y), high: self.desk.px(24.) });
-                self.y += self.desk.px(24.);
-            }
+            None => self.wrong(t("Formula incomplete")),
         }
     }
 

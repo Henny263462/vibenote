@@ -1,11 +1,11 @@
 use super::lay::Lay;
 use super::shape::{Cast, Mode};
-use super::{Act, Chunk, Deco, Shaped};
-use crate::chart::Figure;
+use super::{Chunk, Deco, Shaped};
 use gpui::{Bounds, Pixels, point, px, size};
 use std::ops::Range;
 use std::rc::Rc;
-use vibenote_core::chart::{Data, Plan, charts, is_chart};
+use vibenote_core::chart::is_chart;
+use vibenote_core::diagram::is_diagram;
 use vibenote_core::markdown::{Align, Block, Line, aligns, cells};
 use vibenote_core::sheet::Table;
 use vibenote_lang::t;
@@ -18,73 +18,13 @@ impl Lay<'_, '_> {
             Block::MathFence if !self.active(&whole) => self.math(lines, whole),
             Block::Front => self.raw(lines, t("Properties"), self.active(&whole)),
             Block::Fence { language } if is_chart(language) => self.chart(lines, whole),
+            Block::Fence { language } if is_diagram(language) => self.diagram(lines, whole),
             Block::Fence { language } => {
                 let language = language.clone();
                 self.raw(lines, &language, self.active(&whole));
             }
             _ => self.raw(lines, t("Formula"), true),
         }
-    }
-
-    fn math(&mut self, lines: &[Line], whole: Range<usize>) {
-        let text = &self.text[whole.clone()];
-        let inner = text.trim().trim_start_matches("$$").trim_end_matches("$$");
-        let start = self.y;
-        self.formula(if lines.len() > 1 { inner } else { text });
-        let high = self.y - start;
-        self.y = start;
-        self.widget(whole, high);
-    }
-
-    fn chart(&mut self, lines: &[Line], whole: Range<usize>) {
-        let found = charts(self.text);
-        let Some(nth) = found.iter().position(|chart| chart.whole.start == whole.start) else { return self.raw(lines, "", true) };
-        let plan = Plan::read(&self.text[found[nth].inner.clone()]);
-        let data = Data::grid(&plan, self.text, whole.start).map(|grid| Data::new(&plan, &grid));
-        let figure = Figure { plan, data, nth };
-        if self.active(&whole) {
-            self.raw(lines, "", true);
-        }
-        let top = self.y + self.desk.px(6.);
-        let high = self.desk.px(figure.high());
-        let area = Bounds::new(point(px(0.), top), size(self.width, high));
-        self.decos.push(Deco::Hot { area, act: Act::Chart(nth, whole.start) });
-        self.decos.push(Deco::Chart { area, figure: Rc::new(figure) });
-        if self.active(&whole) {
-            self.y = area.bottom() + self.desk.px(8.);
-        } else {
-            self.widget(whole, high + self.desk.px(14.));
-        }
-    }
-
-    fn raw(&mut self, lines: &[Line], label: &str, active: bool) {
-        let c = self.desk.colors;
-        let (pad, start) = (self.desk.px(14.), self.y + self.desk.px(4.));
-        self.y = start + self.desk.px(4.);
-        let last = lines.len() - 1;
-        for (index, line) in lines.iter().enumerate() {
-            let edge = matches!(line.block, Block::Fence { .. } | Block::MathFence) || line.block == Block::Front && (index == 0 || index == last);
-            let high = self.desk.px(if index == last && edge && !active { 8. } else { 21. });
-            if edge && !active {
-                if index == 0 && !label.is_empty() {
-                    let line = self.desk.label(label, Cast { size: 11.5, weight: 550., mono: false, ..Cast::code(c.low.into()) });
-                    self.decos.push(Deco::Label { line: Box::new(line), at: point(pad, self.y), high: self.desk.px(21.) });
-                }
-                self.y += high;
-                continue;
-            }
-            let quiet = edge || line.block == Block::Front;
-            let cast = Cast::code(if quiet { c.low.into() } else { c.text.into() });
-            let mode = Mode::Raw;
-            let shaped = self.desk.shape(&self.text[line.range.clone()], cast, Some(self.width - pad * 2.), mode);
-            let high = shaped.size.height;
-            self.put(line.range.clone(), point(pad, self.y), shaped, Some(self.width - pad * 2.));
-            self.y += high;
-        }
-        self.y += self.desk.px(4.);
-        let area = Bounds::new(point(px(0.), start), size(self.width, self.y - start));
-        self.back(area, c.code.into());
-        self.y += self.desk.px(4.);
     }
 
     fn table(&mut self, lines: &[Line]) {

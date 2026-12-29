@@ -3,7 +3,7 @@ use super::fit::LABEL_SIZE;
 use super::{Board, Said, Tool};
 use crate::commands::{find, keys_of, spell};
 use crate::pointer::shield;
-use crate::strips::{self, COLOR, FORMAT, FORMS, Mode, PENS, SPLIT, SPREAD, STYLE};
+use crate::strips::{self, COLOR, DIAGRAM, FORMAT, FORMS, Mode, PENS, SPLIT, SPREAD, STYLE};
 use crate::theme::Colors;
 use crate::ui::widgets::{card, split, tip, tool_button};
 use gpui::{AnyElement, ClickEvent, Context, Div, FontWeight, MouseButton, Stateful, Window, deferred, div, prelude::*, px};
@@ -172,7 +172,7 @@ impl Board {
                 "tool.rub" => self.rubber(&saved, |button, on| label(button, "tool.rub", on), c, cx).into_any_element(),
                 "text.color" => self.tint_field(What::Color, &now.style, c, cx).into_any_element(),
                 "text.marker" => self.tint_field(What::Mark, &now.style, c, cx).into_any_element(),
-                FORMAT | COLOR | SPREAD => label(self.part(id, c, cx), id, false).into_any_element(),
+                FORMAT | COLOR | SPREAD | DIAGRAM => label(self.part(id, c, cx), id, false).into_any_element(),
                 _ => {
                     let on = self.is_on(id, &now);
                     label(self.button(id, on, c, cx), id, on).into_any_element()

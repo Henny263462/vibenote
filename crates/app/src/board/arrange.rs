@@ -75,7 +75,7 @@ impl Board {
             if self.show.is_none() && self.sheets.contains_key(&item.id) && !seen.meets(&self.frame_of(item)) {
                 continue;
             }
-            jobs.push(Job { key: item.id.clone(), text: text.clone(), wide: self.width(item), cursor: cursor(&item.id), title: false });
+            jobs.push(Job { key: item.id.clone(), text: text.clone(), wide: self.limit(item), cursor: cursor(&item.id), title: false });
         }
         jobs
     }
@@ -100,8 +100,8 @@ impl Board {
                 continue;
             }
             let sheet = self.lay_one(&job, letters, names, c, &index, window);
-            let high = sheet.size.height.as_f32() / zoom;
-            let old = self.sheets.insert(job.key.clone(), Laid { key, sheet: Rc::new(sheet), high });
+            let (high, wide) = (sheet.size.height.as_f32() / zoom, sheet.reach().as_f32() / zoom);
+            let old = self.sheets.insert(job.key.clone(), Laid { key, sheet: Rc::new(sheet), high, wide });
             if let Some(old) = old.filter(|old| old.high < high) {
                 self.make_room(&job.key, old.high, cx);
             }
@@ -116,7 +116,7 @@ impl Board {
         let Some(item) = self.page.item(key).filter(|_| ours) else { return };
         let frame = self.frame_of(item);
         let items = self.page.layout.items.iter().enumerate();
-        let free = items.filter(|(_, item)| item.id != key && !item.locked && item.kind != Kind::Ink && !self.page.is_main(&item.id));
+        let free = items.filter(|(_, item)| item.id != key && !item.locked && item.kind != Kind::Ink);
         let mut others: Vec<_> = free.map(|(index, item)| (index, self.frame_of(item))).collect();
         let moves = frame.shove(frame.top + old, ROOM, &mut others);
         for (index, by) in &moves {

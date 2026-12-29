@@ -55,13 +55,13 @@ A text box beside it.
 </div>
 ```
 
-**Front matter.** VibeNote reads `created`, `paper` (`dots`, `grid`, `lines`) and `width` (of the main text, 720 when missing), and `tags` and `aliases` as in Obsidian. `lang` is the language of the spelling check, such as `de-DE`, or `none` to turn it off. The rest is shown as it is.
+**Front matter.** VibeNote reads `created`, `paper` (`dots`, `grid`, `lines`) `left`, `top`, `width` and `locked` (place of the main text, see below), and `tags` and `aliases` as in Obsidian. `lang` is the language of the spelling check, such as `de-DE`, or `none` to turn it off. The rest is shown as it is.
 
-**Main text.** Everything outside of boxes. A page without boxes is a plain Markdown file. Text that another program adds after the boxes joins the main text.
+**Main text.** Everything outside of boxes. It is a text box like any other: people move, resize and delete it. A page with only one text stays a plain Markdown file. `left` and `top` are 0 when missing. Without `width` a box is as wide as its text, up to 720 pixels for the main text and 480 for other boxes. Text that another program adds after the boxes joins the main text.
 
 **Boxes.** A line that starts with `<div`, has `left` and `top` in its `style` and is closed by a `</div>` at the start of a line. Other `<div>` elements stay part of the text.
 
-- The point 0, 0 is the top left corner of the main text, lengths are pixels at 100 %.
+- The point 0, 0 is the top left corner below the title, lengths are pixels at 100 %.
 - The order in the file is the order on the page, later boxes lie on top.
 - `id` names the box inside of the page. It is added when it is missing.
 - `class="locked"` keeps a box in place.
@@ -206,6 +206,10 @@ height: 300
 | `data` | Last line, followed by CSV instead of a table | |
 
 Lines VibeNote does not know stay in the file. The German names of types and styles work too.
+
+### Diagrams
+
+A code block with the language `mermaid` is drawn as a [Mermaid](https://mermaid.js.org) diagram, as on GitHub and in Obsidian: flowcharts, sequence, class and state diagrams, mind maps, timelines, schedules and more. If a line is wrong, VibeNote names it below the block.
 
 ### Results in the text
 

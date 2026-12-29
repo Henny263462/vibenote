@@ -1,6 +1,7 @@
 mod callout;
 mod code;
 mod columns;
+mod fence;
 mod files;
 mod grid;
 mod lay;

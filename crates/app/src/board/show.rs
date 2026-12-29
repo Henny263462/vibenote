@@ -105,7 +105,8 @@ impl Board {
                 spans[at].1 = spans[at].1.max(bottom);
             }
         }
-        let mut out: Vec<Frame> = spans.iter().map(|(top, bottom)| Frame::new(0., *top, wide, bottom - top)).collect();
+        let (left, right) = (item.x.min(0.), wide.max(item.x + self.width(item)));
+        let mut out: Vec<Frame> = spans.iter().map(|(top, bottom)| Frame::new(left, *top, right - left, bottom - top)).collect();
         let things = self.page.layout.items.iter().filter(|item| item.id != MAIN && item.kind != Kind::Ink).map(|item| self.frame_of(item));
         for thing in things.chain(self.page.strokes.iter().map(|stroke| frame(stroke))) {
             let at = home(&thing);

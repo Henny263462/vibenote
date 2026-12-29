@@ -37,7 +37,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 ## What it does
 
 **Pages**
-- Every page is one Markdown file you can also write, draw and place things on: click anywhere, add pictures, PDFs and files, draw on top of everything
+- Every page is one Markdown file you can also write, draw and place things on: click anywhere and type. Every text is a box you can move and resize. Add pictures, PDFs and files, draw on top of everything
 - Sections, nested folders, subpages, colours and symbols, drag and drop
 - Tabs, back and forward, bookmarks, templates, trash, page history
 
@@ -62,7 +62,8 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Right-click a table to turn it into an advanced one: formulas such as `=SUM(B2:B5)`, number formats, cell colours, sorting, totals. Click or drag cells to put them into a formula
 - Cells copied from Excel arrive as a table
 - Eight kinds of charts from any table: columns, bars, line, area, pie, donut, scatter and radar, with five palettes. Point at them for values, click the legend to hide a series
-- Both stay readable text in the page
+- Mermaid diagrams: flowcharts, mind maps, timelines, schedules, sequence and class diagrams. Start from a sample and change the text, the picture follows
+- All of them stay readable text in the page
 
 **Presenting**
 - `F5` shows the page as slides in full screen, `Shift F5` starts where you are. Headings and `---` start a new slide, long parts scroll
@@ -95,7 +96,7 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 Open the command palette with `Ctrl P` and choose "Import from Obsidian or OneNote". The start screen has the same link.
 Everything is copied into a new folder of the open notebook and becomes normal pages. The original is never changed.
 
-**Obsidian:** choose the folder of your vault. Notes, folders, attachments and bookmarks come along. Canvases and Excalidraw drawings become pages with text boxes, pictures and ink you can edit.
+**Obsidian:** choose the folder of your vault. Notes, folders, attachments and bookmarks come along, the text of a note becomes one text box. Canvases and Excalidraw drawings become pages with text boxes, pictures and ink you can edit.
 
 **OneNote:** in OneNote for Windows choose File, Export, Notebook, OneNote Package. VibeNote reads that `.onepkg` file, single `.one` sections and whole notebook folders. If OneNote keeps backups on your computer, the dialog offers them as well.
 

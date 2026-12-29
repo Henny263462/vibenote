@@ -1,15 +1,47 @@
+use crate::assets::INTER;
 use crate::pictures::to_render;
 use gpui::{Pixels, RenderImage, Size, px, size};
 use resvg::tiny_skia::{Pixmap, Transform};
-use resvg::usvg::{Options, Tree, fontdb::Database};
+use resvg::usvg::{
+    Options, Tree,
+    fontdb::{Database, FaceInfo, ID, Language, Source, Stretch, Style, Weight},
+};
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
+const NAME: &str = "Inter";
+
 static FONTS: LazyLock<Arc<Database>> = LazyLock::new(|| {
-    let mut fonts = Database::new();
+    let mut fonts = own();
     fonts.load_system_fonts();
     Arc::new(fonts)
 });
+
+static OWN: LazyLock<Arc<Database>> = LazyLock::new(|| Arc::new(own()));
+
+fn own() -> Database {
+    let mut fonts = Database::new();
+    for weight in [Weight::NORMAL, Weight::BOLD] {
+        fonts.push_face_info(FaceInfo {
+            id: ID::dummy(),
+            source: Source::Binary(Arc::new(INTER)),
+            index: 0,
+            families: vec![(NAME.into(), Language::English_UnitedStates)],
+            post_script_name: "InterVariable".into(),
+            style: Style::Normal,
+            weight,
+            stretch: Stretch::Normal,
+            monospaced: false,
+        });
+    }
+    fonts
+}
+
+pub fn parse(svg: &str) -> Option<Tree> {
+    let known = |letter: char| matches!(letter as u32, 0..0x530 | 0x2000..0x2200);
+    let fontdb = if svg.chars().all(known) { OWN.clone() } else { FONTS.clone() };
+    Tree::from_str(svg, &Options { fontdb, font_family: NAME.into(), ..Options::default() }).ok()
+}
 
 fn tree(path: &Path) -> Option<Tree> {
     let data = std::fs::read(path).ok()?;
@@ -30,13 +62,32 @@ pub fn measure(path: &Path) -> Option<(f32, f32)> {
 pub fn render(path: &Path, side: u32) -> Option<(Arc<RenderImage>, Size<Pixels>)> {
     let tree = tree(path)?;
     let (wide, high) = (tree.size().width(), tree.size().height());
-    let scale = (side as f32 / wide).min(4096. / high);
+    let image = draw(&tree, side as f32 / wide, [0; 3])?;
+    Some((image, size(px(wide), px(high))))
+}
+
+pub fn draw(tree: &Tree, scale: f32, back: [u8; 3]) -> Option<Arc<RenderImage>> {
+    let (wide, high) = (tree.size().width(), tree.size().height());
+    let scale = scale.min(4096. / high).min(4096. / wide);
     let mut map = Pixmap::new((wide * scale).ceil().max(1.) as u32, (high * scale).ceil().max(1.) as u32)?;
-    resvg::render(&tree, Transform::from_scale(scale, scale), &mut map.as_mut());
+    resvg::render(tree, Transform::from_scale(scale, scale), &mut map.as_mut());
     let mut image = image::RgbaImage::new(map.width(), map.height());
     for (to, from) in image.pixels_mut().zip(map.pixels()) {
         let color = from.demultiply();
-        to.0 = [color.red(), color.green(), color.blue(), color.alpha()];
+        let [r, g, b] = if color.alpha() == 0 { back } else { [color.red(), color.green(), color.blue()] };
+        to.0 = [r, g, b, color.alpha()];
     }
-    Some((to_render(image), size(px(wide), px(high))))
+    Some(to_render(image))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_with_its_own_letters() {
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 60 30\"><text x=\"5\" y=\"20\" font-family=\"Inter, sans-serif\">Üben</text></svg>";
+        let tree = parse(svg).unwrap();
+        assert!(tree.root().abs_bounding_box().width() > 20.);
+    }
 }

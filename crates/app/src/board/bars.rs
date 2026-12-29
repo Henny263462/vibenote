@@ -111,7 +111,7 @@ impl Render for Board {
         }
         shell
             .on_drop(cx.listener(|board, paths: &ExternalPaths, window, cx| {
-                let spot = super::mouse::snap(board.spot(window.mouse_position()));
+                let spot = board.free_place(window.mouse_position());
                 board.add_files(paths.paths().to_vec(), Some(spot), cx);
             }))
             .child(self.tabs(&c, cx))

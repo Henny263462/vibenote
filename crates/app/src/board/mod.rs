@@ -90,6 +90,7 @@ pub struct Laid {
     key: u64,
     pub sheet: Rc<Sheet>,
     pub high: f32,
+    pub wide: f32,
 }
 
 pub struct Board {

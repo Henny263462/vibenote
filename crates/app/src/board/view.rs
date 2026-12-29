@@ -2,11 +2,12 @@ use super::{Board, Place};
 use gpui::{Context, Pixels, Point, point, px};
 use vibenote_core::ink::{Frame, Spot, frame};
 use vibenote_core::model::{Item, Kind};
-use vibenote_core::page::{DOC_WIDTH, MAIN, TEXT_WIDTH};
+use vibenote_core::page::DOC_WIDTH;
 
 pub const LEFT: f32 = 56.;
 pub const TOP: f32 = 128.;
 const LEAST: f32 = 0.1;
+const SLIM: f32 = 120.;
 const MOST: f32 = 6.;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -38,18 +39,33 @@ impl Board {
     }
 
     pub fn column(&self) -> f32 {
-        let room = self.area.size.width.as_f32() / self.view.zoom - 48.;
-        let own = self.page.item(MAIN).and_then(|item| item.w).unwrap_or(DOC_WIDTH);
-        if self.show.is_some() && self.page.is_simple() {
-            return own.min(super::show::COLUMN);
+        match () {
+            _ if !self.page.is_simple() => DOC_WIDTH,
+            _ if self.show.is_some() => super::show::COLUMN,
+            _ => DOC_WIDTH.min(self.room()),
         }
-        if self.page.is_simple() { own.min(room).max(200.) } else { own }
+    }
+
+    fn room(&self) -> f32 {
+        (self.area.size.width.as_f32() / self.view.zoom - 48.).max(200.)
+    }
+
+    pub fn limit(&self, item: &Item) -> f32 {
+        let own = self.page.limit(item);
+        match () {
+            _ if !self.page.is_simple() => own,
+            _ if self.show.is_some() => own.min(super::show::COLUMN),
+            _ => own.min(self.room()),
+        }
     }
 
     pub fn width(&self, item: &Item) -> f32 {
         match item.kind {
-            _ if self.page.is_main(&item.id) => self.column(),
-            Kind::Text => item.w.unwrap_or(TEXT_WIDTH),
+            Kind::Text if item.w.is_some() => self.limit(item),
+            Kind::Text => {
+                let limit = self.limit(item);
+                self.sheets.get(&item.id).map_or(limit, |laid| laid.wide.max(SLIM).min(limit))
+            }
             Kind::File => item.w.unwrap_or(280.),
             _ => item.w.unwrap_or(400.),
         }

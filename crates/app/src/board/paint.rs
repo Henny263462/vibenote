@@ -134,7 +134,7 @@ impl Board {
         let z = self.view.zoom;
         let editing = self.edit.as_ref().is_some_and(|edit| Self::sheet_key(&edit.place) == item.id);
         let over = matches!(&self.over, Over::Text(id) | Over::Math(id) | Over::Grip(id) | Over::Edge(id) if *id == item.id) && self.drag.is_none();
-        if !self.page.is_main(&item.id) && (editing || over) && self.tool == super::Tool::Point {
+        if self.show.is_none() && (editing || over) && self.tool == super::Tool::Point {
             let frame = self.frame_of(item);
             let area = self.screen(&Frame { left: frame.left - 10., top: frame.top - 18., right: frame.right + 12., bottom: frame.bottom + 8. });
             let round = px(8. * z);

@@ -185,7 +185,7 @@ impl Main {
                 strips::PENS => entries.push(Entry::of("tool.pen", cx)),
                 strips::FORMS => entries.extend(list(&["tool.line", "tool.arrow", "tool.rect", "tool.ellipse", "tool.triangle"], cx)),
                 strips::STYLE => entries.extend(list(&["text.plain", "text.h1", "text.h2", "text.h3", "text.h4"], cx)),
-                strips::FORMAT | strips::COLOR | strips::SPREAD => {
+                strips::FORMAT | strips::COLOR | strips::SPREAD | strips::DIAGRAM => {
                     let (board, (icon, title)) = (board.clone(), strips::face(id));
                     entries.push(Entry::keyed(icon, title, "›", move |main, _, cx| main.menu = Some(main.style_menu(at, &board, id, cx))));
                 }

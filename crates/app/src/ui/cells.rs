@@ -3,7 +3,7 @@ use super::menu::{Act, Entry, Menu};
 use super::window::Main;
 use crate::board::Board;
 use crate::sheet::FILLS;
-use crate::strips::{FORMAT, SPREAD};
+use crate::strips::{DIAGRAM, FORMAT, SPREAD};
 use gpui::{Context, Entity, Pixels, Point};
 use std::rc::Rc;
 use vibenote_core::calc::{Value, comma};
@@ -50,6 +50,10 @@ impl Main {
             let inside = board.read(cx).edit.as_ref().is_some_and(|edit| edit.buffer.columns().is_some());
             let ids = ["columns.two", "columns.three", "columns.four", "|", "columns.off"];
             return Menu::new(at, list(&ids[..if inside { 5 } else { 3 }], cx));
+        }
+        if id == DIAGRAM {
+            let ids: Vec<&'static str> = vibenote_core::diagram::KINDS.iter().map(|kind| kind.0).collect();
+            return Menu::new(at, list(&ids, cx));
         }
         let part = if id == FORMAT { Part::Format } else { Part::Fill };
         let whole = part == Part::Format || board.read(cx).here().is_some_and(|here| here.1.row == 0);

@@ -1,4 +1,4 @@
-use super::{Chunk, Shaped, Sheet};
+use super::{Chunk, Deco, Shaped, Sheet};
 use gpui::{Bounds, Pixels, Point, point, px, size};
 use std::ops::Range;
 use vibenote_core::markdown::{Align, Target};
@@ -104,8 +104,15 @@ impl Chunk {
 
 impl Sheet {
     pub fn reach(&self) -> Pixels {
-        let ends = self.own().map(|chunk| chunk.text.as_ref().map_or(chunk.area.right(), |text| chunk.area.left() + text.size.width));
-        ends.fold(px(0.), Pixels::max)
+        let words = self.own().filter_map(|chunk| {
+            let text = chunk.text.as_ref()?;
+            Some(if text.align == Align::Left { chunk.area.left() + text.size.width } else { chunk.area.right() })
+        });
+        let decos = self.decos.iter().map(|deco| match deco {
+            Deco::Picture { area, .. } if area.left() > px(1.) => area.right() + area.left(),
+            _ => deco.area().right(),
+        });
+        words.chain(decos).fold(px(0.), Pixels::max)
     }
 
     fn own(&self) -> impl DoubleEndedIterator<Item = &Chunk> {

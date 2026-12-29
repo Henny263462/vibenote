@@ -24,9 +24,9 @@ fn page(drawing: &Drawing) -> (tempfile::TempDir, Page) {
 fn turns_a_drawing_into_a_page() {
     let (_keep, page) = page(&read(SOURCE).unwrap());
     let kinds: Vec<Kind> = page.layout.items.iter().map(|item| item.kind).collect();
-    assert_eq!(kinds, [Kind::Text, Kind::Text, Kind::Image, Kind::Ink]);
+    assert_eq!(kinds, [Kind::Text, Kind::Image, Kind::Ink]);
     assert_eq!(&*page.texts["b1"], "## Hallo\n## Welt");
-    assert_eq!((page.layout.items[1].x, page.layout.items[1].y), (40., 30.));
+    assert_eq!((page.layout.items[0].x, page.layout.items[0].y), (40., 30.));
     let rect = page.strokes.iter().find(|stroke| stroke.shape == Some(Shape::Rect)).unwrap();
     assert_eq!((rect.color.as_str(), rect.points[2]), ("#e03131", [200., 100., 0.5]));
     let hand = page.strokes.iter().find(|stroke| stroke.shape.is_none()).unwrap();

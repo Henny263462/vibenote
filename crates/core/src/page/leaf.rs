@@ -1,7 +1,7 @@
 use super::doc::{Doc, read};
 use super::front::{Front, moment, take};
 use super::tag::Tag;
-use super::{DOC_WIDTH, Disk, MAIN, Page, TEXT_WIDTH, kind_of};
+use super::{Disk, MAIN, Page, kind_of};
 use crate::files;
 use crate::ink::svg;
 use crate::model::{Item, Kind, Layout};
@@ -35,11 +35,11 @@ pub(super) fn parse(vault: &Vault, path: &str, raw: String) -> Page {
     if let Some(language) = front.language {
         layout.rest.insert(LANGUAGE.into(), language.into());
     }
-    if front.width.is_some() {
-        layout.rest.insert("width".into(), true.into());
+    if !main.trim().is_empty() {
+        let (x, y) = (front.left.unwrap_or(0.), front.top.unwrap_or(0.));
+        layout.items.push(Item { x, y, w: front.width, locked: front.locked, ..main_item() });
     }
     let mut texts = BTreeMap::from([(String::new(), Arc::from(main))]);
-    layout.items.push(Item { id: MAIN.into(), kind: Kind::Text, w: Some(front.width.unwrap_or(DOC_WIDTH)), ..Item::default() });
     let empty = Disk { raw: raw.into(), ..Disk::default() };
     let mut page = Page { path: path.into(), form: Form::Doc, layout, texts: BTreeMap::new(), strokes: Arc::default(), disk: empty };
     for (tag, text) in boxes {
@@ -56,16 +56,19 @@ pub(super) fn parse(vault: &Vault, path: &str, raw: String) -> Page {
         }
         if item.kind == Kind::Text {
             item.src = item.id.clone();
-            item.w = item.w.or(Some(TEXT_WIDTH));
             texts.insert(item.src.clone(), text.into());
         }
         page.layout.items.push(item);
     }
     page.texts = texts;
-    page.disk.texts = page.texts.clone();
+    page.disk.texts = page.live_texts();
     page.disk.strokes = page.strokes.clone();
     page.disk.layout = Some(page.layout.clone());
     page
+}
+
+pub(super) fn main_item() -> Item {
+    Item { id: MAIN.into(), kind: Kind::Text, ..Item::default() }
 }
 
 pub fn thing(text: &str) -> Option<(Kind, String, Option<u32>)> {
@@ -132,12 +135,17 @@ impl Page {
     }
 
     pub fn source(&self) -> String {
-        let main = self.texts.get("").map(|text| text.to_string()).unwrap_or_default();
+        let own = self.item(MAIN);
+        let main = self.texts.get("").filter(|text| own.is_some() || text.trim().is_empty()).map(|text| text.to_string()).unwrap_or_default();
         let boxes = self.layout.items.iter().filter(|item| item.id != MAIN).map(|item| (tag(item), self.content(item)));
+        let main_is_blank = main.trim().is_empty();
         let body = Doc { main, boxes: boxes.collect() }.write();
-        let width = self.item(MAIN).and_then(|item| item.w).filter(|width| self.layout.rest.contains_key("width") || *width != DOC_WIDTH);
+        let own = own.filter(|_| !main_is_blank);
+        let spot = |value: f32| Some(value).filter(|value| *value != 0.);
+        let (left, top) = (own.and_then(|item| spot(item.x)), own.and_then(|item| spot(item.y)));
+        let (width, locked) = (own.and_then(|item| item.w), own.is_some_and(|item| item.locked));
         let created = self.layout.rest.get("created").and_then(Value::as_str).map(String::from);
-        Front { created, paper: self.layout.background, width, language: self.language().map(String::from) }.put(&body)
+        Front { created, paper: self.layout.background, left, top, width, locked, language: self.language().map(String::from) }.put(&body)
     }
 
     pub fn language(&self) -> Option<&str> {
@@ -214,7 +222,8 @@ impl Page {
     }
 
     pub fn is_simple(&self) -> bool {
-        self.form == Form::Doc && self.layout.items.len() == 1 && self.strokes.is_empty()
+        let calm = |item: &Item| item.id == MAIN && item.x == 0. && item.y == 0.;
+        self.form == Form::Doc && self.layout.items.iter().all(calm) && self.strokes.is_empty()
     }
 }
 

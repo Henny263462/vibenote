@@ -31,12 +31,12 @@ impl Board {
         if let Some(edit) = &self.edit {
             match &edit.place {
                 Place::Fresh(spot) => return *spot,
-                Place::Item(id) if !self.page.is_main(id) => {
+                Place::Item(id) => {
                     if let Some(item) = self.page.item(id) {
                         return [item.x, self.frame_of(item).bottom + 24.];
                     }
                 }
-                Place::Title | Place::Item(_) => {}
+                Place::Title => {}
             }
         }
         let seen = self.seen();
@@ -113,8 +113,15 @@ impl Board {
     }
 
     fn put_files(&mut self, got: Vec<Got>, spot: Option<Spot>, how: How, cx: &mut Context<Self>) {
-        let flows = how == How::Show || got.iter().all(|got| got.kind != Kind::Pdf) && spot.is_none_or(|spot| self.near_main(spot));
-        if self.is_doc() && flows {
+        let under = spot.and_then(|spot| self.text_under(self.dot(spot)));
+        let home = under.is_some() || spot.is_none() && matches!(self.edit.as_ref().map(|edit| &edit.place), Some(Place::Item(_)));
+        if self.is_doc() && (how == How::Show || home && got.iter().all(|got| got.kind != Kind::Pdf)) {
+            match (under, spot) {
+                (Some(place), _) if self.edit.as_ref().is_none_or(|edit| edit.place != place) => self.start(place, usize::MAX, cx),
+                (None, Some(spot)) => self.start(Place::Fresh(spot), 0, cx),
+                (None, None) if !self.is_writing() => self.start(Place::Fresh(self.drop_spot()), 0, cx),
+                _ => {}
+            }
             let front = |got: &Got| if got.kind == Kind::Image || how == How::Show && is_shown(&got.src) { "!" } else { "" };
             let text: Vec<String> = got.iter().map(|got| format!("{}[[{}]]", front(got), got.src)).collect();
             return self.alter_or_start(cx, |buffer| buffer.put_block(&text.join("\n"), text.join("\n").len()));

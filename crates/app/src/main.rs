@@ -6,6 +6,7 @@ mod book;
 mod bring;
 mod chart;
 mod commands;
+mod diagram;
 #[cfg(feature = "drive")]
 mod drive;
 mod formula;
