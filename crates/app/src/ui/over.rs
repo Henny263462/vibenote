@@ -2,12 +2,15 @@ use super::Ask;
 use super::import::Import;
 use super::menu::Entry;
 use super::palette::Palette;
+use super::press::Press;
 use super::trash::Trash;
 use super::window::Main;
 use crate::book::book;
 use crate::commands::match_keys;
 use gpui::{Context, Entity, KeyDownEvent, SharedString, Window, prelude::*};
 use std::time::Duration;
+use vibenote_core::page::Page;
+use vibenote_core::vault::Form;
 
 impl Main {
     pub fn say(&mut self, text: impl Into<SharedString>, bad: bool, cx: &mut Context<Self>) {
@@ -55,6 +58,19 @@ impl Main {
             window.focus(&self.focus, cx);
             self.lay_over(view, window, cx);
         }
+    }
+
+    pub(super) fn print(&mut self, path: String, window: &mut Window, cx: &mut Context<Self>) {
+        let open = self.board().filter(|board| board.read(cx).page.path == path);
+        let page = open.map(|board| {
+            board.update(cx, |board, cx| board.save(cx));
+            board.read(cx).page.clone()
+        });
+        let whole = book(cx).read(cx).tree.find(&path).is_some_and(|node| node.form == Form::Folder);
+        let page = page.or_else(|| Page::load(book(cx).read(cx).vault.as_ref()?, &path).ok()).filter(|_| !whole);
+        let view = cx.new(|cx| Press::new(path, page, window, cx));
+        window.focus(&self.focus, cx);
+        self.lay_over(view, window, cx);
     }
 
     pub fn trash(&mut self, window: &mut Window, cx: &mut Context<Self>) {

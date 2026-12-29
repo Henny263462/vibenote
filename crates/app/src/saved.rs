@@ -92,6 +92,7 @@ pub struct Saved {
     pub full: bool,
     pub updates: bool,
     pub channel: Option<Channel>,
+    pub print: crate::print::Setup,
 }
 
 impl Default for Saved {
@@ -128,6 +129,7 @@ impl Default for Saved {
             full: false,
             updates: true,
             channel: None,
+            print: crate::print::Setup::default(),
         }
     }
 }

@@ -1,7 +1,8 @@
 use super::{Desk, Part, Rule, Shaped};
+use crate::canvas::Words;
 use crate::theme::{FONT, LOWERED, MONO, RAISED};
 use crate::tones;
-use gpui::{Font, FontStyle, FontWeight, Hsla, Pixels, Rgba, ShapedLine, SharedString, StrikethroughStyle, TextRun, UnderlineStyle, font, px, size};
+use gpui::{Font, FontStyle, FontWeight, Hsla, Pixels, Rgba, SharedString, StrikethroughStyle, TextRun, UnderlineStyle, font, px, size};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 use vibenote_core::markdown::{Align, Lift, Piece, Style, Target, Tint, pieces};
@@ -157,9 +158,13 @@ impl Desk<'_> {
         } else if mode == Mode::Raw && text.starts_with('=') {
             super::grid::tint(&press.text, &mut press.runs, self.colors.dark);
         }
-        if cast.align != Align::Left {
-            press.lift_rules();
-        }
+        press.lift_rules();
+        let mut end = 0;
+        let inks = press.runs.iter().map(|run| {
+            end += run.len;
+            (end, run.color)
+        });
+        let inks = inks.collect();
         let shown = SharedString::from(press.text);
         let mut lines = self.window.text_system().shape_text(shown, letters, &press.runs, width, None).unwrap_or_default();
         let line = if lines.is_empty() { Default::default() } else { lines.remove(0) };
@@ -167,8 +172,19 @@ impl Desk<'_> {
         let spread = rows > 1 || cast.align != Align::Left;
         let wide = if spread { width.unwrap_or(line.width()) } else { line.width() };
         let Press { parts, targets, chips, rules, .. } = press;
-        let mut shaped =
-            Shaped { size: size(wide, high * rows as f32), high, line, parts, targets, chips, formulas, rules, align: cast.align, rows: Vec::new() };
+        let mut shaped = Shaped {
+            size: size(wide, high * rows as f32),
+            high,
+            line,
+            parts,
+            inks,
+            targets,
+            chips,
+            formulas,
+            rules,
+            align: cast.align,
+            rows: Vec::new(),
+        };
         shaped.settle();
         shaped
     }
@@ -214,10 +230,11 @@ impl Desk<'_> {
         }
     }
 
-    pub fn label(&mut self, text: &str, cast: Cast) -> ShapedLine {
+    pub fn label(&mut self, text: &str, cast: Cast) -> Words {
         let mut font = face(cast.mono);
         font.weight = FontWeight(cast.weight);
         let run = TextRun { len: text.len(), font, color: cast.color, background_color: None, underline: None, strikethrough: None };
-        self.window.text_system().shape_line(SharedString::from(text.to_string()), self.px(cast.size), &[run], None)
+        let line = self.window.text_system().shape_line(SharedString::from(text.to_string()), self.px(cast.size), &[run], None);
+        Words { line, color: cast.color }
     }
 }

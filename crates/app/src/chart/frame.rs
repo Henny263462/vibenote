@@ -1,31 +1,23 @@
 use super::brush::{Brush, Ink};
 use super::{Figure, Live};
+use crate::canvas::Canvas;
 use crate::theme::Colors;
-use gpui::{App, Bounds, Corners, Pixels, Point, Window, outline, point, px, size};
+use gpui::{Bounds, Corners, Pixels, Point, point, px, size};
 use vibenote_core::chart::{Data, Kind, Trait};
 use vibenote_lang::t;
 
 impl Figure {
     #[allow(clippy::too_many_arguments)]
-    pub fn paint(
-        &self,
-        area: Bounds<Pixels>,
-        live: &mut Live,
-        mouse: Option<Point<Pixels>>,
-        scale: f32,
-        c: &Colors,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        live.begin(self, cx.reduce_motion());
-        let mut brush = Brush { figure: self, live, area, mouse, c: *c, scale, window, cx };
-        brush.window.paint_quad(outline(area, c.line, gpui::BorderStyle::Solid).corner_radii(px(10. * scale)));
+    pub fn paint(&self, area: Bounds<Pixels>, live: &mut Live, mouse: Option<Point<Pixels>>, scale: f32, c: &Colors, to: &mut dyn Canvas) {
+        live.begin(self, to.is_calm());
+        let mut brush = Brush { figure: self, live, area, mouse, c: *c, scale, to };
+        brush.to.frame(area, c.line.into(), Corners::all(px(10. * scale)));
         match self.data.as_ref().filter(|data| !data.is_empty()) {
             Some(data) => brush.whole(data),
             None => brush.blank(),
         }
         if brush.live.moves {
-            brush.window.request_animation_frame();
+            brush.to.again();
         }
     }
 }
@@ -120,6 +112,6 @@ impl Brush<'_> {
         self.rect(area, if on { self.c.hover } else { self.c.panel }.into(), Corners::all(self.px(7.)));
         let inner = self.px(15.);
         let color = if on { self.c.text } else { self.c.low };
-        crate::sheet::icon("gear", Bounds::centered_at(area.center(), size(inner, inner)), color.into(), self.window, self.cx);
+        self.to.icon("gear", Bounds::centered_at(area.center(), size(inner, inner)), color.into());
     }
 }

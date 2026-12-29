@@ -1,6 +1,7 @@
 use super::edit::{DATE, TITLE};
 use super::hover::Over;
 use super::{Board, Drag, Tool};
+use crate::canvas::Screen;
 use crate::sheet::{Act, badge, face, size_of};
 use crate::theme::{Colors, colors};
 use gpui::{App, Bounds, Context, Corners, Pixels, Point, SharedString, TextAlign, TextRun, Window, fill, outline, point, px, size};
@@ -79,7 +80,7 @@ impl Board {
         let z = self.view.zoom;
         if let Some(laid) = self.sheets.get("title") {
             let marks = self.marks_for("title", c);
-            laid.sheet.paint(self.dot([0., TITLE]), self.area, &marks, c, window, cx, &mut |_, _, _, _| {});
+            laid.sheet.paint(self.dot([0., TITLE]), self.area, &marks, c, &mut Screen { window, cx }, &mut |_, _, _| {});
         }
         let created = self.page.layout.created.to_zoned(vibenote_core::zone());
         let day = vibenote_core::templates::long_day(&created);
@@ -150,10 +151,10 @@ impl Board {
         let marks = self.marks_for(&item.id, c);
         let mut charts = self.charts.borrow_mut();
         let mouse = matches!(&self.over, Over::Hot(id, Act::Chart(..)) if *id == item.id && self.inside && self.drag.is_none()).then_some(self.mouse);
-        laid.sheet.paint(self.dot([item.x, item.y]), self.area, &marks, c, window, cx, &mut |figure, area, window, cx| {
+        laid.sheet.paint(self.dot([item.x, item.y]), self.area, &marks, c, &mut Screen { window, cx }, &mut |figure, area, to| {
             let live = charts.entry((item.id.clone(), figure.nth)).or_default();
             live.stage = self.show.is_some();
-            figure.paint(area, live, mouse.filter(|mouse| area.contains(mouse)), z, c, window, cx);
+            figure.paint(area, live, mouse.filter(|mouse| area.contains(mouse)), z, c, to);
         });
         self.paint_slips(item, laid, c, window);
     }

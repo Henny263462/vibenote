@@ -2,11 +2,13 @@ use crate::pictures::to_render;
 use gpui::{Bounds, Pixels, RenderImage, Rgba, Size, point, px, size};
 use ratex_layout::{LayoutOptions, layout, to_display_list, validate_layout};
 use ratex_render::{RenderOptions, render_to_png};
+use ratex_svg::{SvgColorSyntax, SvgOptions, render_to_svg_with_color_syntax};
 use ratex_types::{
     color::Color,
     display_item::{DisplayItem, DisplayList},
     math_style::MathStyle,
 };
+use resvg::usvg::Tree;
 use std::sync::Arc;
 
 const EDGE: f32 = 1.;
@@ -54,6 +56,12 @@ pub fn render(text: &str, display: bool, letters: Pixels, color: Rgba, scale: f3
     let image = image::load_from_memory(&png).ok()?.into_rgba8();
     let area = size(px(image.width() as f32 / scale), px(image.height() as f32 / scale));
     Some((to_render(image), area, px(list.depth as f32 * em + EDGE)))
+}
+
+pub fn tree(text: &str, display: bool, letters: Pixels, color: Rgba) -> Option<Tree> {
+    let list = list_of(text, display, color)?;
+    let options = SvgOptions { font_size: (letters.as_f32() * GROW) as f64, padding: EDGE as f64, embed_glyphs: true, ..SvgOptions::default() };
+    crate::vector::parse(&render_to_svg_with_color_syntax(&list, &options, SvgColorSyntax::Rgb))
 }
 
 #[cfg(test)]

@@ -1,9 +1,7 @@
 use super::{Figure, Live};
-use crate::sheet::face;
+use crate::canvas::{Canvas, Words, label};
 use crate::theme::Colors;
-use gpui::{
-    App, Bounds, Corners, FontWeight, Hsla, PathBuilder, Pixels, Point, ShapedLine, SharedString, TextAlign, TextRun, Window, fill, point, px, size,
-};
+use gpui::{Bounds, Corners, Hsla, Pixels, Point, point, px, size};
 
 pub struct Brush<'a> {
     pub figure: &'a Figure,
@@ -12,8 +10,7 @@ pub struct Brush<'a> {
     pub mouse: Option<Point<Pixels>>,
     pub c: Colors,
     pub scale: f32,
-    pub window: &'a mut Window,
-    pub cx: &'a mut App,
+    pub to: &'a mut dyn Canvas,
 }
 
 #[derive(Clone, Copy)]
@@ -32,14 +29,12 @@ impl Brush<'_> {
         Ink { size: 11.5, weight: 400., color: self.c.low.into() }
     }
 
-    pub fn line(&self, text: &str, ink: Ink) -> ShapedLine {
-        let mut font = face(false);
-        font.weight = FontWeight(ink.weight);
-        let run = TextRun { len: text.len(), font, color: ink.color, background_color: None, underline: None, strikethrough: None };
-        self.window.text_system().shape_line(SharedString::from(text.to_string()), self.px(ink.size), &[run], None)
+    pub fn line(&mut self, text: &str, ink: Ink) -> Words {
+        let letters = self.px(ink.size);
+        label(self.to.window(), text, letters, ink.weight, ink.color)
     }
 
-    pub fn fitting(&self, text: &str, ink: Ink, room: Pixels) -> ShapedLine {
+    pub fn fitting(&mut self, text: &str, ink: Ink, room: Pixels) -> Words {
         let line = self.line(text, ink);
         if line.width() <= room {
             return line;
@@ -48,14 +43,14 @@ impl Brush<'_> {
         self.line(&format!("{}…", text[..end].trim_end()), ink)
     }
 
-    pub fn write(&mut self, line: &ShapedLine, at: Point<Pixels>, anchor: f32) {
+    pub fn write(&mut self, line: &Words, at: Point<Pixels>, anchor: f32) {
         let high = self.px(16.);
         let at = point(at.x - line.width() * anchor, at.y - high / 2.);
-        let _ = line.paint(at, high, TextAlign::Left, None, self.window, self.cx);
+        self.to.words(line, at, high);
     }
 
     pub fn rect(&mut self, area: Bounds<Pixels>, color: Hsla, corners: Corners<Pixels>) {
-        self.window.paint_quad(fill(area, color).corner_radii(corners));
+        self.to.fill(area, color, corners);
     }
 
     pub fn dot(&mut self, at: Point<Pixels>, radius: Pixels, color: Hsla) {
@@ -67,24 +62,11 @@ impl Brush<'_> {
     }
 
     pub fn shape(&mut self, spots: &[Point<Pixels>], color: Hsla) {
-        let Some((first, rest)) = spots.split_first() else { return };
-        let mut builder = PathBuilder::fill();
-        builder.move_to(*first);
-        rest.iter().for_each(|spot| builder.line_to(*spot));
-        builder.close();
-        if let Ok(path) = builder.build() {
-            self.window.paint_path(path, color);
-        }
+        self.to.shape(spots, color);
     }
 
     pub fn stroke(&mut self, spots: &[Point<Pixels>], wide: f32, color: Hsla) {
-        let Some((first, rest)) = spots.split_first().filter(|(_, rest)| !rest.is_empty()) else { return };
-        let mut builder = PathBuilder::stroke(self.px(wide));
-        builder.move_to(*first);
-        rest.iter().for_each(|spot| builder.line_to(*spot));
-        if let Ok(path) = builder.build() {
-            self.window.paint_path(path, color);
-        }
+        self.to.line(spots, self.px(wide), color);
     }
 
     pub fn color(&self, index: usize) -> Hsla {

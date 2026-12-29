@@ -23,7 +23,7 @@ pub struct Main {
     pub(super) tabs: Vec<Tab>,
     pub(super) active: Option<usize>,
     pub(super) menu: Option<Menu>,
-    pub(super) over: Option<(AnyView, Subscription)>,
+    pub over: Option<(AnyView, Subscription)>,
     pub(super) desk: Option<super::settings::Desk>,
     pub(super) toast: Option<(SharedString, bool, Task<()>)>,
     pub(super) gap: Option<usize>,

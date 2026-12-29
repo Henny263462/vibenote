@@ -36,6 +36,7 @@ enum Step {
     Roll(f32),
     Wait(u64),
     Bench(usize),
+    Pdf(String),
 }
 
 fn at(spot: [f32; 2]) -> Point<Pixels> {
@@ -211,6 +212,10 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
                 scroll([600., 400.], [0., -by], false, window, cx);
                 draw(window, cx);
             });
+        }
+        Step::Pdf(path) => {
+            let view = main.read(cx).over.as_ref().and_then(|over| over.0.clone().downcast::<crate::ui::press::Press>().ok());
+            view.expect("print dialog").update(cx, |press, cx| press.save(path.into(), cx));
         }
         Step::Bench(count) => {
             let start = Instant::now();

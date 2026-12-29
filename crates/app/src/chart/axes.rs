@@ -1,7 +1,8 @@
 use super::brush::Brush;
 use super::live::Focus;
 use super::tip::Row;
-use gpui::{Bounds, Corners, Pixels, Point, ShapedLine, point, px, size};
+use crate::canvas::Words;
+use gpui::{Bounds, Corners, Pixels, Point, point, px, size};
 use vibenote_core::chart::{Data, Kind, Scale, Trait};
 
 pub struct Cross {
@@ -73,9 +74,9 @@ impl Brush<'_> {
         let long = if flat { plot.size.width / self.px(90.) } else { plot.size.height / self.px(48.) };
         let scale = Scale::new(low, high, (long as usize).clamp(2, 8), zero);
         let (low, high) = self.live.range(scale.from, scale.to);
-        let ticks: Vec<(f64, ShapedLine)> =
+        let ticks: Vec<(f64, Words)> =
             scale.ticks().into_iter().map(|tick| (tick, self.line(&data.tick(tick, scale.places()), self.low()))).collect();
-        let names: Vec<ShapedLine> = match flat {
+        let names: Vec<Words> = match flat {
             true => data.labels.iter().map(|label| self.fitting(label, self.low(), plot.size.width * 0.3)).collect(),
             false => Vec::new(),
         };
@@ -116,7 +117,7 @@ impl Brush<'_> {
         self.cross_tip(data, &cross);
     }
 
-    fn grid(&mut self, cross: &Cross, ticks: &[(f64, ShapedLine)]) {
+    fn grid(&mut self, cross: &Cross, ticks: &[(f64, Words)]) {
         let plot = cross.plot;
         let bare = self.figure.plan.has(Trait::Bare);
         for (tick, line) in ticks {

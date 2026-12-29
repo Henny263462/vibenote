@@ -58,6 +58,8 @@ impl Main {
                 entries.push(Entry::Colors(own()));
                 entries.push(Entry::Icons(own()));
             }
+            let path = own();
+            entries.push(Entry::new("print", t("Print or save as PDF"), move |main, window, cx| main.print(path.clone(), window, cx)));
             entries.push(reveal(own()));
             entries.push(Entry::Split);
             entries.push(Entry::bad("trash", t("Move to trash"), move |main, _, cx| main.delete(&delete, cx)));
@@ -202,7 +204,7 @@ impl Main {
         if old {
             ids.extend(["|", "page.free"]);
         }
-        ids.extend(["|", "page.template", "page.history", "page.markdown", "page.html", "page.reveal", "|", "page.delete"]);
+        ids.extend(["|", "page.template", "page.history", "page.print", "page.markdown", "page.html", "page.reveal", "|", "page.delete"]);
         Menu::new(at, list(&ids, cx))
     }
 }

@@ -10,10 +10,11 @@ mod place;
 mod shape;
 mod table;
 
+use crate::canvas::Words;
 use crate::chart::Figure;
 use crate::pictures::Pictures;
 use crate::theme::Colors;
-use gpui::{Bounds, Hsla, Pixels, Point, RenderImage, ShapedLine, Size, Window, WrappedLine, px};
+use gpui::{Bounds, Hsla, Pixels, Point, RenderImage, Size, Window, WrappedLine, px};
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::rc::Rc;
@@ -36,6 +37,7 @@ pub struct Chunk {
 pub struct Shaped {
     pub line: WrappedLine,
     pub parts: Vec<Part>,
+    pub inks: Vec<(usize, Hsla)>,
     pub targets: Vec<(Range<usize>, Target)>,
     pub chips: Vec<(Range<usize>, Hsla)>,
     pub formulas: Vec<(usize, Arc<RenderImage>, Size<Pixels>, Pixels)>,
@@ -62,7 +64,7 @@ pub struct Part {
 pub enum Deco {
     Fill { area: Bounds<Pixels>, color: Hsla, round: Pixels },
     Frame { area: Bounds<Pixels>, color: Hsla, round: Pixels },
-    Label { line: Box<ShapedLine>, at: Point<Pixels>, high: Pixels },
+    Label { line: Box<Words>, at: Point<Pixels>, high: Pixels },
     Check { area: Bounds<Pixels>, state: char, at: usize },
     Picture { area: Bounds<Pixels>, image: Arc<RenderImage> },
     Icon { area: Bounds<Pixels>, name: &'static str, color: Hsla },
@@ -144,5 +146,4 @@ impl Desk<'_> {
 pub use files::{badge, is_shown, size_of, vibenote_picture};
 pub use grid::FILLS;
 pub use lay::{lay, lay_plain};
-pub use paint::icon;
 pub use shape::{Cast, Mode, face};

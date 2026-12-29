@@ -5,6 +5,9 @@ include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
 pub const INTER: &[u8] = include_bytes!("../assets/fonts/inter.ttf");
 
+pub const LETTERS: [&[u8]; 3] =
+    [include_bytes!("../assets/fonts/mono.ttf"), include_bytes!("../assets/fonts/raised.ttf"), include_bytes!("../assets/fonts/lowered.ttf")];
+
 pub struct Assets;
 
 impl AssetSource for Assets {
@@ -18,12 +21,7 @@ impl AssetSource for Assets {
 }
 
 pub fn load_fonts(cx: &App) {
-    let fonts = vec![
-        Cow::Borrowed(INTER),
-        Cow::Borrowed(include_bytes!("../assets/fonts/mono.ttf").as_slice()),
-        Cow::Borrowed(include_bytes!("../assets/fonts/raised.ttf").as_slice()),
-        Cow::Borrowed(include_bytes!("../assets/fonts/lowered.ttf").as_slice()),
-    ];
+    let fonts = std::iter::once(INTER).chain(LETTERS).map(Cow::Borrowed).collect();
     if let Err(error) = cx.text_system().add_fonts(fonts) {
         eprintln!("{error:#}");
     }

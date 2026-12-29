@@ -37,12 +37,14 @@ mod typing;
 mod undo;
 mod view;
 
+pub use arrange::{Job, Kit, compose};
 pub use attach::{How, launch};
 pub use edit::{Edit, Place};
 pub use mouse::Drag;
 pub use paints::{GLOWS, INKS, glow_of, ink_of};
 pub use pick::Picked;
 pub use spelling::Fixes;
+pub use strokes::shade;
 pub use suggest::Suggest;
 pub use view::View;
 

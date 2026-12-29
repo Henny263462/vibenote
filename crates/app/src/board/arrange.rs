@@ -1,20 +1,41 @@
 use super::{Board, Laid, Place};
-use crate::sheet::{Cast, Desk, Mode, Sheet, lay, lay_plain};
+use crate::pictures::Pictures;
+use crate::sheet::{Cast, Desk, Mode, Shapes, Sheet, lay, lay_plain};
 use crate::theme::{Colors, colors};
 use gpui::{Bounds, Context, Pixels, Window, px};
+use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
+use vibenote_core::index::Index;
 use vibenote_core::markdown::plain;
 use vibenote_core::model::Kind;
+use vibenote_core::page::Page;
+use vibenote_core::vault::Vault;
 
 const ROOM: f32 = 28.;
 
-struct Job {
-    key: String,
-    text: std::sync::Arc<str>,
-    wide: f32,
-    cursor: Option<usize>,
-    title: bool,
+pub struct Job {
+    pub key: String,
+    pub text: std::sync::Arc<str>,
+    pub wide: f32,
+    pub cursor: Option<usize>,
+    pub title: bool,
+}
+
+pub struct Kit<'a> {
+    pub page: &'a Page,
+    pub vault: &'a Vault,
+    pub index: &'a Index,
+    pub colors: Colors,
+    pub zoom: f32,
+    pub letters: f32,
+    pub font: &'a str,
+    pub names: u64,
+    pub turned: &'a BTreeMap<String, usize>,
+    pub stage: bool,
+    pub shapes: &'a mut Shapes,
+    pub pictures: &'a mut Pictures,
+    pub window: &'a mut Window,
 }
 
 impl Board {
@@ -101,7 +122,22 @@ impl Board {
             if self.sheets.get(&job.key).is_some_and(|laid| laid.key == key) {
                 continue;
             }
-            let sheet = self.lay_one(&job, (letters, &font), names, c, &index, window);
+            let kit = Kit {
+                page: &self.page,
+                vault: &self.vault,
+                index: &index,
+                colors: c,
+                zoom,
+                letters,
+                font: &font,
+                names,
+                turned: &self.turned,
+                stage: self.show.is_some(),
+                shapes: &mut self.shapes,
+                pictures: &mut self.pictures,
+                window,
+            };
+            let sheet = compose(&job, kit);
             let (high, wide) = (sheet.size.height.as_f32() / zoom, sheet.reach().as_f32() / zoom);
             let old = self.sheets.insert(job.key.clone(), Laid { key, sheet: Rc::new(sheet), high, wide });
             if let Some(old) = old.filter(|old| old.high < high) {
@@ -128,47 +164,37 @@ impl Board {
             self.touch(cx);
         }
     }
+}
 
-    #[allow(clippy::too_many_arguments)]
-    fn lay_one(
-        &mut self,
-        job: &Job,
-        (letters, font): (f32, &str),
-        names: u64,
-        colors: Colors,
-        index: &vibenote_core::index::Index,
-        window: &mut Window,
-    ) -> Sheet {
-        let zoom = self.view.zoom;
-        let (page, vault) = (&self.page, &self.vault);
-        let knows = |name: &str| index.resolve(name, &page.path).is_some();
-        let excerpt = |name: &str| {
-            let note = index.resolve(name, &page.path)?;
-            let text: String = note.plain().take(6).collect::<Vec<_>>().join(" ");
-            Some((note.title.clone(), plain(&text).chars().take(280).collect()))
-        };
-        let file = |name: &str| index.asset(vault, page, name);
-        let mut desk = Desk {
-            window,
-            colors,
-            zoom,
-            letters: if job.title { 1. } else { letters },
-            font,
-            names,
-            shapes: &mut self.shapes,
-            pictures: &mut self.pictures,
-            knows: &knows,
-            excerpt: &excerpt,
-            file: &file,
-            turned: &self.turned,
-            deep: 0,
-            stage: self.show.is_some(),
-        };
-        let wide = px(job.wide * zoom);
-        if job.title {
-            let cast = Cast { size: 31., high: 40., weight: 720., ..Cast::plain(colors.text.into()) };
-            return lay_plain(&job.text, wide, cast, Mode::Raw, &mut desk);
-        }
-        lay(&job.text, wide, job.cursor, &mut desk)
+pub fn compose(job: &Job, kit: Kit) -> Sheet {
+    let Kit { page, vault, index, colors, zoom, .. } = kit;
+    let knows = |name: &str| index.resolve(name, &page.path).is_some();
+    let excerpt = |name: &str| {
+        let note = index.resolve(name, &page.path)?;
+        let text: String = note.plain().take(6).collect::<Vec<_>>().join(" ");
+        Some((note.title.clone(), plain(&text).chars().take(280).collect()))
+    };
+    let file = |name: &str| index.asset(vault, page, name);
+    let mut desk = Desk {
+        window: kit.window,
+        colors,
+        zoom,
+        letters: if job.title { 1. } else { kit.letters },
+        font: kit.font,
+        names: kit.names,
+        shapes: kit.shapes,
+        pictures: kit.pictures,
+        knows: &knows,
+        excerpt: &excerpt,
+        file: &file,
+        turned: kit.turned,
+        deep: 0,
+        stage: kit.stage,
+    };
+    let wide = px(job.wide * zoom);
+    if job.title {
+        let cast = Cast { size: 31., high: 40., weight: 720., ..Cast::plain(colors.text.into()) };
+        return lay_plain(&job.text, wide, cast, Mode::Raw, &mut desk);
     }
+    lay(&job.text, wide, job.cursor, &mut desk)
 }

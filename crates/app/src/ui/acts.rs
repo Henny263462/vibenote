@@ -39,6 +39,7 @@ impl Main {
             Ask::Template(path) => self.template(&path, window, cx),
             Ask::Rename(path, name) => self.rename(&path, &name, cx),
             Ask::Place(path, folder, before) => self.place(&path, &folder, before.as_deref(), cx),
+            Ask::Say(text, bad) => self.say(text, bad, cx),
             Ask::Focus => self.refocus(window, cx),
             Ask::Close => self.shut_over(window, cx),
         }
@@ -165,6 +166,7 @@ impl Main {
             }
             "page.reveal" => cx.reveal_path(&board.read(cx).vault.at(here)),
             "page.html" => self.export(cx),
+            "page.print" => self.print(here.to_string(), window, cx),
             "page.free" => self.convert(&[here.to_string()], cx),
             _ => {}
         }

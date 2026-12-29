@@ -112,6 +112,11 @@ impl Colors {
 }
 
 impl Colors {
+    pub fn paper(accent: &str) -> Self {
+        let plain = Self { panel: rgb(0xffffff), ..Self::light() };
+        Rgba::try_from(accent).map_or(plain, |main| plain.accented(main))
+    }
+
     fn shaded(mut self, shade: &Shade) -> Self {
         for color in [&mut self.bg, &mut self.panel, &mut self.line, &mut self.hover, &mut self.track, &mut self.chip, &mut self.code, &mut self.grid]
         {

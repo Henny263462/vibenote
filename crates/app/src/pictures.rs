@@ -1,3 +1,5 @@
+mod sharp;
+
 use crate::diagram::Drawing;
 use crate::theme::Colors;
 use gpui::{App, AsyncApp, EntityId, Hsla, Pixels, RenderImage, Rgba, Size, Task, Window, px, size};
@@ -6,6 +8,9 @@ use smallvec::smallvec;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+pub use sharp::Art;
+use sharp::Sharp;
 
 const ROWS: usize = 200;
 
@@ -34,6 +39,7 @@ pub struct Pictures {
     infos: HashMap<PathBuf, Option<Arc<Info>>>,
     asked: Vec<PathBuf>,
     pub round: u64,
+    sharp: Option<Sharp>,
 }
 
 pub fn to_render(mut image: RgbaImage) -> Arc<RenderImage> {
@@ -89,8 +95,11 @@ impl Pictures {
     }
 
     pub fn page(&mut self, path: &Path, page: u32, wide: Pixels, window: &Window) -> Option<(Arc<RenderImage>, Size<Pixels>)> {
-        let side = ((wide.as_f32() * window.scale_factor()).max(1.) as u32).next_power_of_two().clamp(256, 4096);
+        let side = ((wide.as_f32() * self.fine(window.scale_factor())).max(1.) as u32).next_power_of_two().clamp(256, 4096);
         let key = Key { path: path.to_path_buf(), page, side };
+        if self.sharp.is_some() {
+            return self.load_now(key);
+        }
         match self.files.get(&key) {
             Some(State::Ready(image, natural)) => return Some((image.clone(), *natural)),
             Some(_) => {}
@@ -103,6 +112,11 @@ impl Pictures {
     pub fn info(&mut self, path: &Path) -> Option<Arc<Info>> {
         if let Some(info) = self.infos.get(path) {
             return info.clone();
+        }
+        if self.sharp.is_some() {
+            let info = Some(Arc::new(study(path)));
+            self.infos.insert(path.into(), info.clone());
+            return info;
         }
         self.infos.insert(path.into(), None);
         self.asked.push(path.into());
@@ -168,7 +182,13 @@ impl Pictures {
         if self.diagrams.len() > 200 {
             self.diagrams.clear();
         }
-        self.diagrams.entry(key).or_insert_with(|| crate::diagram::render(text, c, unit, room, scale)).clone()
+        if let Some(known) = self.diagrams.get(&key) {
+            return known.clone();
+        }
+        let drawing = crate::diagram::render(text, c, unit, room, scale);
+        self.keep_diagram(text, c, &drawing);
+        self.diagrams.insert(key, drawing.clone());
+        drawing
     }
 
     pub fn formula(&mut self, text: &str, display: bool, letters: Pixels, color: Hsla, window: &Window) -> Option<Formula> {
@@ -178,6 +198,14 @@ impl Pictures {
         if self.formulas.len() > 600 {
             self.formulas.clear();
         }
-        self.formulas.entry(key).or_insert_with(|| crate::formula::render(text, display, letters, rgba, window.scale_factor())).clone()
+        if let Some(known) = self.formulas.get(&key) {
+            return known.clone();
+        }
+        let formula = crate::formula::render(text, display, letters, rgba, window.scale_factor());
+        if let Some((image, ..)) = &formula {
+            self.keep_formula(text, display, letters, rgba, image);
+        }
+        self.formulas.insert(key, formula.clone());
+        formula
     }
 }

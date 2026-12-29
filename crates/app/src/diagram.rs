@@ -1,5 +1,6 @@
 use crate::theme::Colors;
 use gpui::{Pixels, RenderImage, Rgba, Size, rgb, size};
+use resvg::usvg::Tree;
 use std::sync::Arc;
 use vibenote_core::diagram::{Look, draw};
 use vibenote_lang::t;
@@ -37,11 +38,13 @@ pub fn look(c: &Colors) -> Look {
     }
 }
 
+pub fn tree(text: &str, c: &Colors) -> Result<Tree, String> {
+    crate::vector::parse(&draw(text, &look(c))?).ok_or_else(|| t("The diagram cannot be drawn").to_string())
+}
+
 pub fn render(text: &str, c: &Colors, unit: f32, room: Pixels, scale: f32) -> Drawing {
-    let svg = draw(text, &look(c))?;
-    let failed = || t("The diagram cannot be drawn").to_string();
-    let tree = crate::vector::parse(&svg).ok_or_else(failed)?;
+    let tree = tree(text, c)?;
     let shrink = unit.min(room.as_f32() / tree.size().width());
     let area = size(gpui::px(tree.size().width() * shrink), gpui::px(tree.size().height() * shrink));
-    crate::vector::draw(&tree, shrink * scale, bytes(c.panel)).map(|image| (image, area)).ok_or_else(failed)
+    crate::vector::draw(&tree, shrink * scale, bytes(c.panel)).map(|image| (image, area)).ok_or_else(|| t("The diagram cannot be drawn").to_string())
 }

@@ -114,7 +114,7 @@ impl Board {
     }
 }
 
-fn shade(stroke: &Stroke, c: &Colors) -> Hsla {
+pub fn shade(stroke: &Stroke, c: &Colors) -> Hsla {
     let color = color_of(&stroke.color, c);
     if stroke.tool == Nib::Marker { color.opacity(if c.dark { 0.38 } else { 0.45 }) } else { color }
 }

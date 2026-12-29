@@ -1,5 +1,6 @@
 use super::brush::{Brush, Ink};
-use gpui::{Bounds, BoxShadow, Corners, Hsla, Pixels, Point, ShapedLine, outline, point, px, size};
+use crate::canvas::Words;
+use gpui::{Bounds, BoxShadow, Corners, Hsla, Pixels, Point, point, px, size};
 
 pub struct Row {
     pub color: Hsla,
@@ -17,7 +18,7 @@ impl Brush<'_> {
         let strong = Ink { size: 12.5, weight: 650., color: fade(self.c.text.into()) };
         let quiet = Ink { size: 12., weight: 400., color: fade(self.c.mid.into()) };
         let head = self.fitting(title, Ink { size: 11.5, color: fade(self.c.low.into()), ..quiet }, self.px(230.));
-        let lines: Vec<(ShapedLine, ShapedLine, Hsla)> =
+        let lines: Vec<(Words, Words, Hsla)> =
             rows.iter().map(|row| (self.line(&row.value, strong), self.fitting(&row.name, quiet, self.px(150.)), fade(row.color))).collect();
         let (pad, step, key, gap) = (self.px(10.), self.px(19.), self.px(18.), self.px(7.));
         let most = lines.iter().map(|(value, ..)| value.width()).fold(px(0.), Pixels::max);
@@ -41,9 +42,9 @@ impl Brush<'_> {
             spread_radius: px(0.),
             inset: false,
         };
-        self.window.paint_drop_shadows(area, round, &[shadow]);
+        self.to.shadow(area, round, shadow);
         self.rect(area, fade(self.c.panel.into()), round);
-        self.window.paint_quad(outline(area, fade(self.c.track.into()), gpui::BorderStyle::Solid).corner_radii(round));
+        self.to.frame(area, fade(self.c.track.into()), round);
         let mut y = place.y + pad * 0.7 + step / 2.;
         if !title.is_empty() {
             self.write(&head, point(place.x + pad, y), 0.);

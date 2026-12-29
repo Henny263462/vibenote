@@ -13,6 +13,7 @@ mod menu;
 mod over;
 mod palette;
 mod picks;
+pub mod press;
 mod prints;
 mod settings;
 mod shortcuts;
@@ -43,6 +44,7 @@ pub enum Ask {
     Template(String),
     Rename(String, String),
     Place(String, String, Option<String>),
+    Say(String, bool),
     Focus,
     Close,
 }

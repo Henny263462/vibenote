@@ -70,6 +70,10 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Laser pointer (`L`), black screen (`B`), and it works with keys, mouse, pen and touch
 - `F11` is full screen while you write
 
+**Printing and PDF**
+- `Ctrl Shift P` shows how a page looks on paper and prints it or saves it as a PDF: A4, A5, A3 or Letter, with or without squares and lines, alone or with its subpages. A whole folder works too
+- The PDF has real text, sharp drawings, charts and formulas, working links and an outline. Page breaks do not cut through lines, pictures or handwriting
+
 **Files**
 - Pictures, PDF, Word, PowerPoint, Excel and any other file: show the pages in the text and leaf through them, place all pages to write on them, or attach the file as a card
 - Word and PowerPoint pages need Microsoft Office or LibreOffice on the computer. Without them you see the text of the file. Excel and CSV files show as a table without either

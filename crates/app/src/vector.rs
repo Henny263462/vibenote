@@ -1,6 +1,6 @@
 use crate::assets::INTER;
 use crate::pictures::to_render;
-use gpui::{Pixels, RenderImage, Size, px, size};
+use gpui::{AssetSource, Pixels, RenderImage, Size, px, size};
 use resvg::tiny_skia::{Pixmap, Transform};
 use resvg::usvg::{
     Options, Tree,
@@ -37,13 +37,26 @@ fn own() -> Database {
     fonts
 }
 
+pub fn fonts() -> Arc<Database> {
+    FONTS.clone()
+}
+
+pub fn icon(name: &str, color: gpui::Hsla) -> Option<Tree> {
+    let data = crate::assets::Assets.load(&format!("icons/{name}.svg")).ok()??;
+    let rgba = gpui::Rgba::from(color);
+    let [r, g, b] = [rgba.r, rgba.g, rgba.b].map(|part| (part * 255.).round() as u8);
+    let color = format!("\"#{r:02x}{g:02x}{b:02x}\"");
+    let svg = std::str::from_utf8(&data).ok()?.replace("\"black\"", &color).replace("\"#000\"", &color).replace("\"currentColor\"", &color);
+    parse(&svg)
+}
+
 pub fn parse(svg: &str) -> Option<Tree> {
     let known = |letter: char| matches!(letter as u32, 0..0x530 | 0x2000..0x2200);
     let fontdb = if svg.chars().all(known) { OWN.clone() } else { FONTS.clone() };
     Tree::from_str(svg, &Options { fontdb, font_family: NAME.into(), ..Options::default() }).ok()
 }
 
-fn tree(path: &Path) -> Option<Tree> {
+pub fn tree(path: &Path) -> Option<Tree> {
     let data = std::fs::read(path).ok()?;
     let words = data.windows(5).any(|word| word == b"<text");
     let folder = path.parent().map(Path::to_path_buf);

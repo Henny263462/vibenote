@@ -37,6 +37,7 @@ pub const COMMANDS: &[Command] = &[
     c("page.free", "Turn into a Markdown file", "sync", ""),
     c("book.convert", "Turn all old pages into Markdown files", "sync", ""),
     c("page.markdown", "Copy as Markdown", "copy", ""),
+    c("page.print", "Print or save as PDF", "print", "ctrl-shift-p"),
     c("page.html", "Export as HTML", "download", ""),
     c("page.link", "Copy link to page", "link", ""),
     c("page.reveal", "Show in Explorer", "folder", ""),
