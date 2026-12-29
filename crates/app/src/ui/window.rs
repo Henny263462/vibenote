@@ -45,7 +45,7 @@ impl Main {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (side, welcome) = (cx.new(|cx| Side::new(window, cx)), cx.new(|cx| Welcome::new(window, cx)));
         let shelf = book(cx);
-        let watch = vec![
+        let mut watch = vec![
             cx.subscribe_in(&shelf, window, Self::hear),
             cx.observe(&shelf, |_, _, cx| cx.notify()),
             cx.subscribe(&crate::renew::renew(cx), |_, _, _, cx| cx.notify()),
@@ -60,6 +60,7 @@ impl Main {
                 }
             }),
         ];
+        watch.extend(Self::watch_deck(cx));
         let mut main = Self {
             focus: cx.focus_handle(),
             side,

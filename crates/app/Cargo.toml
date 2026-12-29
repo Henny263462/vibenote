@@ -36,6 +36,7 @@ vibenote-hand = { path = "../hand" }
 vibenote-import = { path = "../import" }
 vibenote-lang = { path = "../lang" }
 vibenote-spell = { path = "../spell" }
+vibenote-tape = { path = "../tape" }
 vibenote-update = { path = "../update" }
 ttf-parser = "0.25"
 unicode-normalization = "0.1"

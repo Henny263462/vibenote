@@ -113,6 +113,7 @@ impl Board {
         }
         stroke.points.iter_mut().for_each(|point| *point = [round(point[0]), round(point[1]), (point[2] * 1000.).round() / 1000.]);
         self.keep_past(false);
+        self.note_drawn(&stroke.id, cx);
         Arc::make_mut(&mut self.page.strokes).push(Arc::new(stroke));
         self.touch(cx);
     }

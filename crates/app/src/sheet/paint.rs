@@ -4,7 +4,27 @@ use crate::chart::Figure;
 use crate::theme::Colors;
 use gpui::{Bounds, Corners, Hsla, Pixels, Point, point, px, size};
 
-pub type Drawn<'a> = dyn FnMut(&Figure, Bounds<Pixels>, &mut dyn Canvas) + 'a;
+pub enum Alive<'a> {
+    Chart(&'a Figure),
+    Sound(&'a str),
+}
+
+impl Alive<'_> {
+    pub fn still(self, area: Bounds<Pixels>, c: &Colors, to: &mut dyn Canvas) {
+        match self {
+            Self::Chart(figure) => {
+                let mut live = crate::chart::Live::default();
+                live.stage = true;
+                figure.paint(area, &mut live, None, 1., c, to);
+            }
+            Self::Sound(name) => {
+                super::Card { name, state: crate::deck::State::Still(None), marks: &[], mouse: None, scale: 1. }.paint(area, c, to);
+            }
+        }
+    }
+}
+
+pub type Drawn<'a> = dyn FnMut(Alive, Bounds<Pixels>, &mut dyn Canvas) + 'a;
 
 impl Sheet {
     pub fn paint(
@@ -14,7 +34,7 @@ impl Sheet {
         marks: &[(Bounds<Pixels>, Hsla)],
         c: &Colors,
         to: &mut dyn Canvas,
-        chart: &mut Drawn,
+        alive: &mut Drawn,
     ) {
         let seen = |area: Bounds<Pixels>| area.origin.y + origin.y < clip.bottom() && area.bottom() + origin.y > clip.top();
         for deco in self.decos.iter().filter(|deco| seen(deco.area())) {
@@ -26,7 +46,8 @@ impl Sheet {
                 Deco::Check { state, .. } => check(area, *state, c, to),
                 Deco::Picture { image, .. } => to.image(area, image, px(4.)),
                 Deco::Icon { name, color, .. } => to.icon(name, area, *color),
-                Deco::Chart { figure, .. } => chart(figure, area, to),
+                Deco::Chart { figure, .. } => alive(Alive::Chart(figure), area, to),
+                Deco::Sound { name, .. } => alive(Alive::Sound(name), area, to),
                 Deco::Hot { .. } => {}
             }
         }

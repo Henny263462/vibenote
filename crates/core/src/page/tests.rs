@@ -121,3 +121,16 @@ fn leaves_files_alone_that_a_text_already_shows() {
     let names: Vec<&str> = page.layout.items.iter().map(|item| item.src.as_str()).collect();
     assert_eq!(names, ["text.md", "assets/frei.png"]);
 }
+
+#[test]
+fn keeps_a_sound_as_a_text_box() {
+    let folder = tempfile::tempdir().unwrap();
+    let vault = Vault::create(folder.path(), "Notizen").unwrap();
+    let path = vault.new_page("", "Bio", Form::Doc, None, false).unwrap();
+    let mut page = Page::load(&vault, &path).unwrap();
+    let id = page.add_text("![[Anhänge/ton.wav]]", 40., 80.);
+    page.save(&vault).unwrap();
+    let again = Page::load(&vault, &path).unwrap();
+    let item = again.item(&id).unwrap();
+    assert_eq!((item.kind, again.text(item).map(|text| &**text)), (Kind::Text, Some("![[Anhänge/ton.wav]]")));
+}

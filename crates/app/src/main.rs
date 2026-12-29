@@ -9,6 +9,7 @@ mod calls;
 mod canvas;
 mod chart;
 mod commands;
+mod deck;
 mod diagram;
 #[cfg(feature = "drive")]
 mod drive;
@@ -48,6 +49,7 @@ fn main() {
         Book::install(cx);
         renew::Renew::install(cx);
         speller::Speller::install(cx);
+        deck::install(cx);
         bells::Bells::install(cx);
         if let Some(folder) = folder {
             book(cx).update(cx, |book, cx| book.open(&folder, cx));

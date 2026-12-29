@@ -63,6 +63,7 @@ impl Main {
                     .child(div().pl(px(4.)).flex().children(self.title_icons(NEAR, &c, cx)))
             })
             .child(div().flex_1().h_full().min_w(px(40.)).window_control_area(WindowControlArea::Drag))
+            .children(self.tape_chip(&c, cx))
             .children(self.update_chip(&c, cx))
             .when(ready, |header| header.child(div().pr(px(6.)).flex().children(self.title_icons(RIGHT, &c, cx))))
             .child(control("min", WindowControlArea::Min, &c))

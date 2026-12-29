@@ -28,6 +28,7 @@ mod run;
 mod screen;
 mod show;
 mod signs;
+mod sounds;
 mod spelling;
 mod stage;
 mod strip;
@@ -148,6 +149,8 @@ pub struct Board {
     pulse: Option<Task<()>>,
     saving: Option<Task<()>>,
     holding: Option<Task<()>>,
+    heard: Option<sounds::Heard>,
+    keyed: bool,
     _watch: Vec<Subscription>,
 }
 
@@ -165,6 +168,7 @@ impl Board {
         let watch = vec![
             cx.observe(&book, |_, _, cx| cx.notify()),
             cx.observe(&speller(cx), |_, _, cx| cx.notify()),
+            cx.observe(&crate::deck::deck(cx), |board, _, cx| board.listen(cx)),
             cx.subscribe(&book, |board, _, told: &Told, cx| board.hear(told, cx)),
             cx.on_focus(&focus, window, |board, _, cx| board.beat(cx)),
             cx.on_blur(&focus, window, |board, _, cx| {
@@ -214,6 +218,8 @@ impl Board {
             turned: BTreeMap::new(),
             charts: Default::default(),
             aimed: None,
+            heard: None,
+            keyed: false,
             find: None,
             show: None,
             fixes: None,

@@ -69,6 +69,12 @@ A text box beside it.
 
 Other Markdown programs show the boxes below each other.
 
+**Recordings.** `![[Attachments/Recording.m4a]]` on its own line is a player. What was written during the recording is in a file beside it, `Recording.marks.json`. It lists the second and the line or the ids of the strokes, so playing can show the place. Without this file the recording still plays.
+
+```json
+{ "format": "vibenote/marks@1", "marks": [{ "at": 12.4, "text": "Cells are small" }, { "at": 31, "strokes": ["01M…"] }] }
+```
+
 **Files in the text.** `![[Attachments/Report.docx]]` on its own line shows the pages of the file, `[[Attachments/Report.docx]]` shows it as an attachment. This works for PDF, Word, PowerPoint, Excel and CSV files, all others are attachments. `![[Picture.png|300]]` sets the width.
 
 **Links to files** are relative to the folder of the page or to the notebook. If neither exists, the nearest file with that name is used.

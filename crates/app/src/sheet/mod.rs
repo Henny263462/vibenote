@@ -8,6 +8,7 @@ mod lay;
 mod paint;
 mod place;
 mod shape;
+mod sound;
 mod stand;
 mod table;
 
@@ -72,6 +73,7 @@ pub enum Deco {
     Icon { area: Bounds<Pixels>, name: &'static str, color: Hsla },
     Hot { area: Bounds<Pixels>, act: Act },
     Chart { area: Bounds<Pixels>, figure: Rc<Figure> },
+    Sound { area: Bounds<Pixels>, name: String },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -88,13 +90,16 @@ pub enum Act {
     Fold(usize),
     Jump(usize),
     When(usize),
+    Sound(String),
 }
 
 impl Deco {
     pub fn moved(mut self, by: Point<Pixels>) -> Self {
         match &mut self {
             Self::Fill { area, .. } | Self::Frame { area, .. } | Self::Check { area, .. } => area.origin += by,
-            Self::Picture { area, .. } | Self::Icon { area, .. } | Self::Hot { area, .. } | Self::Chart { area, .. } => area.origin += by,
+            Self::Picture { area, .. } | Self::Icon { area, .. } | Self::Hot { area, .. } | Self::Chart { area, .. } | Self::Sound { area, .. } => {
+                area.origin += by
+            }
             Self::Label { at, .. } => *at += by,
         }
         self
@@ -103,7 +108,9 @@ impl Deco {
     pub fn area(&self) -> Bounds<Pixels> {
         match self {
             Self::Fill { area, .. } | Self::Frame { area, .. } | Self::Check { area, .. } => *area,
-            Self::Picture { area, .. } | Self::Icon { area, .. } | Self::Hot { area, .. } | Self::Chart { area, .. } => *area,
+            Self::Picture { area, .. } | Self::Icon { area, .. } | Self::Hot { area, .. } | Self::Chart { area, .. } | Self::Sound { area, .. } => {
+                *area
+            }
             Self::Label { line, at, high } => Bounds::new(*at, gpui::size(line.width(), *high)),
         }
     }
@@ -149,5 +156,7 @@ impl Desk<'_> {
 pub use files::{badge, is_shown, size_of, vibenote_picture};
 pub use grid::FILLS;
 pub use lay::{lay, lay_plain};
+pub use paint::Alive;
 pub use shape::{Cast, Mode, face};
+pub use sound::{Card, Key, key_at, share};
 pub use stand::{HIGHS, high_color, stamp_of};

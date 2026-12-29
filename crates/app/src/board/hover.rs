@@ -30,8 +30,9 @@ impl Board {
             return;
         }
         let over = self.over_at(self.mouse, false);
-        if over != self.over || matches!(over, Over::Hot(_, Act::Chart(..))) {
+        if over != self.over || matches!(over, Over::Hot(_, Act::Chart(..) | Act::Sound(_))) {
             self.over = over;
+            self.feel_sound(cx);
             cx.notify();
         }
     }
@@ -90,6 +91,7 @@ impl Board {
             match deco {
                 Deco::Check { area, at, .. } if area.dilate(px(3.)).contains(&local) => return Over::Check(id.to_string(), *at),
                 Deco::Hot { area, act: Act::Page(name) } if area.contains(&local) => return Over::Link(Target::Embed(name.clone())),
+                Deco::Sound { area, name } if area.contains(&local) => return Over::Hot(id.to_string(), Act::Sound(name.clone())),
                 Deco::Hot { area, act } if area.contains(&local) => return Over::Hot(id.to_string(), act.clone()),
                 _ => {}
             }

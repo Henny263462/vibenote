@@ -74,6 +74,7 @@ impl Board {
             Act::Chart(nth, at) => self.act_chart(id, nth, at, event, cx),
             Act::Fold(at) => self.fold(id, at, cx),
             Act::Jump(at) => self.jump(id, at, cx),
+            Act::Sound(name) => self.press_sound(id, &name, event.position, cx),
             Act::When(at) => self.ask_when(id, at, cx),
             Act::Page(_) => {
                 self.start(Place::Item(id.into()), self.index_at(&Place::Item(id.into()), event.position), cx);
@@ -102,7 +103,7 @@ impl Board {
 
     pub(super) fn aim_at(&mut self, id: &str, act: &Act, at: Point<Pixels>, cx: &mut Context<Self>) {
         let name = match act {
-            Act::Page(name) | Act::File(name) | Act::Whole(name) | Act::Turn(name, _) => name,
+            Act::Page(name) | Act::File(name) | Act::Sound(name) | Act::Whole(name) | Act::Turn(name, _) => name,
             Act::Chart(_, at) => {
                 self.finish(cx);
                 self.picked.clear();

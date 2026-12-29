@@ -73,6 +73,7 @@ pub const DRAW: &[Item] = &[
 
 pub const INSERT: &[Item] = &[
     ("insert.file", true),
+    ("sound.record", true),
     (SPLIT, true),
     ("insert.table", true),
     ("insert.sheet", true),
@@ -162,6 +163,7 @@ pub const TABLE: &[Item] = &[
 
 const LABELS: &[(&str, &str)] = &[
     ("insert.file", "File"),
+    ("sound.record", "Record"),
     ("insert.table", "Table"),
     ("insert.sheet", "Advanced table"),
     ("insert.chart", "Chart"),

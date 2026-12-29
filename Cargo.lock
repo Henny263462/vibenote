@@ -7327,6 +7327,7 @@ dependencies = [
  "vibenote-import",
  "vibenote-lang",
  "vibenote-spell",
+ "vibenote-tape",
  "vibenote-update",
  "windows-sys 0.61.2",
  "winresource",
@@ -7421,6 +7422,16 @@ dependencies = [
  "spellbook",
  "tempfile",
  "vibenote-core",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "vibenote-tape"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "tempfile",
+ "vibenote-lang",
  "windows 0.62.2",
 ]
 

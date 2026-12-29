@@ -69,6 +69,9 @@ impl Lay<'_, '_> {
     pub fn file_card(&mut self, name: &str, left: Pixels) {
         let c = self.desk.colors;
         let file = (self.desk.file)(name);
+        if vibenote_core::marks::is_sound(name) && file.is_file() {
+            return self.sound(name, left);
+        }
         let (gap, high) = (self.desk.px(10.), self.desk.px(54.));
         let wide = self.desk.px(360.).min(self.width - left);
         let area = Bounds::new(point(left, self.y + self.desk.px(4.)), size(wide, high));

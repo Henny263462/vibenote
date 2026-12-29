@@ -8,6 +8,7 @@ pub mod ids;
 pub mod index;
 pub mod ink;
 pub mod markdown;
+pub mod marks;
 pub mod math;
 pub mod model;
 pub mod names;

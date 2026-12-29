@@ -28,6 +28,7 @@ mod spelling;
 mod stage;
 mod study;
 mod tabs;
+mod taping;
 mod taskrows;
 mod tasks;
 mod trash;

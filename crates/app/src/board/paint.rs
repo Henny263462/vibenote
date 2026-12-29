@@ -2,7 +2,7 @@ use super::edit::{DATE, TITLE};
 use super::hover::Over;
 use super::{Board, Drag, Tool};
 use crate::canvas::Screen;
-use crate::sheet::{Act, badge, face, size_of};
+use crate::sheet::{Act, Alive, Card, badge, face, size_of};
 use crate::theme::{Colors, colors};
 use gpui::{App, Bounds, Context, Corners, Pixels, Point, SharedString, TextAlign, TextRun, Window, fill, outline, point, px, size};
 use vibenote_core::ink::Frame;
@@ -25,6 +25,9 @@ impl Board {
         let texts = items.partition_point(|item| item.kind != Kind::Text);
         for item in &items[..texts] {
             self.paint_thing(item, &c, window, cx);
+        }
+        for (area, color) in self.heard_marks(c.soft.into()) {
+            window.paint_quad(fill(area, color).corner_radii(px(6.)));
         }
         self.paint_strokes(Nib::Marker, &c, window);
         for item in &items[texts..] {
@@ -149,12 +152,22 @@ impl Board {
             }
         }
         let marks = self.marks_for(&item.id, c);
+        let tones = self.tones(&item.id, cx);
         let mut charts = self.charts.borrow_mut();
-        let mouse = matches!(&self.over, Over::Hot(id, Act::Chart(..)) if *id == item.id && self.inside && self.drag.is_none()).then_some(self.mouse);
-        laid.sheet.paint(self.dot([item.x, item.y]), self.area, &marks, c, &mut Screen { window, cx }, &mut |figure, area, to| {
+        let mouse = matches!(&self.over, Over::Hot(id, Act::Chart(..) | Act::Sound(_)) if *id == item.id && self.inside && self.drag.is_none())
+            .then_some(self.mouse);
+        laid.sheet.paint(self.dot([item.x, item.y]), self.area, &marks, c, &mut Screen { window, cx }, &mut |alive, area, to| {
+            let mouse = mouse.filter(|mouse| area.contains(mouse));
+            let figure = match alive {
+                Alive::Chart(figure) => figure,
+                Alive::Sound(name) => {
+                    let Some(tone) = tones.get(name) else { return };
+                    return Card { name, state: tone.state, marks: &tone.marks, mouse, scale: z }.paint(area, c, to);
+                }
+            };
             let live = charts.entry((item.id.clone(), figure.nth)).or_default();
             live.stage = self.show.is_some();
-            figure.paint(area, live, mouse.filter(|mouse| area.contains(mouse)), z, c, to);
+            figure.paint(area, live, mouse, z, c, to);
         });
         self.paint_slips(item, laid, c, window);
     }

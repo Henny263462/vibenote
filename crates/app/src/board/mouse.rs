@@ -17,6 +17,7 @@ pub enum Drag {
     Change(Change),
     Widen { id: String, from: Spot, wide: f32, began: bool },
     Column { column: usize, from: Spot, wide: f32 },
+    Seek { id: String, name: String },
     Refer { put: std::ops::Range<usize>, from: vibenote_core::calc::Spot },
 }
 
@@ -229,6 +230,10 @@ impl Board {
             Some(Drag::Refer { put, from }) => {
                 let (put, from) = (put.clone(), *from);
                 self.refer_to(put, from, event.position, cx);
+            }
+            Some(Drag::Seek { id, name }) => {
+                let (id, name) = (id.clone(), name.clone());
+                self.seek_to(&id, &name, event.position, cx);
             }
             Some(Drag::Widen { id, from, wide, began }) => {
                 let (id, new, first) = (id.clone(), (*wide + spot[0] - from[0]).max(80.).round(), !*began);

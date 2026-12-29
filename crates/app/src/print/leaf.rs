@@ -1,7 +1,6 @@
 use super::paper::Paper;
 use crate::board::{Job, Kit, compose, shade};
 use crate::canvas::{Canvas, Words, label};
-use crate::chart::Live;
 use crate::pictures::Pictures;
 use crate::sheet::{Act, Deco, Shapes, Sheet};
 use crate::theme::Colors;
@@ -180,11 +179,7 @@ impl Thing {
         match self {
             Self::Picture(area, image) if area.intersects(&view) => paper.image(*area, image, px(0.)),
             Self::Picture(..) => {}
-            Self::Sheet(at, sheet) => sheet.paint(*at, view, &[], c, paper, &mut |figure, area, to| {
-                let mut live = Live::default();
-                live.stage = true;
-                figure.paint(area, &mut live, None, 1., c, to);
-            }),
+            Self::Sheet(at, sheet) => sheet.paint(*at, view, &[], c, paper, &mut |alive, area, to| alive.still(area, c, to)),
         }
     }
 }

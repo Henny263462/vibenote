@@ -155,7 +155,9 @@ impl<'a> Thing<'a> {
             Term::Path(path) => yes(fold(self.path).contains(path.as_str())),
             Term::Has(has) => yes(match self.note {
                 Some(note) => note.has.contains(has),
-                None => *has == Has::File || *has == Has::Pdf && self.name.ends_with(".pdf"),
+                None => {
+                    *has == Has::File || *has == Has::Pdf && self.name.ends_with(".pdf") || *has == Has::Sound && crate::marks::is_sound(&self.name)
+                }
             }),
             Term::Open => yes(self.body.rows.iter().any(|row| row.look == Look::Open)),
             Term::Done => yes(self.body.rows.iter().any(|row| row.look == Look::Done)),

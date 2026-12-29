@@ -15,6 +15,7 @@ pub enum Has {
     Task,
     Code,
     Chart,
+    Sound,
 }
 
 #[derive(Clone, Debug)]
@@ -71,6 +72,7 @@ const THINGS: &[(&[&str], Has)] = &[
     (&["link", "verweis"], Has::Link),
     (&["task", "todo", "aufgabe"], Has::Task),
     (&["code"], Has::Code),
+    (&["audio", "sound", "recording", "ton", "aufnahme"], Has::Sound),
     (&["chart", "diagram", "diagramm"], Has::Chart),
 ];
 

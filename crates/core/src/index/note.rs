@@ -205,6 +205,9 @@ impl Note {
     fn embeds(&mut self, name: String) {
         if let Some((kind, src, _)) = thing(&format!("![[{name}]]")) {
             has_of(kind).into_iter().for_each(|has| self.holds(has));
+            if crate::marks::is_sound(&src) {
+                self.holds(Has::Sound);
+            }
             self.files.push(src);
         }
         self.links.push(name);
@@ -254,7 +257,7 @@ fn leaves(text: &str, extra: &mut Extra) -> Vec<Part> {
     let doc = read(&body);
     let mut parts = vec![Part { src: String::new(), text: doc.main }];
     for (tag, text) in doc.boxes {
-        match thing(&text) {
+        match thing(&text).filter(|(_, src, _)| !crate::marks::is_sound(src)) {
             Some((kind, src, _)) => {
                 let kind = if tag.class.iter().any(|class| class == "ink") { Kind::Ink } else { kind };
                 extra.has.extend(has_of(kind));

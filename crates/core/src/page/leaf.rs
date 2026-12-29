@@ -96,7 +96,7 @@ fn usual(item: &Item) -> String {
 
 fn placed(tag: &Tag, text: &str) -> Item {
     let mut item = Item { id: tag.id.clone(), kind: Kind::Text, x: tag.spot[0], y: tag.spot[1], w: tag.wide, h: tag.high, ..Item::default() };
-    if let Some((kind, src, page)) = thing(text) {
+    if let Some((kind, src, page)) = thing(text).filter(|(_, src, _)| !crate::marks::is_sound(src)) {
         (item.kind, item.src, item.page) = (kind, src, page);
         if text != usual(&item) {
             item.rest.insert("raw".into(), text.into());

@@ -129,6 +129,7 @@ impl Board {
         if self.show.is_some() {
             let on = match &self.over {
                 Over::Hot(id, crate::sheet::Act::Chart(nth, _)) => self.on_chart_button(id, *nth),
+                Over::Hot(_, crate::sheet::Act::Sound(_)) => self.keyed,
                 Over::Link(_) | Over::Hot(..) => true,
                 _ => false,
             };
@@ -153,6 +154,7 @@ impl Board {
             Over::Nothing | Over::Text(_) | Over::Title => CursorStyle::IBeam,
             Over::Hot(id, crate::sheet::Act::Chart(nth, _)) if !self.on_chart_button(id, *nth) => CursorStyle::Arrow,
             Over::Hot(_, crate::sheet::Act::Whole(_)) => CursorStyle::Arrow,
+            Over::Hot(_, crate::sheet::Act::Sound(_)) if !self.keyed => CursorStyle::Arrow,
             Over::Hot(_, crate::sheet::Act::Widen(..)) => CursorStyle::ResizeLeftRight,
             Over::Link(_) | Over::Hot(..) | Over::Math(_) | Over::Check(..) => CursorStyle::PointingHand,
             Over::Grip(_) | Over::Thing(_) | Over::Stroke(_) | Over::Picked => CursorStyle::OpenHand,

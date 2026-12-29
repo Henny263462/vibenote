@@ -112,6 +112,9 @@ impl Board {
             {
                 self.page.texts.insert(src, edit.buffer.text.as_str().into());
             }
+            if let Place::Item(id) = &edit.place {
+                self.note_typed(id, &edit.buffer, cx);
+            }
             self.touch(cx);
         }
         self.edit = Some(edit);

@@ -14,6 +14,7 @@ struct Got {
     sizes: Vec<(f32, f32)>,
 }
 
+const SOUND: f32 = 440.;
 const GAP: f32 = 16.;
 
 impl Got {
@@ -139,6 +140,15 @@ impl Board {
         self.picked.clear();
         let (mut y, mut z) = (spot[1], self.page.top() + 1);
         for got in got {
+            if self.is_doc() && vibenote_core::marks::is_sound(&got.src) {
+                let id = self.page.add_text(&format!("![[{}]]", got.src), spot[0], y);
+                if let Some(item) = self.page.item_mut(&id) {
+                    item.w = Some(SOUND);
+                }
+                self.picked.items.insert(id);
+                y += 72. + GAP;
+                continue;
+            }
             for (index, (wide, high)) in got.shown().into_iter().enumerate() {
                 let mut item = Item { id: self.page.fresh(), ..Item::new(got.kind, got.src.clone(), spot[0], y) };
                 item.w = Some(wide);

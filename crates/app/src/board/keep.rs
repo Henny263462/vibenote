@@ -74,6 +74,7 @@ impl Board {
     }
 
     pub fn touch(&mut self, cx: &mut Context<Self>) {
+        self.heard = None;
         cx.notify();
         self.saving = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(700)).await;

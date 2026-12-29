@@ -1,7 +1,6 @@
 use crate::board::{Job, Kit, compose};
 use crate::book::book;
 use crate::canvas::Screen;
-use crate::chart::Live;
 use crate::pictures::Pictures;
 use crate::sheet::{Shapes, Sheet};
 use crate::theme::colors;
@@ -63,11 +62,7 @@ impl Passage {
             let c = colors(cx);
             let Some(sheet) = sheet.as_ref() else { return };
             let view = area.intersect(&window.content_mask().bounds);
-            sheet.paint(area.origin, view, &[], &c, &mut Screen { window, cx }, &mut |figure, area, to| {
-                let mut live = Live::default();
-                live.stage = true;
-                figure.paint(area, &mut live, None, 1., &c, to);
-            });
+            sheet.paint(area.origin, view, &[], &c, &mut Screen { window, cx }, &mut |alive, area, to| alive.still(area, &c, to));
         };
         canvas(|_, _, _| (), paint).flex_none().w(px(wide)).h(high)
     }

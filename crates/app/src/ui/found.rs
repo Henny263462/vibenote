@@ -23,6 +23,7 @@ const FILTERS: &[(&str, &str, &str)] = &[
     ("image", "With pictures", "has:image"),
     ("pdf", "With a PDF", "has:pdf"),
     ("clip", "With attachments", "has:file"),
+    ("mic", "With recordings", "has:audio"),
     ("pen", "With drawings", "has:ink"),
     ("formula", "With formulas", "has:formula"),
     ("table", "With tables", "has:table"),

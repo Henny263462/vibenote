@@ -103,6 +103,9 @@ impl Main {
         let writing = board.is_writing();
         let picked = !board.picked.is_empty();
         let some = board.edit.as_ref().is_some_and(|edit| !edit.buffer.range().is_empty());
+        if board.sound_here().is_some() {
+            ids.extend(["sound.here", "|"]);
+        }
         if some || picked {
             ids.extend(["edit.cut", "edit.copy"]);
         }
