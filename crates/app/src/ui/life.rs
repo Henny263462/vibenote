@@ -35,6 +35,14 @@ impl Main {
         cx.notify();
     }
 
+    pub(super) fn begin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let untouched = self.tabs.is_empty() && self.trail.is_empty() && self.shut.is_empty();
+        if untouched && !book(cx).read(cx).tree.pages().is_empty() {
+            self.restore(window, cx);
+        }
+        cx.notify();
+    }
+
     pub fn save_all(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         for tab in &self.tabs {
             if let Tab::Page(board, _) = tab {

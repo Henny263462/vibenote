@@ -27,6 +27,7 @@ mod side;
 mod spelling;
 mod stage;
 mod study;
+mod sync;
 mod tabs;
 mod taping;
 mod taskrows;
@@ -43,6 +44,7 @@ use vibenote_core::tasks::Plan;
 
 const SPELLING: usize = 3;
 const UPDATES: usize = 5;
+const SYNC: usize = 7;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chore {

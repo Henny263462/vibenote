@@ -115,8 +115,7 @@ fn placed(tag: &Tag, text: &str) -> Item {
 impl Page {
     pub(super) fn save_leaf(&mut self, vault: &Vault) -> Result<Vec<String>> {
         self.save_svg(vault)?;
-        self.layout.items.sort_by_key(|item| (item.id != MAIN, item.kind == Kind::Ink, item.z));
-        self.layout.items.iter_mut().enumerate().for_each(|(index, item)| item.z = index as i64);
+        self.order();
         let raw = self.source();
         let file = vault.at(&self.path);
         let mut clashes = Vec::new();

@@ -25,6 +25,8 @@ pub const COMMANDS: &[Command] = &[
     c("cards.page", "Learn the flashcards of this page", "cards", ""),
     c("app.import", "Import from Obsidian or OneNote", "import", ""),
     c("app.trash", "Trash", "trash", ""),
+    c("book.share", "Share this notebook", "people", ""),
+    c("app.sync", "Sync and account", "cloud", ""),
     c("app.update", "Check for updates", "sync", ""),
     c("app.restart", "Restart VibeNote", "sync", ""),
     c("app.book", "Switch notebook", "book", ""),

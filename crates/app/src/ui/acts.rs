@@ -69,6 +69,8 @@ impl Main {
                 self.side.update(cx, |side, cx| side.focus_search(window, cx));
             }
             "app.settings" => self.settings(0, window, cx),
+            "book.share" => self.people(window, cx),
+            "app.sync" => self.settings(super::SYNC, window, cx),
             "app.update" => self.show_updates(window, cx),
             "app.restart" => self.restart(window, cx),
             "app.import" => self.import(window, cx),

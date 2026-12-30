@@ -1,3 +1,5 @@
+mod share;
+
 use crate::book::book;
 use crate::bring::From;
 use crate::pointer::{Finger, Phase, Sample};
@@ -37,6 +39,10 @@ enum Step {
     Wait(u64),
     Bench(usize),
     Pdf(String),
+    Share(Vec<String>),
+    Write(String),
+    Mark(String),
+    Await(String),
 }
 
 fn at(spot: [f32; 2]) -> Point<Pixels> {
@@ -76,6 +82,14 @@ pub fn start(handle: AnyWindowHandle, main: Entity<Main>, cx: &mut App) {
                 Step::Wait(time) => *time,
                 _ => 0,
             };
+            if let Step::Await(path) = &step {
+                for _ in 0..800 {
+                    if std::path::Path::new(path).exists() {
+                        break;
+                    }
+                    cx.background_executor().timer(Duration::from_millis(50)).await;
+                }
+            }
             let done = handle.update(cx, |_, window, cx| run(step, &main, window, cx));
             if let Err(error) = done {
                 eprintln!("{error:#}");
@@ -189,7 +203,22 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
             Ok(image) => image.save(path).expect("shot"),
             Err(error) => eprintln!("shot: {error:#}"),
         },
-        Step::Wait(_) => {}
+        Step::Wait(_) | Step::Await(_) => {}
+        Step::Mark(path) => std::fs::write(path, "").expect("mark"),
+        Step::Share(parts) => share::share(parts, cx),
+        Step::Write(text) => {
+            let Some(handle) = main.read(cx).desk_window() else { return };
+            let _ = handle.update(cx, |_, window, cx| {
+                for letter in text.chars() {
+                    let char = Some(letter.to_string());
+                    window.dispatch_keystroke(
+                        Keystroke { modifiers: Modifiers::default(), key: letter.to_lowercase().to_string(), key_char: char },
+                        cx,
+                    );
+                    draw(window, cx);
+                }
+            });
+        }
         Step::Desk(spot, path) => {
             let Some(handle) = main.read(cx).desk_window() else { return eprintln!("no settings window") };
             let _ = handle.update(cx, |_, window, cx| {

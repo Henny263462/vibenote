@@ -1,4 +1,5 @@
 mod adopt;
+mod blend;
 pub mod doc;
 mod front;
 pub mod history;
@@ -7,6 +8,7 @@ mod leaf;
 mod tag;
 mod take;
 
+pub use blend::{Scene, Strokes};
 pub use front::{moment, take};
 pub use history::Version;
 pub use leaf::thing;

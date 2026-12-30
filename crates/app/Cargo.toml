@@ -40,6 +40,8 @@ vibenote-tape = { path = "../tape" }
 vibenote-update = { path = "../update" }
 ttf-parser = "0.25"
 unicode-normalization = "0.1"
+vibesync = { git = "https://github.com/Henny263462/vibesync", tag = "v0.1.0" }
+vibesync-folder = { git = "https://github.com/Henny263462/vibesync", tag = "v0.1.0" }
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

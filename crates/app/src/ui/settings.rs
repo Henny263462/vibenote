@@ -1,4 +1,5 @@
 use super::Ask;
+use super::sync::Account;
 use super::tabs::control;
 use super::widgets::{heading, icon};
 use super::window::Main;
@@ -31,6 +32,7 @@ pub struct Settings {
     pub(super) clash: Option<(&'static str, String)>,
     pub(super) every: bool,
     pub(super) focus: FocusHandle,
+    account: Option<(Entity<Account>, Subscription)>,
     _watch: [Subscription; 3],
 }
 
@@ -49,7 +51,7 @@ impl Settings {
             cx.observe(&renew(cx), |_, _, cx| cx.notify()),
             cx.observe(&book(cx), |_, _, cx| cx.notify()),
         ];
-        Self { part, catch: None, clash: None, every: false, focus: cx.focus_handle(), _watch: watch }
+        Self { part, catch: None, clash: None, every: false, focus: cx.focus_handle(), account: None, _watch: watch }
     }
 
     pub(super) fn line(&self, title: impl Into<SharedString>, note: impl Into<SharedString>, c: &Colors, control: impl IntoElement) -> Div {
@@ -99,20 +101,13 @@ impl Settings {
                 ],
                 c,
             ),
-            7 => self.text(
-                &[
-                    t("Sync between devices comes in a later version, with a server you can host yourself."),
-                    t("Your notebook is a normal folder. Until then every service that syncs folders works. VibeNote notices outside changes and does not overwrite them."),
-                    t("The plan is in the project under docs/SYNC.md."),
-                ],
-                c,
-            ),
+            super::SYNC => div().children(self.account.as_ref().map(|(view, _)| view.clone())),
             _ => self.text(
                 &[
                     &format!("VibeNote {VERSION}"),
                     t("Free software under the AGPL 3.0, written entirely in Rust."),
                     t("Fonts: Inter and JetBrains Mono (SIL Open Font License). Icons: Lucide (ISC)."),
-                    t("VibeNote only asks GitHub for new versions, which you can turn off under Updates, and for dictionaries when you download one. Your notes never leave this computer."),
+                    t("VibeNote only asks GitHub for new versions, which you can turn off under Updates, and for dictionaries when you download one. Your notes stay on this computer unless you turn on the sync, and then they leave it encrypted."),
                 ],
                 c,
             ),
@@ -181,7 +176,12 @@ impl Main {
 }
 
 impl Render for Settings {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.part == super::SYNC && self.account.is_none() {
+            let view = cx.new(|cx| Account::new(window, cx));
+            let hear = cx.subscribe(&view, |_, _, ask: &Ask, cx| cx.emit(ask.clone()));
+            self.account = Some((view, hear));
+        }
         let c = colors(cx);
         let hover = c.hover;
         let parts: Vec<_> = PARTS

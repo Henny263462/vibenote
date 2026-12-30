@@ -27,6 +27,7 @@ impl Side {
         let shelf = book(cx);
         let watch = vec![
             cx.observe(&shelf, |_, _, cx| cx.notify()),
+            cx.observe(&crate::cloud::cloud(cx), |_, _, cx| cx.notify()),
             cx.subscribe_in(&shelf, window, |side, _, told: &Told, window, cx| {
                 if matches!(told, Told::Opened) {
                     side.seek("", window, cx);
@@ -201,6 +202,7 @@ impl Render for Side {
                     .child(div().min_w_0().truncate().child(name))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Run("app.book")))),
             )
+            .children(self.sync_sign(&c, cx))
             .child(small_icon("trash", "trash", &c).tooltip(tip(t("Trash"), "")).on_click(cx.listener(|_, _, _, cx| cx.emit(Ask::Run("app.trash")))));
         div().size_full().flex().flex_col().pl(px(8.)).pb(px(2.)).child(field).child(list).child(foot)
     }

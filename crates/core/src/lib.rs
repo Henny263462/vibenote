@@ -24,6 +24,11 @@ pub mod vault;
 
 use jiff::{Zoned, tz::TimeZone};
 
+pub fn day_of(second: i64) -> String {
+    let when = jiff::Timestamp::from_second(second).unwrap_or_default();
+    when.to_zoned(zone()).strftime(vibenote_lang::t("%Y-%m-%d")).to_string()
+}
+
 pub fn zone() -> TimeZone {
     TimeZone::system()
 }

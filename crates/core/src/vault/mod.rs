@@ -56,11 +56,11 @@ impl Vault {
     }
 
     pub fn name(&self) -> String {
-        let folder = || self.root.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match self.book().name {
-            name if name.is_empty() => folder(),
-            name => name,
-        }
+        self.given_name().unwrap_or_else(|| self.root.file_name().unwrap_or_default().to_string_lossy().into_owned())
+    }
+
+    pub fn given_name(&self) -> Option<String> {
+        Some(self.book().name).filter(|name| !name.is_empty())
     }
 
     pub fn set_name(&self, name: &str) -> Result<()> {

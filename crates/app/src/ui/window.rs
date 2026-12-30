@@ -47,7 +47,7 @@ impl Main {
         let shelf = book(cx);
         let mut watch = vec![
             cx.subscribe_in(&shelf, window, Self::hear),
-            cx.observe(&shelf, |_, _, cx| cx.notify()),
+            cx.observe_in(&shelf, window, |main, _, window, cx| main.begin(window, cx)),
             cx.subscribe(&crate::renew::renew(cx), |_, _, _, cx| cx.notify()),
             cx.subscribe_in(&side, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),
             cx.subscribe_in(&welcome, window, |main, _, ask: &Ask, window, cx| main.ask(ask, window, cx)),

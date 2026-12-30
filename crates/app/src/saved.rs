@@ -42,6 +42,13 @@ pub struct Desk {
     pub kept: Vec<String>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Share {
+    pub space: String,
+    pub on: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Spelling {
@@ -78,6 +85,7 @@ pub struct Saved {
     pub book: Option<PathBuf>,
     pub books: Vec<PathBuf>,
     pub desks: BTreeMap<PathBuf, Desk>,
+    pub shares: BTreeMap<PathBuf, Share>,
     pub keys: BTreeMap<String, String>,
     pub flipped: BTreeSet<String>,
     pub slim: bool,
@@ -114,6 +122,7 @@ impl Default for Saved {
             book: None,
             books: Vec::new(),
             desks: BTreeMap::new(),
+            shares: BTreeMap::new(),
             keys: BTreeMap::new(),
             flipped: BTreeSet::new(),
             slim: false,

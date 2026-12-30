@@ -8,6 +8,7 @@ mod bring;
 mod calls;
 mod canvas;
 mod chart;
+mod cloud;
 mod commands;
 mod deck;
 mod diagram;
@@ -51,6 +52,7 @@ fn main() {
         speller::Speller::install(cx);
         deck::install(cx);
         bells::Bells::install(cx);
+        cloud::Cloud::install(cx);
         if let Some(folder) = folder {
             book(cx).update(cx, |book, cx| book.open(&folder, cx));
         }
@@ -60,6 +62,7 @@ fn main() {
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 book(cx).read(cx).saved.store();
+                cloud::cloud(cx).read(cx).shut();
                 cx.quit();
             }
         })

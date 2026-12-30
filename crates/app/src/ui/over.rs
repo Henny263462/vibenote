@@ -84,6 +84,15 @@ impl Main {
         self.lay_over(view, window, cx);
     }
 
+    pub(super) fn people(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = cx.new(|cx| super::sync::People::new(window, cx));
+        window.focus(&self.focus, cx);
+        if std::env::var_os("VIBENOTE_DRIVE").is_none() {
+            window.activate_window();
+        }
+        self.lay_over(view, window, cx);
+    }
+
     pub fn trash(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = cx.new(Trash::new);
         window.focus(&self.focus, cx);

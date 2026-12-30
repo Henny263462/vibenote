@@ -6,6 +6,7 @@ use anyhow::{Context, Result, bail};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::path::Path;
 use vibenote_lang::t;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -43,6 +44,18 @@ impl Vault {
         Ok(())
     }
 
+    pub fn lose(&self, file: &Path) -> Result<()> {
+        let path = self.relative(file).context(t("There is nothing to delete here"))?;
+        let place = self.private("trash").join(crate::ids::fresh());
+        fs::create_dir_all(&place)?;
+        files::write_json(&place.join("info.json"), &Gone { id: String::new(), path: path.clone(), when: now(), level: 0 })?;
+        let done = files::rename(file, &place.join(split(&path).1));
+        if done.is_err() {
+            let _ = fs::remove_dir_all(&place);
+        }
+        Ok(done?)
+    }
+
     pub fn trash(&self) -> Vec<Gone> {
         let Ok(entries) = fs::read_dir(self.private("trash")) else { return Vec::new() };
         let mut gone: Vec<Gone> = entries
@@ -60,15 +73,12 @@ impl Vault {
         let place = self.private("trash").join(&gone.id);
         let (folder, name) = split(&gone.path);
         fs::create_dir_all(self.at(folder))?;
-        let (stem, ending) = match name.strip_suffix(".md") {
-            Some(stem) => (stem, ".md"),
-            None => (name, ""),
-        };
-        let new = free(&self.at(folder), stem, ending);
+        let ending = name.rfind('.').filter(|at| *at > 0 && place.join(name).is_file()).unwrap_or(name.len());
+        let new = free(&self.at(folder), &name[..ending], &name[ending..]);
         files::rename(&place.join(name), &self.at(&join(folder, &new)))?;
         fs::remove_dir_all(&place)?;
         let path = join(folder, &new);
-        if self.form(&path) != Some(super::Form::Folder) {
+        if self.form(&path).is_some_and(|form| form != super::Form::Folder) {
             self.change_pages(folder, |pages| {
                 pages.retain(|page| page.dir != new);
                 pages.push(PageRef { dir: new.clone(), level: gone.level, ..PageRef::default() });
