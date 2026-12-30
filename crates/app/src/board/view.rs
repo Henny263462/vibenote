@@ -6,6 +6,8 @@ use vibenote_core::page::DOC_WIDTH;
 
 pub const LEFT: f32 = 56.;
 pub const TOP: f32 = 128.;
+const GAP: f32 = 24.;
+const SPARE: f32 = 120.;
 const LEAST: f32 = 0.1;
 const SLIM: f32 = 120.;
 const MOST: f32 = 6.;
@@ -20,6 +22,18 @@ impl Default for View {
     fn default() -> Self {
         Self { at: [-LEFT, -TOP], zoom: 1. }
     }
+}
+
+fn keep(at: Spot, content: &Frame, [wide, high]: Spot, simple: bool) -> Spot {
+    let least = [(content.left - GAP).min(-LEFT), (content.top - GAP).min(-TOP)];
+    let fits = content.right + if simple { GAP } else { SPARE } <= wide - LEFT;
+    let right = if fits { -LEFT } else { content.right - wide * 0.75 };
+    let most = [right.max(-LEFT), (content.bottom - high * 0.4).max(-TOP)];
+    [0, 1].map(|axis| at[axis].clamp(least[axis], most[axis]))
+}
+
+pub(super) fn stop(frame: &Frame, by: Spot) -> Spot {
+    [by[0].max((GAP - LEFT - frame.left).min(0.)), by[1].max((GAP - TOP - frame.top).min(0.))]
 }
 
 impl Board {
@@ -47,7 +61,7 @@ impl Board {
     }
 
     fn room(&self) -> f32 {
-        (self.area.size.width.as_f32() / self.view.zoom - 48.).max(200.)
+        (self.area.size.width.as_f32() / self.view.zoom - LEFT - GAP).max(200.)
     }
 
     pub fn limit(&self, item: &Item) -> f32 {
@@ -87,28 +101,13 @@ impl Board {
         self.page.strokes.iter().map(|stroke| frame(stroke)).chain(items).fold(base, Frame::join)
     }
 
-    pub(super) fn center(&mut self) {
-        if self.is_doc() {
-            let (wide, right) = (self.seen().wide(), self.content().right + 40.);
-            let left = -LEFT / self.view.zoom.min(1.);
-            self.view.at[0] = (right - wide).min(left).max(((self.column() - wide) / 2.).min(left / 2.));
-        }
+    pub fn hold(&mut self) {
+        let (content, seen) = (self.content(), self.seen());
+        self.view.at = keep(self.view.at, &content, [seen.wide(), seen.high()], self.page.is_simple());
     }
 
-    pub fn hold(&mut self) {
-        let content = self.content();
-        let (wide, high) = (self.seen().wide(), self.seen().high());
-        let z = self.view.zoom;
-        let middle = (self.column() - wide) / 2.;
-        if self.page.is_simple() {
-            self.view.at[0] = middle;
-        } else {
-            let left = content.left.min(0.) - LEFT / z.min(1.);
-            let left = if self.is_doc() { left.min(middle) } else { left };
-            self.view.at[0] = self.view.at[0].clamp(left, (content.right - wide * 0.3).max(left));
-        }
-        let top = content.top.min(-84.) - (TOP - 84.) / z.min(1.);
-        self.view.at[1] = self.view.at[1].clamp(top, (content.bottom - high * 0.4).max(top));
+    pub(super) fn inside(&self, spot: Spot) -> Spot {
+        [spot[0].max(self.view.at[0].min(-LEFT)), spot[1].max(self.view.at[1].min(-TOP))]
     }
 
     pub fn scroll(&mut self, by: Point<Pixels>, cx: &mut Context<Self>) {
@@ -131,7 +130,7 @@ impl Board {
     }
 
     pub fn fit(&mut self, cx: &mut Context<Self>) {
-        let content = self.content().grow(40.);
+        let content = self.content().grow(40.).join(Frame::new(-LEFT, -TOP, LEFT, TOP));
         let (wide, high) = (self.area.size.width.as_f32(), self.area.size.height.as_f32());
         self.view.zoom = (wide / content.wide()).min(high / content.high()).clamp(LEAST, 1.5);
         self.view.at = [content.left, content.top];
@@ -193,5 +192,33 @@ impl Board {
         }
         self.scroll(by, cx);
         self.mouse = event.position;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LEFT, TOP, keep, stop};
+    use vibenote_core::ink::Frame;
+
+    #[test]
+    fn title_stays_in_its_corner() {
+        let page = Frame::new(-4., -84., 870., 700.);
+        for at in [[-900., -900.], [300., -TOP], [-LEFT, -TOP]] {
+            assert_eq!(keep(at, &page, [1140., 800.], false), [-LEFT, -TOP]);
+        }
+        assert_eq!(keep([500., 0.], &page, [800., 800.], false), [266., 0.]);
+    }
+
+    #[test]
+    fn things_left_of_the_corner_stay_in_reach() {
+        let page = Frame::new(-300., -84., 1000., 700.);
+        assert_eq!(keep([-900., -TOP], &page, [1140., 800.], false)[0], -324.);
+        assert_eq!(keep([-LEFT, -TOP], &page, [1140., 800.], false)[0], -LEFT);
+    }
+
+    #[test]
+    fn nothing_moves_out_of_the_corner() {
+        assert_eq!(stop(&Frame::new(0., 0., 100., 100.), [-500., -20.]), [-32., -20.]);
+        assert_eq!(stop(&Frame::new(-300., 0., 100., 100.), [-50., 0.]), [0., 0.]);
     }
 }

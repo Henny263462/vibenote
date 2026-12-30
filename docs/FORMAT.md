@@ -62,6 +62,7 @@ A text box beside it.
 **Boxes.** A line that starts with `<div`, has `left` and `top` in its `style` and is closed by a `</div>` at the start of a line. Other `<div>` elements stay part of the text.
 
 - The point 0, 0 is the top left corner below the title, lengths are pixels at 100 %.
+- The title is the fixed corner of a page. The page grows to the right and down, and the window only scrolls further left or up if something already lies there.
 - The order in the file is the order on the page, later boxes lie on top.
 - `id` names the box inside of the page. It is added when it is missing.
 - `class="locked"` keeps a box in place.

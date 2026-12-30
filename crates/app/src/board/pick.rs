@@ -1,4 +1,5 @@
 use super::Board;
+use super::view::stop;
 use gpui::Context;
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
@@ -98,6 +99,7 @@ impl Board {
 
     pub fn nudge(&mut self, by: Spot, cx: &mut Context<Self>) {
         self.keep_past(true);
+        let by = self.picked_frame().map_or(by, |frame| stop(&frame, by));
         let picked = self.picked.clone();
         for item in self.page.layout.items.iter_mut().filter(|item| picked.items.contains(&item.id)) {
             (item.x, item.y) = (item.x + by[0], item.y + by[1]);

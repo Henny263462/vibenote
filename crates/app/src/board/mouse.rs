@@ -34,7 +34,7 @@ impl Board {
         (self.suggest, self.pop) = (None, None);
         self.close_maker(cx);
         self.charter = None;
-        let spot = self.spot(event.position);
+        let spot = self.inside(self.spot(event.position));
         match event.button {
             MouseButton::Middle => return self.pan(event.position),
             MouseButton::Right => return self.menu(event.position, cx),
@@ -196,7 +196,7 @@ impl Board {
             return self.show_moved(event, cx);
         }
         self.mouse = event.position;
-        let spot = self.spot(event.position);
+        let spot = self.inside(self.spot(event.position));
         let shift = event.modifiers.shift;
         match &mut self.drag {
             None => {
@@ -256,7 +256,7 @@ impl Board {
     }
 
     pub(super) fn up(&mut self, event: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
-        self.release(self.spot(event.position), cx);
+        self.release(self.inside(self.spot(event.position)), cx);
         self.mouse = event.position;
         self.feel(cx);
     }

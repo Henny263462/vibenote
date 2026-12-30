@@ -49,7 +49,7 @@ impl Board {
         }
         self.area = area;
         self.ready = true;
-        if first || resized && self.is_doc() {
+        if first || resized {
             self.hold();
         }
         self.lay_all(window, cx);
@@ -57,12 +57,7 @@ impl Board {
         if self.show.is_some() {
             return self.arrange_show(window, cx);
         }
-        if std::mem::take(&mut self.settle) {
-            self.center();
-            self.hold();
-        }
-        if first || wider && self.is_doc() {
-            self.center();
+        if std::mem::take(&mut self.settle) || first || resized {
             self.hold();
         }
         self.show_glance();

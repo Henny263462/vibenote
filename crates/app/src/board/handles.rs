@@ -1,3 +1,4 @@
+use super::view::stop;
 use super::{Board, Drag};
 use crate::theme::Colors;
 use gpui::{Bounds, Context, Pixels, Point, Window, fill, outline, point, px, size};
@@ -101,12 +102,14 @@ impl Board {
             self.keep_past(false);
             drag.began = true;
         }
+        let to = self.inside(to);
         let (place, wide, high): (Box<dyn Fn(Spot) -> Spot>, f32, f32) = match drag.how {
             How::Move => {
                 let mut by = [to[0] - drag.from[0], to[1] - drag.from[1]];
                 if free {
                     if by[0].abs() > by[1].abs() { by[1] = 0. } else { by[0] = 0. }
                 }
+                let by = stop(&drag.frame, by);
                 (Box::new(move |spot| [spot[0] + by[0], spot[1] + by[1]]), 1., 1.)
             }
             How::Scale(corner) => {

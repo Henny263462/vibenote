@@ -178,7 +178,7 @@ impl Board {
                 self.touch.tapped = (!twice).then(|| (Instant::now(), finger.at));
                 click(self.touch.start, MouseButton::Left, 1 + twice as usize, window, cx);
             }
-            Act::Draw | Act::Change | Act::Guide if self.drag.is_some() => self.release(self.spot(finger.at), cx),
+            Act::Draw | Act::Change | Act::Guide if self.drag.is_some() => self.release(self.inside(self.spot(finger.at)), cx),
             Act::Pan if self.touch.heard.is_some_and(|heard| heard.elapsed() < Duration::from_millis(60)) => self.glide(cx),
             _ => {}
         }

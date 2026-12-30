@@ -73,7 +73,7 @@ impl Board {
         if self.show.is_some() {
             return self.show_pen(sample, cx);
         }
-        let spot = self.spot(sample.at);
+        let spot = self.inside(self.spot(sample.at));
         self.mouse = sample.at;
         match sample.phase {
             Phase::Down => {
