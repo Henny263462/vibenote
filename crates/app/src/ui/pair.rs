@@ -171,6 +171,12 @@ impl Main {
 
     pub(super) fn panes(&self, c: &Colors, cx: &mut Context<Self>) -> Stateful<Div> {
         struct Pull;
+        let shown: Vec<_> = self.both().map_or_else(|| self.active.into_iter().collect(), Vec::from);
+        for (index, tab) in self.tabs.iter().enumerate() {
+            if let Tab::Page(board, _) = tab {
+                board.update(cx, |board, cx| board.set_visible(shown.contains(&index), cx));
+            }
+        }
         let share = book(cx).read(cx).saved.share.clamp(0.2, 0.8);
         let row = div().id("panes").relative().flex_1().min_w_0().h_full().flex();
         let row = match (self.both(), self.active.and_then(|index| self.tabs.get(index))) {

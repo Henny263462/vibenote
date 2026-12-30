@@ -5,6 +5,7 @@ mod front;
 pub mod history;
 mod keep;
 mod leaf;
+mod live;
 mod tag;
 mod take;
 
@@ -12,6 +13,7 @@ pub use blend::{Scene, Strokes};
 pub use front::{moment, take};
 pub use history::Version;
 pub use leaf::thing;
+pub use live::{Swap, swaps};
 pub use take::{Done, LOOSE, rehome};
 
 use crate::files;
@@ -29,6 +31,7 @@ pub const TEXT_WIDTH: f32 = 480.;
 pub struct Page {
     pub path: String,
     pub form: Form,
+    pub shared: bool,
     pub layout: Layout,
     pub texts: BTreeMap<String, Arc<str>>,
     pub strokes: Arc<Vec<Arc<Stroke>>>,
@@ -83,7 +86,7 @@ impl Page {
         }
         let strokes = Arc::new(strokes);
         let disk = Disk { texts: texts.clone(), strokes: strokes.clone(), inks, ink, layout: Some(saved), assets, ..Disk::default() };
-        Ok(Self { path: path.into(), form: Form::Board, layout, texts, strokes, disk })
+        Ok(Self { path: path.into(), form: Form::Board, shared: false, layout, texts, strokes, disk })
     }
 
     pub fn blank(vault: &Vault, path: &str) -> Self {

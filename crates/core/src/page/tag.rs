@@ -1,3 +1,5 @@
+const MOST: f32 = 100_000.;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Tag {
     pub id: String,
@@ -32,8 +34,9 @@ impl Tag {
                             _ => &mut None,
                         };
                         let known = matches!(key, "left" | "top" | "width" | "height");
+                        let least = if matches!(key, "left" | "top") { f32::MIN } else { 1. };
                         match pixels(value).filter(|_| known) {
-                            Some(value) => *place = Some(value),
+                            Some(value) => *place = Some(value).filter(|value| *value >= least),
                             None => join(&mut tag.style, &format!("{key}: {value}"), "; "),
                         }
                     }
@@ -76,7 +79,14 @@ fn join(out: &mut String, more: &str, gap: &str) {
 }
 
 fn pixels(value: &str) -> Option<f32> {
-    value.trim_end_matches("px").trim().parse::<f32>().ok().filter(|value| value.is_finite() && value.abs() < 1e7)
+    let text = value.trim_end_matches("px").trim();
+    let value = text.parse::<f32>().ok().filter(|value| value.is_finite())?;
+    if value.abs() < MOST {
+        return Some(value);
+    }
+    let start = text.len() - text.trim_start_matches('-').len();
+    let digits = text[start..].bytes().take_while(u8::is_ascii_digit).count();
+    text[..start + digits.div_ceil(2)].parse::<f32>().ok().filter(|value| value.abs() < MOST).or(Some(0.))
 }
 
 fn attrs(mut text: &str) -> Option<Vec<(&str, &str)>> {

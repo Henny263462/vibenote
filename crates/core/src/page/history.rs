@@ -60,7 +60,7 @@ pub fn carry(vault: &Vault, source: &Page, new: &Page, done: &mut Done) -> Resul
         let Ok(Stored { when, layout, texts, strokes }) = files::read_json(&version.file) else { continue };
         let texts = texts.into_iter().map(|(src, text)| (src, text.into())).collect();
         let strokes = Arc::new(strokes.into_iter().map(Arc::new).collect());
-        let old = Page { path: source.path.clone(), form: Form::Board, layout, texts, strokes, disk: Disk::default() };
+        let old = Page { path: source.path.clone(), form: Form::Board, shared: false, layout, texts, strokes, disk: Disk::default() };
         let mut page = Page::blank(vault, &new.path);
         page.take_with(vault, &old, |text| text.into(), done)?;
         page.layout.items.extend(ink.filter(|_| !page.strokes.is_empty()).cloned());

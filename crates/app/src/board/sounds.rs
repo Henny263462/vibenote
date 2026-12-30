@@ -42,7 +42,11 @@ impl Board {
     }
 
     fn record(&mut self, cx: &mut Context<Self>) {
-        let name = format!("{} {}.m4a", t("Recording"), vibenote_core::now().strftime("%Y-%m-%d %H-%M"));
+        if self.is_barred(cx) {
+            return self.refuse(cx);
+        }
+        let stem = format!("{} {}", t("Recording"), vibenote_core::now().strftime("%Y-%m-%d %H-%M"));
+        let name = self.page.own_name(&stem, "m4a");
         let src = match self.page.store_asset(&self.vault, &name, b"") {
             Ok(src) => src,
             Err(error) => return cx.emit(Said::Problem(format!("{error:#}"))),

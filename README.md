@@ -106,6 +106,18 @@ The check asks GitHub for the list of versions and sends nothing about you or yo
 - Every notebook can have its own font and text size
 - Touch: move with one finger, zoom with two, hold for the menu
 
+## Sync
+
+Sync is optional. With an account your notebooks are the same on all your devices, and you can work in them with other people.
+
+- Invite people by e-mail or with a link. They can edit or only read
+- Write and draw in the same page at once. You see the cursors of the others and their strokes while they draw
+- Keep working without a connection, the changes are merged later
+- Everything is encrypted on your computer. The server cannot read your notes
+- Use [sync.henny.dev](https://sync.henny.dev) or [run your own server](https://github.com/Henny263462/vibesync)
+
+[docs/SYNC.md](docs/SYNC.md) explains how to start and what happens when two people change the same thing.
+
 ## Import
 
 Open the command palette with `Ctrl P` and choose "Import from Obsidian or OneNote". The start screen has the same link.
@@ -155,10 +167,7 @@ For a release, open Actions, Build, "Run workflow" and enter the version, or run
 
 ## Planned
 
-- [Plugins](docs/PLUGINS.md)
-- [Sync with your own server](docs/SYNC.md)
-
-Neither exists yet. The documents describe the plan.
+[Plugins](docs/PLUGINS.md). They do not exist yet, the document describes the plan.
 
 ## Code
 
@@ -173,7 +182,7 @@ Neither exists yet. The documents describe the plan.
 | `crates/tape` | Records and plays audio |
 | `crates/bell` | Reminders through the notifications of Windows |
 | `crates/update` | Finds, loads and installs new versions |
-| `crates/app` | The program |
+| `crates/app` | The program. Sync uses the library of [VibeSync](https://github.com/Henny263462/vibesync) |
 | `tools` | Scripts for the logo, the symbols and the version number |
 
 The feature `drive` lets a script operate the app and take pictures. It is only for tests.

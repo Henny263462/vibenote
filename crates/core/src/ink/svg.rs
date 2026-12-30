@@ -1,6 +1,6 @@
-use super::{Frame, Spot, change, frame};
+use super::{Frame, frame};
 use crate::ids::fresh;
-use crate::model::{Nib, Shape, Stroke};
+use crate::model::{Item, Nib, Shape, Stroke};
 use roxmltree::{Document, Node};
 use std::sync::Arc;
 
@@ -9,7 +9,6 @@ const DARK: &str = "<style>@media (prefers-color-scheme: dark) { svg { color: #e
 
 pub struct Sketch {
     pub strokes: Vec<Stroke>,
-    pub spot: Spot,
     pub others: Vec<String>,
 }
 
@@ -28,6 +27,7 @@ pub fn write(strokes: &[Arc<Stroke>], others: &[String]) -> String {
     );
     for stroke in strokes {
         out.push_str(&line(stroke));
+        out.push('\n');
     }
     for other in others {
         out.push_str(other);
@@ -37,7 +37,7 @@ pub fn write(strokes: &[Arc<Stroke>], others: &[String]) -> String {
     out
 }
 
-fn line(stroke: &Stroke) -> String {
+pub fn line(stroke: &Stroke) -> String {
     let (class, clear) = if stroke.tool == Nib::Marker { ("marker", " stroke-opacity=\"0.4\"") } else { ("pen", "") };
     let color = if stroke.color == "auto" { "currentColor".into() } else { crate::export::escape(&stroke.color) };
     let points: Vec<String> = stroke.points.iter().map(|[x, y, _]| format!("{x},{y}")).collect();
@@ -55,7 +55,11 @@ fn line(stroke: &Stroke) -> String {
     }
     let id = crate::export::escape(&stroke.id);
     let (wide, points) = (stroke.width, points.join(" "));
-    format!("<polyline id=\"{id}\" class=\"{class}\" stroke=\"{color}\" stroke-width=\"{wide}\"{clear} points=\"{points}\"{more}/>\n")
+    format!("<polyline id=\"{id}\" class=\"{class}\" stroke=\"{color}\" stroke-width=\"{wide}\"{clear} points=\"{points}\"{more}/>")
+}
+
+pub fn unline(line: &str) -> Option<Stroke> {
+    stroke(&Document::parse(line).ok()?.root_element())
 }
 
 pub fn read(text: &str) -> Option<Sketch> {
@@ -64,8 +68,7 @@ pub fn read(text: &str) -> Option<Sketch> {
     if root.attribute("data-format") != Some(FORMAT) {
         return None;
     }
-    let spot = numbers(root.attribute("viewBox").unwrap_or_default());
-    let mut sketch = Sketch { strokes: Vec::new(), spot: [*spot.first().unwrap_or(&0.), *spot.get(1).unwrap_or(&0.)], others: Vec::new() };
+    let mut sketch = Sketch { strokes: Vec::new(), others: Vec::new() };
     for node in root.children().filter(Node::is_element).filter(|node| node.tag_name().name() != "style") {
         match stroke(&node) {
             Some(stroke) => sketch.strokes.push(stroke),
@@ -106,12 +109,9 @@ fn numbers(text: &str) -> Vec<f32> {
     text.split([' ', ',', '\n', '\t']).filter_map(|part| part.parse().ok()).collect()
 }
 
-impl Sketch {
-    pub fn moved(mut self, to: Spot) -> Self {
-        let by = [to[0] - self.spot[0], to[1] - self.spot[1]];
-        if by[0].abs() > 0.01 || by[1].abs() > 0.01 {
-            self.strokes = self.strokes.iter().map(|stroke| change(stroke, |spot| [spot[0] + by[0], spot[1] + by[1]], 1.)).collect();
-        }
-        self
+impl Item {
+    pub fn cover(&mut self, strokes: &[Arc<Stroke>]) {
+        let area = area(strokes);
+        (self.x, self.y, self.w, self.h) = (area.left, area.top, Some(area.wide()), Some(area.high()));
     }
 }

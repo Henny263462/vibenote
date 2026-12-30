@@ -100,7 +100,7 @@ style: smooth, points
 ## Other files
 
 - Attachments are in `Attachments/` (or `Anhänge/`) beside the page.
-- A box with `class="ink"` shows the drawing of the page, an SVG in the attachments. Every stroke is one `<polyline>`. You can move the drawing with `left` and `top`.
+- A box with `class="ink"` shows the drawing of the page, an SVG in the attachments. Every stroke is one `<polyline>`. The `viewBox` says where the drawing is on the page. `left`, `top`, `width` and `height` of the box follow from the strokes, changing them has no effect.
 - `![[Attachments/Recording.m4a]]` on its own line is a player. `Recording.marks.json` beside it links the time to what was written. Rename both together.
 - `section.json`, `group.json` and `notebook.json` hold order, colour and icon. New pages appear without being listed.
 - A folder with a `layout.json` is a page in the old format. VibeNote turns it into a Markdown file when it opens the notebook.

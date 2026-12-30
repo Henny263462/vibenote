@@ -17,12 +17,13 @@ use std::path::{Path, PathBuf};
 use vibenote_lang::tf;
 
 const GUIDE: &str = include_str!("../../assets/AGENTS.md");
-const OLD: [&str; 5] = [
+const OLD: [&str; 6] = [
     include_str!("../../assets/agents-1.md"),
     include_str!("../../assets/agents-2.md"),
     include_str!("../../assets/agents-3.md"),
     include_str!("../../assets/agents-4.md"),
     include_str!("../../assets/agents-5.md"),
+    include_str!("../../assets/agents-6.md"),
 ];
 
 #[derive(Clone, Debug)]

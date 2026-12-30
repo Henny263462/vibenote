@@ -93,6 +93,9 @@ impl Board {
     }
 
     fn paste_clip(&mut self, clip: Clip, cx: &mut Context<Self>) {
+        if self.is_barred(cx) {
+            return self.refuse(cx);
+        }
         self.edit = None;
         self.keep_past(false);
         self.picked.clear();

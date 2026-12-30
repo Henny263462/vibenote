@@ -27,6 +27,14 @@ pub fn take(text: &str) -> (Front, String) {
     if front == Front::default() {
         return (front, text.into());
     }
+    let mut body = body;
+    while let Some((inner, rest)) = parts(body).filter(|(inner, _)| !inner.is_empty()) {
+        let mut next = front.clone();
+        if !inner.lines().all(|line| next.learn(line)) {
+            break;
+        }
+        (front, body) = (next, rest);
+    }
     let text = if kept.trim().is_empty() { body.into() } else { format!("{LINE}\n{kept}{LINE}\n{body}") };
     (front, text)
 }

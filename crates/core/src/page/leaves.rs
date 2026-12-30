@@ -134,7 +134,7 @@ fn keeps_drawings_in_an_svg() {
     files::write(&file, files::read_text(&file).unwrap().replace("</svg>", own).as_bytes()).unwrap();
     files::write(&vault.at("Uni/A.md"), again.source().replace("left: -1px", "left: 9px").as_bytes()).unwrap();
     let mut moved = Page::load(&vault, "Uni/A.md").unwrap();
-    assert_eq!(moved.strokes[0].points[0][0], 11.);
+    assert_eq!((moved.strokes[0].points[0][0], moved.item("ink").unwrap().x), (1., -1.));
     moved.strokes = Arc::new(vec![stroke("c", 1.)]);
     moved.save(&vault).unwrap();
     assert!(files::read_text(&file).unwrap().contains("<circle r=\"3\"/>"));
@@ -213,4 +213,22 @@ fn keeps_the_language_of_a_page() {
     let other = Page::load(&vault, "B.md").unwrap();
     assert_eq!(other.language(), None);
     assert!(other.texts[""].contains("lang: Klingon 1"));
+}
+
+#[test]
+fn two_drawings_become_one() {
+    let (_keep, vault) = vault(&[("A.md", "Text"), ("B.md", "Text")]);
+    for (name, id) in [("A.md", "a"), ("B.md", "b")] {
+        let mut page = Page::load(&vault, name).unwrap();
+        page.strokes = Arc::new(vec![stroke(id, 1.)]);
+        page.save(&vault).unwrap();
+    }
+    let ink = |name: &str| files::read_text(&vault.at(name)).unwrap().split_once("<div").unwrap().1.to_string();
+    files::write(&vault.at("C.md"), format!("Text\n\n<div{}\n<div{}", ink("A.md"), ink("B.md")).as_bytes()).unwrap();
+    let mut page = Page::load(&vault, "C.md").unwrap();
+    assert_eq!((page.strokes.len(), page.disk.inks.len()), (2, 2));
+    page.strokes = Arc::new(page.strokes[..1].to_vec());
+    page.save(&vault).unwrap();
+    let page = Page::load(&vault, "C.md").unwrap();
+    assert_eq!((page.strokes.len(), page.disk.inks.len(), page.layout.items.len()), (1, 1, 2));
 }

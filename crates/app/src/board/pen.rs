@@ -19,6 +19,9 @@ pub struct Draw {
 
 impl Board {
     pub(super) fn begin_draw(&mut self, spot: Spot, press: f32, form: Option<Shape>, cx: &mut Context<Self>) {
+        if self.is_barred(cx) {
+            return self.refuse(cx);
+        }
         self.finish(cx);
         self.picked.clear();
         let quill = self.book.read(cx).saved.clone();
@@ -134,6 +137,9 @@ impl Board {
     }
 
     pub(super) fn begin_rub(&mut self, spot: Spot, cx: &mut Context<Self>) {
+        if self.is_barred(cx) {
+            return self.refuse(cx);
+        }
         self.finish(cx);
         self.picked.clear();
         self.keep_past(false);

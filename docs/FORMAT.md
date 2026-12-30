@@ -91,7 +91,7 @@ The drawing of a page is an SVG in the attachments folder. Any browser shows it.
 ```
 
 - Every stroke is one line in the file, so version control shows single strokes.
-- The `viewBox` uses the coordinates of the page. If `left` and `top` of the box differ from it, the drawing moves.
+- The `viewBox` uses the coordinates of the page. The place and size of the box follow from the strokes, so changing `left` and `top` does not move the drawing.
 - `currentColor` is dark on light paper and light on dark paper.
 - `data-pressure` holds a value from 0 to 1 for each point, it is left out when all are 0.5.
 - `data-shape` is `line`, `arrow`, `rect`, `ellipse` or `triangle`.

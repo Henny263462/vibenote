@@ -15,6 +15,7 @@ mod hover;
 mod insert;
 mod keep;
 mod keys;
+mod live;
 mod maker;
 mod mixer;
 mod mouse;
@@ -64,7 +65,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use vibenote_core::markdown::Target;
 use vibenote_core::model::Shape;
 use vibenote_core::page::Page;
@@ -151,8 +152,15 @@ pub struct Board {
     saving: Option<Task<()>>,
     holding: Option<Task<()>>,
     heard: Option<sounds::Heard>,
+    pub live: Option<live::Live>,
+    others: live::Others,
+    tries: u8,
+    visible: bool,
+    dirty: bool,
+    warned: Option<Instant>,
     keyed: bool,
     guide: Option<vibenote_core::ink::guide::Guide>,
+    _beat: Task<()>,
     _watch: Vec<Subscription>,
 }
 
@@ -172,6 +180,8 @@ impl Board {
             cx.observe(&speller(cx), |_, _, cx| cx.notify()),
             cx.observe(&crate::deck::deck(cx), |board, _, cx| board.listen(cx)),
             cx.subscribe(&book, |board, _, told: &Told, cx| board.hear(told, cx)),
+            cx.subscribe(&crate::cloud::cloud(cx), |board, _, heard: &crate::cloud::Heard, cx| board.told(&heard.0, cx)),
+            cx.on_release(|board, cx| board.bid(cx)),
             cx.on_focus(&focus, window, |board, _, cx| board.beat(cx)),
             cx.on_blur(&focus, window, |board, _, cx| {
                 board.pulse = None;
@@ -221,6 +231,12 @@ impl Board {
             charts: Default::default(),
             aimed: None,
             heard: None,
+            live: None,
+            others: live::Others::default(),
+            tries: 0,
+            visible: false,
+            dirty: false,
+            warned: None,
             keyed: false,
             guide: None,
             find: None,
@@ -231,6 +247,7 @@ impl Board {
             pulse: None,
             saving: None,
             holding: None,
+            _beat: Self::pulse_live(cx),
             _watch: watch,
         }
     }

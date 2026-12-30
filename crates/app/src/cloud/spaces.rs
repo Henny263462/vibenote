@@ -19,10 +19,6 @@ impl Cloud {
         self.sync.as_ref()?.spaces().into_iter().find(|place| place.id == space)
     }
 
-    pub fn may_edit(&self, space: &str) -> bool {
-        self.place(space).is_none_or(|place| place.role > Role::Viewer)
-    }
-
     pub fn ask<T: 'static, F>(&self, cx: &mut Context<Self>, job: impl FnOnce(Sync) -> F) -> Task<std::result::Result<T, String>>
     where
         F: Future<Output = Result<T>> + 'static,
@@ -54,6 +50,11 @@ impl Cloud {
         if let Some(share) = self.share_at(root, cx) {
             self.keep(root.into(), Share { on: false, ..share }, cx);
         }
+    }
+
+    pub fn forget(&mut self, space: &str, cx: &mut Context<Self>) {
+        book(cx).update(cx, |book, cx| book.set(cx, |saved| saved.shares.retain(|_, share| share.space != space)));
+        self.tend(cx);
     }
 
     fn keep(&mut self, root: PathBuf, share: Share, cx: &mut Context<Self>) {

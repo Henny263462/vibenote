@@ -28,9 +28,16 @@ impl Walk {
 }
 
 pub fn read(text: &str) -> Doc {
-    let lines: Vec<&str> = text.split('\n').collect();
+    let mut lines: Vec<&str> = text.split('\n').collect();
+    let twice = |lines: &[&str], at: usize| {
+        let next = lines.get(at + 1).filter(|next| lines[at].starts_with("<div") && next.starts_with("<div"))?;
+        Tag::read(lines[at]).zip(Tag::read(next)).filter(|(one, two)| !one.id.is_empty() && one.id == two.id)
+    };
     let (mut doc, mut walk, mut open, mut at) = (Doc::default(), Walk::default(), 0, 0);
     while at < lines.len() {
+        while walk.fence.is_none() && twice(&lines, at).is_some() {
+            lines.remove(at);
+        }
         let found = walk.fence.is_none().then(|| Tag::read(lines[at])).flatten().zip(end(&lines, at));
         let Some((tag, last)) = found else {
             walk.step(lines[at]);

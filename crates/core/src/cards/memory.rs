@@ -83,6 +83,19 @@ impl Memory {
         write_json(&Self::place(vault), self)
     }
 
+    pub fn join(&mut self, other: Self) {
+        for (id, trace) in other.cards {
+            if self.cards.get(&id).is_none_or(|own| own.last < trace.last) {
+                self.cards.insert(id, trace);
+            }
+        }
+        match self.day.cmp(&other.day) {
+            std::cmp::Ordering::Less => (self.day, self.fresh) = (other.day, other.fresh),
+            std::cmp::Ordering::Equal => self.fresh = self.fresh.max(other.fresh),
+            std::cmp::Ordering::Greater => {}
+        }
+    }
+
     pub fn adopt<'a>(&mut self, cards: impl Iterator<Item = &'a Card> + Clone) {
         let live: HashSet<&str> = cards.clone().map(|card| card.id.as_str()).collect();
         let mut lost: Vec<(String, String, String)> = self
@@ -150,5 +163,25 @@ impl Memory {
             self.day = today;
         }
         trace
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_latest_answer_counts() {
+        let card = |id: &str| Card { id: id.into(), src: String::new(), offset: 0, head: String::new(), front: id.into(), back: "x".into() };
+        let early: Zoned = "2026-12-29T10:00:00[UTC]".parse().unwrap();
+        let late: Zoned = "2026-12-30T10:00:00[UTC]".parse().unwrap();
+        let (mut one, mut two) = (Memory::default(), Memory::default());
+        one.rate(&card("a"), 2, &early);
+        let newest = two.rate(&card("a"), 0, &late);
+        let other = one.rate(&card("b"), 2, &early);
+        one.join(two.clone());
+        two.join(one.clone());
+        assert_eq!(one, two);
+        assert_eq!((&one.cards["a"], &one.cards["b"], one.day.as_str(), one.fresh), (&newest, &other, "2026-12-30", 1));
     }
 }

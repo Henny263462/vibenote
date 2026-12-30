@@ -34,7 +34,7 @@ impl Trash {
             return cx.notify();
         }
         let all = std::mem::take(&mut self.gone);
-        book(cx).update(cx, |book, cx| book.change(cx, |vault| all.iter().try_for_each(|gone| vault.purge(gone))));
+        book(cx).update(cx, |book, cx| book.purge(cx, |vault| all.iter().try_for_each(|gone| vault.purge(gone))));
         self.sure = false;
         cx.notify();
     }

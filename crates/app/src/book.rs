@@ -45,6 +45,7 @@ pub struct Book {
     pub job: Option<Job>,
     pub opening: Option<PathBuf>,
     pub renewing: Vec<PathBuf>,
+    pub barred: bool,
     pub call: Option<vibenote_bell::Link>,
     pub progress: Option<(Arc<AtomicUsize>, usize)>,
 }
@@ -83,6 +84,7 @@ impl Book {
             job: None,
             opening: None,
             renewing: Vec::new(),
+            barred: false,
             call: None,
             progress: None,
         });
@@ -215,6 +217,14 @@ impl Book {
     }
 
     fn work<T>(&mut self, cx: &mut Context<Self>, work: impl FnOnce(&Vault) -> Result<T>) -> Option<T> {
+        if self.barred {
+            cx.emit(Told::Note(vibenote_lang::t("You can only read here.").into()));
+            return None;
+        }
+        self.purge(cx, work)
+    }
+
+    pub fn purge<T>(&mut self, cx: &mut Context<Self>, work: impl FnOnce(&Vault) -> Result<T>) -> Option<T> {
         let vault = self.vault.clone()?;
         match work(&vault) {
             Ok(done) => {
@@ -287,9 +297,4 @@ fn names_of(index: &Index) -> u64 {
 
 pub fn ours(path: &str) -> bool {
     !path.is_empty() && !path.split('/').any(|part| part.starts_with('.')) && !path.ends_with(vibenote_core::files::PARTIAL)
-}
-
-pub fn went(path: &str, moved: &[(String, String)]) -> Option<String> {
-    let new = vibenote_core::index::follow(path, moved);
-    (new != path).then_some(new)
 }

@@ -72,9 +72,10 @@ impl Learn {
         }
         round.done += 1;
         round.right += usize::from(choice > 0);
+        let changed = card.id.clone();
         round.before.push((path, card, old, choice > 0));
         round.next(&self.memory);
-        self.keep(cx);
+        self.keep(&changed, cx);
         cx.notify();
     }
 
@@ -92,13 +93,16 @@ impl Learn {
             }
         }
         (round.done, round.right) = (round.done - 1, round.right - usize::from(right));
+        let changed = card.id.clone();
         (round.now, round.turned) = (Some((path, card)), true);
-        self.keep(cx);
+        self.keep(&changed, cx);
         cx.notify();
     }
 
-    fn keep(&self, cx: &mut Context<Self>) {
-        let Some(Err(error)) = self.vault.as_ref().map(|vault| self.memory.save(vault)) else { return };
+    fn keep(&self, changed: &str, cx: &mut Context<Self>) {
+        let Some(vault) = &self.vault else { return };
+        crate::cloud::cloud(cx).update(cx, |cloud, cx| cloud.learned(&vault.root, &self.memory, changed, cx));
+        let Err(error) = self.memory.save(vault) else { return };
         cx.emit(Ask::Say(tf("What you learned cannot be saved: {}", &[&format!("{error:#}")]), true));
     }
 

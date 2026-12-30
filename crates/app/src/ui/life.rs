@@ -58,6 +58,7 @@ impl Main {
 
     pub fn leave_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         (0..self.tabs.len()).for_each(|index| self.leave(index, cx));
+        self.save_boards(cx);
         crate::deck::deck(cx).update(cx, |deck, _| deck.shut());
         let (full, bounds) = match window.window_bounds() {
             WindowBounds::Windowed(bounds) => (false, bounds),

@@ -4,7 +4,7 @@ use super::tag::Tag;
 use super::{Disk, MAIN, Page, kind_of};
 use crate::files;
 use crate::ink::svg;
-use crate::model::{Item, Kind, Layout};
+use crate::model::{Item, Kind, Layout, Stroke};
 use crate::names::{decoded, free};
 use crate::vault::{Form, Vault, title};
 use anyhow::{Context, Result};
@@ -24,8 +24,7 @@ pub(super) fn load(vault: &Vault, path: &str) -> Result<Page> {
 
 pub(super) fn parse(vault: &Vault, path: &str, raw: String) -> Page {
     let place = vault.at(path);
-    let (front, body) = take(&raw);
-    let Doc { main, boxes } = read(&body);
+    let Lay { items, texts, front } = lay(&raw);
     let mut layout = Layout { id: String::new(), title: title(path).into(), background: front.paper, ..Layout::default() };
     let born = || Timestamp::try_from(std::fs::metadata(&place).ok()?.created().ok()?).ok();
     layout.created = front.created.as_deref().and_then(moment).or_else(born).unwrap_or(layout.created);
@@ -35,36 +34,67 @@ pub(super) fn parse(vault: &Vault, path: &str, raw: String) -> Page {
     if let Some(language) = front.language {
         layout.rest.insert(LANGUAGE.into(), language.into());
     }
+    let empty = Disk { raw: raw.into(), ..Disk::default() };
+    let mut page = Page { path: path.into(), form: Form::Doc, shared: false, layout, texts, strokes: Arc::default(), disk: empty };
+    let mut strokes = Vec::new();
+    for mut item in items {
+        if item.kind == Kind::Ink {
+            match files::read_text(&page.asset(vault, &item.src)).ok().and_then(|text| svg::read(&text)) {
+                Some(sketch) => {
+                    let known: std::collections::HashSet<String> = strokes.iter().map(|stroke: &Arc<Stroke>| stroke.id.clone()).collect();
+                    let own: Vec<_> = sketch.strokes.into_iter().filter(|stroke| !known.contains(&stroke.id)).map(Arc::new).collect();
+                    item.cover(&own);
+                    strokes.extend(own);
+                    page.disk.inks.push(item.src.clone());
+                    page.disk.others.extend(sketch.others);
+                }
+                None => item.kind = Kind::Image,
+            }
+        }
+        page.layout.items.push(item);
+    }
+    page.strokes = Arc::new(strokes);
+    page.disk.texts = page.live_texts();
+    page.disk.strokes = page.strokes.clone();
+    page.disk.layout = Some(page.layout.clone());
+    page
+}
+
+pub(super) struct Lay {
+    pub items: Vec<Item>,
+    pub texts: BTreeMap<String, Arc<str>>,
+    pub front: Front,
+}
+
+pub(super) fn lay(raw: &str) -> Lay {
+    let (front, body) = take(raw);
+    let Doc { main, boxes } = read(&body);
+    let mut items = Vec::new();
     if !main.trim().is_empty() {
         let (x, y) = (front.left.unwrap_or(0.), front.top.unwrap_or(0.));
-        layout.items.push(Item { x, y, w: front.width, locked: front.locked, ..main_item() });
+        items.push(Item { x, y, w: front.width, locked: front.locked, ..main_item() });
     }
     let mut texts = BTreeMap::from([(String::new(), Arc::from(main))]);
-    let empty = Disk { raw: raw.into(), ..Disk::default() };
-    let mut page = Page { path: path.into(), form: Form::Doc, layout, texts: BTreeMap::new(), strokes: Arc::default(), disk: empty };
     for (tag, text) in boxes {
         let mut item = placed(&tag, &text);
-        item.z = page.layout.items.len() as i64;
-        if tag.class.iter().any(|class| class == "ink") && page.disk.inks.is_empty() {
-            let sketch = files::read_text(&page.asset(vault, &item.src)).ok().and_then(|text| svg::read(&text));
-            if let Some(sketch) = sketch.map(|sketch| sketch.moved(tag.spot)) {
-                item.kind = Kind::Ink;
-                page.strokes = Arc::new(sketch.strokes.into_iter().map(Arc::new).collect());
-                page.disk.inks.push(item.src.clone());
-                page.disk.others = sketch.others;
-            }
+        item.z = items.len() as i64;
+        if item.kind == Kind::Image && item.src.ends_with(".svg") && tag.class.iter().any(|class| class == "ink") {
+            item.kind = Kind::Ink;
+        }
+        if item.kind == Kind::Ink && items.iter().any(|old: &Item| old.kind == Kind::Ink && old.src == item.src) {
+            continue;
         }
         if item.kind == Kind::Text {
             item.src = item.id.clone();
             texts.insert(item.src.clone(), text.into());
         }
-        page.layout.items.push(item);
+        items.push(item);
     }
-    page.texts = texts;
-    page.disk.texts = page.live_texts();
-    page.disk.strokes = page.strokes.clone();
-    page.disk.layout = Some(page.layout.clone());
-    page
+    Lay { items, texts, front }
+}
+
+fn short() -> String {
+    crate::ids::fresh()[22..].to_lowercase()
 }
 
 pub(super) fn main_item() -> Item {
@@ -170,14 +200,22 @@ impl Page {
         }
     }
 
-    fn save_svg(&mut self, vault: &Vault) -> Result<()> {
+    pub(super) fn save_svg(&mut self, vault: &Vault) -> Result<()> {
         let old = self.disk.inks.first().cloned();
         if self.strokes == self.disk.strokes && (old.is_some() || self.strokes.is_empty()) {
             return Ok(());
         }
-        if let Some(sketch) = old.as_ref().and_then(|old| svg::read(&files::read_text(&self.asset(vault, old)).ok()?)) {
-            self.merge(sketch.strokes);
+        let all = self.disk.inks.clone();
+        for ink in &all {
+            if let Some(sketch) = files::read_text(&self.asset(vault, ink)).ok().and_then(|text| svg::read(&text)) {
+                self.merge(sketch.strokes);
+            }
         }
+        for extra in all.iter().skip(1).map(|ink| self.asset(vault, ink)).filter(|file| file.is_file()) {
+            std::fs::remove_file(extra)?;
+        }
+        self.disk.inks.truncate(1);
+        let id = self.layout.items.iter().find(|item| item.kind == Kind::Ink).map_or(INK_ID.into(), |item| item.id.clone());
         self.layout.items.retain(|item| item.kind != Kind::Ink);
         if self.strokes.is_empty() && self.disk.others.is_empty() {
             if let Some(file) = old.map(|old| self.asset(vault, &old)).filter(|file| file.is_file()) {
@@ -191,12 +229,11 @@ impl Page {
             let text = text.unwrap_or_else(|| svg::write(&self.strokes, &[]));
             let src = match old {
                 Some(old) => old,
-                None => self.store_asset(vault, &format!("{}.svg", title(&self.path)), b"")?,
+                None => self.store_asset(vault, &self.own_name(title(&self.path), "svg"), b"")?,
             };
             files::write(&self.asset(vault, &src), text.as_bytes())?;
-            let area = svg::area(&self.strokes);
-            let mut item = Item::new(Kind::Ink, src.clone(), area.left, area.top);
-            (item.id, item.w, item.h, item.z) = (INK_ID.into(), Some(area.wide()), Some(area.high()), self.top() + 1);
+            let mut item = Item { id, z: self.top() + 1, ..Item::new(Kind::Ink, src.clone(), 0., 0.) };
+            item.cover(&self.strokes);
             self.layout.items.push(item);
             self.disk.inks = vec![src];
         }
@@ -208,8 +245,15 @@ impl Page {
         if self.form == Form::Board {
             return crate::ids::fresh();
         }
+        if self.shared {
+            return std::iter::repeat_with(|| format!("b{}", short())).find(|id| self.item(id).is_none()).unwrap_or_default();
+        }
         let numbers = self.layout.items.iter().filter_map(|item| item.id.strip_prefix('b')?.parse::<u32>().ok());
         format!("b{}", numbers.max().unwrap_or(0) + 1)
+    }
+
+    pub fn own_name(&self, stem: &str, ending: &str) -> String {
+        if self.shared { format!("{stem} {}.{ending}", short()) } else { format!("{stem}.{ending}") }
     }
 
     pub fn mark(&self) -> Arc<str> {

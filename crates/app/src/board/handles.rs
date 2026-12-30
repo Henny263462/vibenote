@@ -82,7 +82,7 @@ impl Board {
     }
 
     pub(super) fn begin_change(&mut self, how: How, from: Spot, cx: &mut Context<Self>) {
-        let Some(frame) = self.picked_frame() else { return };
+        let Some(frame) = self.picked_frame().filter(|_| !self.is_barred(cx)) else { return };
         self.finish(cx);
         let items = self.page.layout.items.iter().filter(|item| self.picked.items.contains(&item.id)).cloned().collect();
         let base: Vec<Arc<Stroke>> = self.page.strokes.iter().filter(|stroke| self.picked.strokes.contains(&stroke.id)).cloned().collect();

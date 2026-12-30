@@ -67,7 +67,7 @@ impl Main {
         let path = board.read(cx).page.path.clone();
         board.update(cx, |board, cx| {
             board.finish(cx);
-            board.save(cx);
+            board.land(cx);
         });
         let empty = board.read(cx).page.plain().trim().is_empty() && board.read(cx).page.strokes.is_empty();
         if empty {
@@ -97,7 +97,7 @@ impl Main {
     pub(super) fn save_boards(&mut self, cx: &mut Context<Self>) {
         for tab in &self.tabs {
             if let Tab::Page(board, _) = tab {
-                board.update(cx, |board, cx| board.save(cx));
+                board.update(cx, |board, cx| board.land(cx));
             }
         }
     }

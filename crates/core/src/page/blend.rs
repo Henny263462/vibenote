@@ -36,7 +36,7 @@ fn blend_item(own: &Item, base: &Item, new: &Item) -> Item {
 }
 
 fn blend_strokes(own: &Strokes, base: &Strokes, new: &Strokes) -> Strokes {
-    if base == new {
+    if Arc::ptr_eq(base, new) || base == new {
         return own.clone();
     }
     if own == base {
@@ -63,35 +63,39 @@ impl Scene {
     }
 
     pub fn blend(&self, base: &Self, new: &Self) -> Self {
-        let mut items: Vec<Item> = Vec::with_capacity(self.items.len());
-        for own in &self.items {
-            match (base.item(&own.id), new.item(&own.id)) {
-                (Some(old), Some(new)) => items.push(blend_item(own, old, new)),
-                (Some(_), None) if !self.is_edited(own, base) => {}
-                _ => items.push(own.clone()),
+        let mut done = self.clone();
+        done.take_in(base, new, false);
+        done
+    }
+
+    pub fn take_in(&mut self, base: &Self, new: &Self, strict: bool) {
+        if base.items != new.items {
+            let mut items: Vec<Item> = Vec::with_capacity(self.items.len());
+            for own in &self.items {
+                match (base.item(&own.id), new.item(&own.id)) {
+                    (Some(old), Some(new)) => items.push(blend_item(own, old, new)),
+                    (Some(_), None) if strict || !self.is_edited(own, base) => {}
+                    _ => items.push(own.clone()),
+                }
             }
+            let fresh = new.items.iter().filter(|item| base.item(&item.id).is_none() && self.item(&item.id).is_none());
+            items.extend(fresh.cloned());
+            self.items = items;
         }
-        let fresh = new.items.iter().filter(|item| base.item(&item.id).is_none() && self.item(&item.id).is_none());
-        items.extend(fresh.cloned());
-        let mut texts = self.texts.clone();
         for (src, text) in &new.texts {
             let old = base.texts.get(src);
-            let merged = match (self.texts.get(src), old) {
-                (Some(own), Some(old)) if Arc::ptr_eq(old, text) || old == text => own.clone(),
-                (Some(own), old) => merge(old.map_or("", |old| old), own, text).into(),
-                (None, _) => text.clone(),
+            let merged = match self.texts.get(src) {
+                Some(_) if old.is_some_and(|old| Arc::ptr_eq(old, text) || old == text) => continue,
+                Some(own) => merge(old.map_or("", |old| old), own, text).into(),
+                None => text.clone(),
             };
-            texts.insert(src.clone(), merged);
+            self.texts.insert(src.clone(), merged);
         }
-        let used = |src: &String| src.is_empty() || items.iter().any(|item| item.kind == Kind::Text && item.src == *src);
-        texts.retain(|src, _| used(src));
-        Self {
-            texts,
-            strokes: blend_strokes(&self.strokes, &base.strokes, &new.strokes),
-            paper: pick(&self.paper, &base.paper, &new.paper),
-            language: pick(&self.language, &base.language, &new.language),
-            items,
-        }
+        let items = &self.items;
+        self.texts.retain(|src, _| src.is_empty() || items.iter().any(|item| item.kind == Kind::Text && item.src == *src));
+        self.strokes = blend_strokes(&self.strokes, &base.strokes, &new.strokes);
+        self.paper = pick(&self.paper, &base.paper, &new.paper);
+        self.language = pick(&self.language, &base.language, &new.language);
     }
 }
 

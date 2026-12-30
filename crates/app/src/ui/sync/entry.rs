@@ -51,6 +51,11 @@ impl Account {
 
     fn store(key: SharedString, cx: &mut Context<Self>) {
         let home = dirs::document_dir().unwrap_or_default();
+        #[cfg(feature = "drive")]
+        let home = std::env::var_os("VIBENOTE_HOME").map_or(home, Into::into);
+        #[cfg(feature = "drive")]
+        let asked = std::future::ready(Ok::<_, ()>(Ok::<_, ()>(Some(home.join("key.txt")))));
+        #[cfg(not(feature = "drive"))]
         let asked = cx.prompt_for_new_path(&home, Some(t("VibeSync rescue key.txt")));
         cx.spawn(async move |this, cx| {
             let Ok(Ok(Some(path))) = asked.await else { return };

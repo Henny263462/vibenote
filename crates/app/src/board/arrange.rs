@@ -53,6 +53,7 @@ impl Board {
             self.hold();
         }
         self.lay_all(window, cx);
+        self.mention(cx);
         if self.show.is_some() {
             return self.arrange_show(window, cx);
         }

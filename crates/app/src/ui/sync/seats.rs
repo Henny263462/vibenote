@@ -86,10 +86,14 @@ impl People {
             return cx.notify();
         }
         let Some(space) = self.space.clone() else { return };
+        let own = space.clone();
         self.run(
             cx,
             |cloud, cx| cloud.ask(cx, |sync| async move { sync.leave_space(&space).await }),
-            |_, (), cx| cx.emit(crate::ui::Ask::Say(t("You left the notebook. Your copy stays here and is no longer synced.").into(), false)),
+            move |_, (), cx| {
+                crate::cloud::cloud(cx).update(cx, |cloud, cx| cloud.forget(&own, cx));
+                cx.emit(crate::ui::Ask::Say(t("You left the notebook. Your copy stays here and is no longer synced.").into(), false));
+            },
         );
     }
 

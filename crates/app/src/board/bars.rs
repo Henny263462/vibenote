@@ -125,6 +125,7 @@ impl Render for Board {
                     .overflow_hidden()
                     .child(canvas)
                     .child(self.chip(&c, cx))
+                    .children(self.crowd(&c, cx))
                     .children(self.picked_card(&c, cx))
                     .children(self.hints(&c, cx))
                     .children(self.maker_card(&c, window, cx))

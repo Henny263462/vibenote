@@ -1,17 +1,13 @@
 use super::{Board, Place};
 use gpui::Context;
-use std::collections::BTreeMap;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
-use vibenote_core::model::{Item, Paper, Stroke};
+use vibenote_core::page::Scene;
+use vibenote_core::text::merge::{hunks, shifted};
 
 const MOST: usize = 300;
 
 struct Snap {
-    items: Vec<Item>,
-    texts: BTreeMap<String, Arc<str>>,
-    strokes: Arc<Vec<Arc<Stroke>>>,
-    paper: Paper,
+    scene: Scene,
     caret: Option<(String, usize, usize)>,
 }
 
@@ -22,14 +18,29 @@ pub struct Past {
     typed: Option<(Instant, Instant)>,
 }
 
+impl Past {
+    pub fn learn(&mut self, base: &Scene, new: &Scene) {
+        for snap in self.undo.iter_mut().chain(&mut self.redo) {
+            let text = |scene: &Scene, id: &str| scene.items.iter().find(|item| item.id == id).and_then(|item| scene.texts.get(&item.src).cloned());
+            let old = snap.caret.as_ref().and_then(|caret| text(&snap.scene, &caret.0));
+            snap.scene.take_in(base, new, true);
+            if let (Some((id, anchor, head)), Some(old)) = (&mut snap.caret, old)
+                && let Some(new) = text(&snap.scene, id).filter(|new| *new != old)
+            {
+                let steps = hunks(&old, &new);
+                (*anchor, *head) = (shifted(*anchor, &steps), shifted(*head, &steps));
+            }
+        }
+    }
+}
+
 impl Board {
     fn snap(&self) -> Snap {
-        let layout = &self.page.layout;
         let caret = self.edit.as_ref().and_then(|edit| match &edit.place {
             Place::Item(id) => Some((id.clone(), edit.buffer.anchor, edit.buffer.head)),
             _ => None,
         });
-        Snap { items: layout.items.clone(), texts: self.page.texts.clone(), strokes: self.page.strokes.clone(), paper: layout.background, caret }
+        Snap { scene: self.page.scene(), caret }
     }
 
     pub(super) fn keep_past(&mut self, typing: bool) {
@@ -73,10 +84,7 @@ impl Board {
             self.past.undo.push(here)
         }
         self.past.typed = None;
-        self.page.layout.items = snap.items;
-        self.page.layout.background = snap.paper;
-        self.page.texts = snap.texts;
-        self.page.strokes = snap.strokes;
+        self.page.show(snap.scene);
         self.suggest = None;
         if let Some((id, anchor, head)) = snap.caret {
             self.start(Place::Item(id), head, cx);

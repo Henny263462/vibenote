@@ -2,6 +2,7 @@ use super::Ask;
 use super::passage::Passage;
 use super::widgets::{card, icon, main_button, small_icon, tip};
 use crate::book::book;
+use crate::cloud::cloud;
 use crate::theme::{Colors, colors};
 use gpui::{Context, Div, EventEmitter, FocusHandle, FontWeight, KeyDownEvent, Stateful, Window, div, prelude::*, px};
 use std::collections::{BTreeMap, HashSet};
@@ -53,6 +54,9 @@ impl Learn {
         let cards = index.notes.values().flat_map(|note| note.cards.iter().map(|card| (note.path.clone(), card.clone())));
         let cards: Vec<_> = cards.filter(|(_, card)| seen.insert(card.id.clone())).collect();
         let mut memory = vault.as_ref().map(|vault| Memory::load(vault)).unwrap_or_default();
+        if let Some(vault) = &vault {
+            cloud(cx).read(cx).recall(&vault.root, &mut memory, cx);
+        }
         memory.adopt(cards.iter().map(|(_, card)| card));
         let focus = cx.focus_handle();
         window.focus(&focus, cx);

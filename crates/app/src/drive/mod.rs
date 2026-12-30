@@ -1,3 +1,4 @@
+mod live;
 mod share;
 
 use crate::book::book;
@@ -8,6 +9,7 @@ use gpui::{
     AnyWindowHandle, App, AsyncApp, Entity, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput,
     Point, ScrollDelta, ScrollEvent, Window, point, px,
 };
+use live::letter;
 use serde::Deserialize;
 use std::time::{Duration, Instant};
 
@@ -41,6 +43,10 @@ enum Step {
     Pdf(String),
     Share(Vec<String>),
     Write(String),
+    Tap(String),
+    Slowly(String),
+    Sketch(Vec<[f32; 3]>),
+    Peek(String),
     Mark(String),
     Await(String),
 }
@@ -90,15 +96,27 @@ pub fn start(handle: AnyWindowHandle, main: Entity<Main>, cx: &mut App) {
                     cx.background_executor().timer(Duration::from_millis(50)).await;
                 }
             }
-            let done = handle.update(cx, |_, window, cx| run(step, &main, window, cx));
-            if let Err(error) = done {
-                eprintln!("{error:#}");
+            for (step, pause) in spread(step) {
+                let done = handle.update(cx, |_, window, cx| run(step, &main, window, cx));
+                if let Err(error) = done {
+                    eprintln!("{error:#}");
+                }
+                cx.background_executor().timer(Duration::from_millis(pause)).await;
             }
             cx.background_executor().timer(Duration::from_millis(pause.max(8))).await;
         }
+        let _ = handle.update(cx, |_, window, cx| main.update(cx, |main, cx| main.leave_all(window, cx)));
         cx.update(|cx| cx.quit());
     })
     .detach();
+}
+
+fn spread(step: Step) -> Vec<(Step, u64)> {
+    match step {
+        Step::Slowly(text) => text.chars().map(|letter| (Step::Type(letter.into()), 45)).collect(),
+        Step::Sketch(points) => (0..points.len()).map(|index| (Step::Sketch(points[..=index].to_vec()), 25)).collect(),
+        step => vec![(step, 0)],
+    }
 }
 
 fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
@@ -133,6 +151,9 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
             }
         }
         Step::Click(_) | Step::Double(_) | Step::Right(_) => {}
+        Step::Slowly(_) => {}
+        Step::Sketch(points) => live::sketch(&points, main, cx),
+        Step::Peek(name) => live::peek(&name, main, cx),
         Step::Hover(spot) => go(spot, false, window, cx),
         Step::Hold(spots) => {
             press(spots[0], MouseButton::Left, 1, window, cx);
@@ -206,19 +227,8 @@ fn run(step: Step, main: &Entity<Main>, window: &mut Window, cx: &mut App) {
         Step::Wait(_) | Step::Await(_) => {}
         Step::Mark(path) => std::fs::write(path, "").expect("mark"),
         Step::Share(parts) => share::share(parts, cx),
-        Step::Write(text) => {
-            let Some(handle) = main.read(cx).desk_window() else { return };
-            let _ = handle.update(cx, |_, window, cx| {
-                for letter in text.chars() {
-                    let char = Some(letter.to_string());
-                    window.dispatch_keystroke(
-                        Keystroke { modifiers: Modifiers::default(), key: letter.to_lowercase().to_string(), key_char: char },
-                        cx,
-                    );
-                    draw(window, cx);
-                }
-            });
-        }
+        Step::Write(text) => live::strike(text.chars().map(letter), main, cx),
+        Step::Tap(keys) => live::strike(keys.leak().split(' ').map(|key| Keystroke::parse(key).expect("keys")), main, cx),
         Step::Desk(spot, path) => {
             let Some(handle) = main.read(cx).desk_window() else { return eprintln!("no settings window") };
             let _ = handle.update(cx, |_, window, cx| {

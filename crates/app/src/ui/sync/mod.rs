@@ -35,6 +35,16 @@ enum Step {
     Key { key: SharedString, saved: bool },
 }
 
+impl Step {
+    fn at(state: AccountState) -> Self {
+        match state {
+            AccountState::Confirm => Self::Mail,
+            AccountState::Waiting => Self::Waiting,
+            AccountState::Active | AccountState::Blocked => Self::Form,
+        }
+    }
+}
+
 pub struct Account {
     way: Way,
     step: Step,

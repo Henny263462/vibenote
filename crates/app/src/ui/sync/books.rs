@@ -34,10 +34,10 @@ impl Account {
         let away: Vec<Place> = open.iter().filter(|place| shelf.read(cx).copies(&place.id, cx).is_empty()).cloned().collect();
         let asked: Vec<_> = asked.iter().map(|place| self.invitation(place, c, cx)).collect();
         let away: Vec<_> = away.iter().map(|place| self.away(place, c, cx)).collect();
+        let local = self.local(c, cx);
         div()
             .when(!asked.is_empty(), |page| page.child(title(t("Invitations"), c)).children(asked))
-            .child(title(t("On this computer"), c))
-            .children(self.local(c, cx))
+            .when(!local.is_empty(), |page| page.child(title(t("On this computer"), c)).children(local))
             .when(!away.is_empty(), |page| page.child(title(t("From other devices and people"), c)).children(away))
             .child(title(t("Join with a link"), c))
             .child(self.joining(c, cx))

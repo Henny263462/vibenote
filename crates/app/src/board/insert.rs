@@ -76,10 +76,14 @@ impl Board {
     }
 
     pub fn add_data(&mut self, name: &str, data: Vec<u8>, cx: &mut Context<Self>) {
-        self.add(vec![(name.into(), Ok(data))], None, How::Attach, cx);
+        let (stem, ending) = name.rsplit_once('.').unwrap_or((name, "bin"));
+        self.add(vec![(self.page.own_name(stem, ending), Ok(data))], None, How::Attach, cx);
     }
 
     fn add(&mut self, files: Vec<(String, Result<Vec<u8>, PathBuf>)>, spot: Option<Spot>, how: How, cx: &mut Context<Self>) {
+        if self.is_barred(cx) {
+            return self.refuse(cx);
+        }
         let (page, vault, doc) = (self.page.clone(), self.vault.clone(), self.is_doc());
         let work = cx.background_executor().spawn(async move {
             let mut got = Vec::new();

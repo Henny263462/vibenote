@@ -1,9 +1,12 @@
+mod cards;
 mod faults;
 mod folders;
+mod persons;
 mod spaces;
 
 pub use faults::told;
 pub use folders::Health;
+pub use persons::Person;
 
 use crate::book::{Book, Told, book};
 use crate::saved::folder;
@@ -25,6 +28,9 @@ pub struct Cloud {
     resting: BTreeSet<String>,
     skipped: BTreeMap<(String, String), String>,
     troubles: BTreeMap<String, Trouble>,
+    people: BTreeMap<String, Vec<(i64, String)>>,
+    asking: Option<Task<()>>,
+    making: bool,
     tell: UnboundedSender<(String, Note)>,
     _tasks: Vec<Task<()>>,
     _watch: Subscription,
@@ -86,6 +92,9 @@ impl Cloud {
             resting: BTreeSet::new(),
             skipped: BTreeMap::new(),
             troubles: BTreeMap::new(),
+            people: BTreeMap::new(),
+            asking: None,
+            making: false,
             tell,
             _tasks: tasks,
             _watch: cx.subscribe(&book(cx), Self::booked),
@@ -102,7 +111,11 @@ impl Cloud {
         }
         match &event {
             Event::State(State::Working) => self.troubles.clear(),
-            Event::Account | Event::Spaces => self.tend(cx),
+            Event::Account => {
+                self.people.clear();
+                self.tend(cx);
+            }
+            Event::Spaces => self.tend(cx),
             Event::Trouble { space, what } => drop(self.troubles.insert(space.clone(), *what)),
             _ => {}
         }

@@ -5,7 +5,7 @@ use crate::theme::Colors;
 use crate::ui::widgets::{choice, choices, link, main_button};
 use gpui::{Context, Div, SharedString, div, prelude::*, px};
 use vibenote_lang::{t, tf};
-use vibesync::{AccountState, Entry, SignUp};
+use vibesync::{AccountState, Entry, Error, Fault, SignUp};
 
 const SHORTEST: usize = 10;
 const SOURCE: &str = "https://github.com/Henny263462/vibesync";
@@ -132,8 +132,16 @@ impl Account {
         let (server, email, password) = (self.fields.server(cx), self.fields.text(Name::Email, cx), self.fields.text(Name::Password, cx));
         self.run(
             cx,
-            |cloud, cx| cloud.ask(cx, |sync| async move { sync.sign_in(&server, &email, &password).await }),
-            |account, _, _| (account.way, account.step) = (Way::In, Step::Form),
+            |cloud, cx| {
+                cloud.ask(cx, |sync| async move {
+                    match sync.sign_in(&server, &email, &password).await {
+                        Err(Error::Refused(Fault::State, Some(text))) if text == "confirm" => Ok(AccountState::Confirm),
+                        Err(Error::Refused(Fault::State, Some(text))) if text == "waiting" => Ok(AccountState::Waiting),
+                        done => done.map(|_| AccountState::Active),
+                    }
+                })
+            },
+            |account, state, _| (account.way, account.step) = (Way::In, Step::at(state)),
         );
     }
 
@@ -151,11 +159,7 @@ impl Account {
     }
 
     pub(super) fn next(&mut self, cx: &mut Context<Self>) {
-        self.step = match self.after {
-            AccountState::Confirm => Step::Mail,
-            AccountState::Waiting => Step::Waiting,
-            AccountState::Active | AccountState::Blocked => Step::Form,
-        };
+        self.step = Step::at(self.after);
         self.busy = false;
         if self.after == AccountState::Active {
             self.sign_in(cx);

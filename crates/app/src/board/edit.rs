@@ -82,6 +82,9 @@ impl Board {
     }
 
     pub fn alter(&mut self, typing: bool, cx: &mut Context<Self>, work: impl FnOnce(&mut Buffer)) {
+        if self.is_barred(cx) {
+            return self.refuse(cx);
+        }
         let Some(mut edit) = self.edit.take() else { return };
         let old = (edit.buffer.text.clone(), edit.buffer.anchor, edit.buffer.head);
         work(&mut edit.buffer);
@@ -105,6 +108,7 @@ impl Board {
                 self.edit = Some(edit);
                 self.keep_past(typing);
                 edit = self.edit.take().expect("edit");
+                self.others.shift(Self::sheet_key(&edit.place), &edit.buffer.text, &new.text);
                 edit.buffer = new;
             }
             if let Place::Item(id) = &edit.place

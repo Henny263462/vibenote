@@ -38,6 +38,7 @@ impl Board {
         self.paint_drag(&c, window);
         self.paint_mark(&c, window, cx);
         self.paint_picked(&c, window);
+        self.paint_others(&c, window, cx);
         self.paint_caret(&c, window);
     }
 

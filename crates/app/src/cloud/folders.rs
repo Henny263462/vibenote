@@ -73,6 +73,17 @@ impl Cloud {
         self.links.get(space)?.mirror.page(path)
     }
 
+    pub fn path(&self, space: &str, doc: &str, cx: &gpui::App) -> Option<String> {
+        let path = self.links.get(space)?.mirror.path(doc)?;
+        book(cx).read(cx).tree.pages().into_iter().map(|page| &page.path).find(|own| own.to_lowercase() == path).cloned()
+    }
+
+    pub fn nudge(&self, space: &str) {
+        if let Some(link) = self.links.get(space) {
+            link.mirror.nudge();
+        }
+    }
+
     pub fn edited(&self, space: &str, doc: &Doc) {
         if let Some(link) = self.links.get(space) {
             link.mirror.edited(doc);
@@ -107,6 +118,7 @@ impl Cloud {
     }
 
     pub fn tend(&mut self, cx: &mut Context<Self>) {
+        self.bar(cx);
         let shares = book(cx).read(cx).saved.shares.clone();
         let spaces = self.sync.as_ref().map(|sync| sync.spaces()).unwrap_or_default();
         let wanted = |root: &Path, space: &str| {
