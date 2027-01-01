@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/logo.svg" width="96" alt="VibeNote"></p>
 <h1 align="center">VibeNote</h1>
 <p align="center">A native Windows notebook for text and ink. Your notes stay ordinary files.</p>
-<p align="center"><a href="https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote-Setup.exe">Download for Windows</a> · <a href="https://henny263462.github.io/vibenote/">Website</a></p>
+<p align="center"><a href="https://github.com/henny-apps/vibenote/releases/latest/download/VibeNote-Setup.exe">Download for Windows</a> · <a href="https://henny-apps.github.io/vibenote/">Website</a></p>
 
 ![A free page with text, formulas and a drawn parabola](docs/shots/page-dark.webp)
 
@@ -14,10 +14,10 @@ The interface speaks English and German. It follows Windows, or you choose under
 
 For Windows 10 and 11, 64-bit:
 
-- [VibeNote-Setup.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote-Setup.exe) installs it for your account, without administrator rights. You get a start menu entry and can remove it in the Windows settings. Your notebooks stay when you do.
-- [VibeNote.exe](https://github.com/Henny263462/vibenote/releases/latest/download/VibeNote.exe) is the portable version: one file that runs from anywhere.
+- [VibeNote-Setup.exe](https://github.com/henny-apps/vibenote/releases/latest/download/VibeNote-Setup.exe) installs it for your account, without administrator rights. You get a start menu entry and can remove it in the Windows settings. Your notebooks stay when you do.
+- [VibeNote.exe](https://github.com/henny-apps/vibenote/releases/latest/download/VibeNote.exe) is the portable version: one file that runs from anywhere.
 
-Version 0.1.0 is older than this text. Most of what is described below is only in the [dev builds](https://github.com/Henny263462/vibenote/releases) until the next release.
+Version 0.1.0 is older than this text. Most of what is described below is only in the [dev builds](https://github.com/henny-apps/vibenote/releases) until the next release.
 
 The files are not signed, so Windows may warn you on the first start. Choose "More info" and then "Run anyway" if you trust them, or [build it yourself](#build).
 
@@ -29,7 +29,7 @@ Under Settings, Updates you can turn this off or change the channel:
 | Channel | What you get |
 | --- | --- |
 | Release | Finished versions |
-| Dev | A new build after every push to `main`. It may have bugs. Also under [Releases](https://github.com/Henny263462/vibenote/releases) |
+| Dev | A new build after every push to `main`. It may have bugs. Also under [Releases](https://github.com/henny-apps/vibenote/releases) |
 
 If you go back from Dev to Release, you keep your build until a newer release is out. Version 0.1.0 cannot update itself yet, so load the next one by hand.
 The check asks GitHub for the list of versions and sends nothing about you or your notes. Spelling dictionaries also come from GitHub, but only when you choose one. A program you built yourself does not update.
@@ -149,7 +149,7 @@ Pages from version 0.1 and from Blatt are folders. VibeNote turns them into Mark
 You need Windows 10 or 11, [Rust](https://rustup.rs) and the C++ build tools of Visual Studio.
 
 ```
-git clone https://github.com/Henny263462/vibenote
+git clone https://github.com/henny-apps/vibenote
 cd vibenote
 cargo build --release
 ```
